@@ -15,6 +15,7 @@ import type {
   WorkoutSession,
 } from "./fitness-types";
 import { startOfWeekISO, toISODate, todayISO } from "./utils";
+import { setMetrics } from "./workout-metrics";
 
 /* ------------------------------- Shared ------------------------------- */
 
@@ -301,7 +302,7 @@ export function weeklyActivity(
 
 export interface PersonalRecord {
   exerciseId: string;
-  /** Heaviest single set ever logged for this exercise. */
+  /** Heaviest completed set for this exercise. */
   topWeightKg: number;
   /** Reps performed on that heaviest set. */
   reps: number;
@@ -310,7 +311,7 @@ export interface PersonalRecord {
 }
 
 /**
- * Heaviest single set ever logged per exercise, with the reps + date of that
+ * Heaviest completed set per exercise, with the reps + date of that
  * set for context. Derived purely from saved workout history (no schema change).
  * Returned sorted by weight (heaviest first) and capped to `limit`.
  */
@@ -321,17 +322,16 @@ export function personalRecords(
   const best = new Map<string, PersonalRecord>();
   for (const session of workouts) {
     for (const entry of session.exercises) {
-      for (const set of entry.sets) {
-        if (set.weightKg <= 0) continue;
-        const current = best.get(entry.exerciseId);
-        if (!current || set.weightKg > current.topWeightKg) {
-          best.set(entry.exerciseId, {
-            exerciseId: entry.exerciseId,
-            topWeightKg: set.weightKg,
-            reps: set.reps,
-            date: session.date,
-          });
-        }
+      const { top } = setMetrics(entry.sets);
+      if (!top || top.weightKg <= 0) continue;
+      const current = best.get(entry.exerciseId);
+      if (!current || top.weightKg > current.topWeightKg) {
+        best.set(entry.exerciseId, {
+          exerciseId: entry.exerciseId,
+          topWeightKg: top.weightKg,
+          reps: top.reps,
+          date: session.date,
+        });
       }
     }
   }

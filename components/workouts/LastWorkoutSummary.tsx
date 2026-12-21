@@ -1,25 +1,11 @@
 import type { WorkoutSession } from "@/lib/fitness-types";
 import type { WorkoutTotals } from "@/lib/analytics";
+import { sessionMetrics } from "@/lib/workout-metrics";
 import { MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
 import { identityLabel, workoutIdentity } from "@/lib/workout-theme";
 import { cn, formatHebrewDate } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { DumbbellIcon } from "@/components/ui/icons";
-
-/**
- * Sum of weight×reps across every set — the SAME simple volume figure the
- * workout history and completion cards already show. Derived read-only from the
- * session object; it adds no persisted data, no schema field, and no new
- * "calculation". Bodyweight-only sessions sum to 0, in which case the volume
- * tile is hidden rather than showing a misleading "0".
- */
-function sessionVolume(session: WorkoutSession): number {
-  return session.exercises.reduce(
-    (total, entry) =>
-      total + entry.sets.reduce((s, set) => s + set.weightKg * set.reps, 0),
-    0,
-  );
-}
 
 /**
  * "Your last workout" snapshot for the Progress screen. Presentation only: it
@@ -58,9 +44,9 @@ export function LastWorkoutSummary({
     );
   }
 
-  const exerciseCount = session.exercises.length;
-  const setCount = session.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const volume = Math.round(sessionVolume(session));
+  // Completed sets only. Volume hides at 0 (bodyweight-only sessions).
+  const metrics = sessionMetrics(session);
+  const volume = Math.round(metrics.volumeKg);
   const identity = workoutIdentity(session.muscleGroups);
   const eyebrow =
     session.muscleGroups.length > 0
@@ -98,8 +84,8 @@ export function LastWorkoutSummary({
       <div
         className={cn("grid gap-2", volume > 0 ? "grid-cols-3" : "grid-cols-2")}
       >
-        <SummaryTile value={exerciseCount} label="תרגילים" />
-        <SummaryTile value={setCount} label="סטים" />
+        <SummaryTile value={metrics.exercises} label="תרגילים" />
+        <SummaryTile value={metrics.sets} label="סטים" />
         {volume > 0 && (
           <SummaryTile value={volume.toLocaleString()} label={'נפח (ק"ג)'} tinted />
         )}
@@ -109,7 +95,7 @@ export function LastWorkoutSummary({
           improved" claim. Wraps cleanly on narrow screens. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-[11.5px] text-muted">
         <span>
-          סטים שנשמרו{" "}
+          סטים שבוצעו{" "}
           <span className="font-bold tabular-nums text-foreground">
             {lifetime.totalSets.toLocaleString()}
           </span>

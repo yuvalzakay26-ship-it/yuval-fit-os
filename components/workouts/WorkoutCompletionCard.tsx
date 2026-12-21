@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { WorkoutSession } from "@/lib/fitness-types";
+import { sessionMetrics } from "@/lib/workout-metrics";
 import { MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
 import { identityLabel, workoutIdentity } from "@/lib/workout-theme";
 import { cn } from "@/lib/utils";
@@ -14,22 +15,6 @@ import {
   TrophyIcon,
   XIcon,
 } from "@/components/ui/icons";
-
-/**
- * Sum of weight×reps across every set — the SAME simple volume figure the
- * workout history already shows (`WorkoutHistory.sessionVolume`). It is derived
- * read-only from the just-saved session object; it adds no new persisted data,
- * no schema field, and no new "calculation" beyond the count already on screen
- * elsewhere. Bodyweight-only sessions sum to 0, in which case the volume tile is
- * hidden rather than showing a misleading "0".
- */
-function sessionVolume(session: WorkoutSession): number {
-  return session.exercises.reduce(
-    (total, entry) =>
-      total + entry.sets.reduce((s, set) => s + set.weightKg * set.reps, 0),
-    0,
-  );
-}
 
 /**
  * Non-blocking "you finished a workout" confirmation, shown at the top of the
@@ -55,12 +40,9 @@ export function WorkoutCompletionCard({
   onViewHistory: () => void;
   onDismiss: () => void;
 }) {
-  const exerciseCount = session.exercises.length;
-  const setCount = session.exercises.reduce(
-    (n, e) => n + e.sets.length,
-    0,
-  );
-  const volume = Math.round(sessionVolume(session));
+  // Completed sets only. Volume hides at 0 (bodyweight-only sessions).
+  const metrics = sessionMetrics(session);
+  const volume = Math.round(metrics.volumeKg);
   const identity = workoutIdentity(session.muscleGroups);
   const eyebrow =
     session.muscleGroups.length > 0
@@ -131,8 +113,8 @@ export function WorkoutCompletionCard({
             volume > 0 ? "grid-cols-3" : "grid-cols-2",
           )}
         >
-          <CompletionStat value={exerciseCount} label="תרגילים" />
-          <CompletionStat value={setCount} label="סטים" />
+          <CompletionStat value={metrics.exercises} label="תרגילים" />
+          <CompletionStat value={metrics.sets} label="סטים" />
           {volume > 0 && (
             <CompletionStat value={volume.toLocaleString()} label="ק&quot;ג נפח" />
           )}

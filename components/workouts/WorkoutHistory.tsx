@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WorkoutSession } from "@/lib/fitness-types";
+import { sessionMetrics, setMetrics } from "@/lib/workout-metrics";
 import { getExerciseById } from "@/lib/seed-exercises";
 import { cn, formatHebrewDate } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -9,14 +10,6 @@ import { Card } from "@/components/ui/Card";
 import { BookmarkIcon, CheckIcon, ChevronDownIcon, TrashIcon } from "@/components/ui/icons";
 import { workoutIdentity } from "@/lib/workout-theme";
 import { MuscleDots } from "./MuscleChips";
-
-function sessionVolume(session: WorkoutSession): number {
-  return session.exercises.reduce(
-    (total, entry) =>
-      total + entry.sets.reduce((s, set) => s + set.weightKg * set.reps, 0),
-    0,
-  );
-}
 
 export function WorkoutHistory({
   workouts,
@@ -49,8 +42,8 @@ export function WorkoutHistory({
     <Card className="p-0!">
       <ul className="divide-y divide-border">
         {workouts.map((session) => {
-          const totalSets = session.exercises.reduce((n, e) => n + e.sets.length, 0);
-          const volume = Math.round(sessionVolume(session));
+          const metrics = sessionMetrics(session);
+          const volume = Math.round(metrics.volumeKg);
           const open = openId === session.id;
           return (
             <li key={session.id} style={workoutIdentity(session.muscleGroups).style}>
@@ -74,7 +67,9 @@ export function WorkoutHistory({
                     </span>
                   </span>
                   <span className="mt-1 block text-[12.5px] tabular-nums text-muted">
-                    {session.exercises.length} תרגילים · {totalSets} סטים
+                    {metrics.sets > 0
+                      ? `${metrics.exercises} תרגילים · ${metrics.sets} סטים`
+                      : "אין סטים שסומנו כבוצעו"}
                     {/* Bodyweight-only sessions have no volume worth showing. */}
                     {volume > 0 && ` · נפח ${volume.toLocaleString()} ק"ג`}
                   </span>
@@ -94,10 +89,7 @@ export function WorkoutHistory({
                   </div>
                   <ul className="space-y-1.5">
                     {session.exercises.map((entry) => {
-                      const top = entry.sets.reduce(
-                        (best, s) => (s.weightKg > best ? s.weightKg : best),
-                        0,
-                      );
+                      const { sets, top } = setMetrics(entry.sets);
                       return (
                         <li
                           key={entry.exerciseId}
@@ -108,9 +100,11 @@ export function WorkoutHistory({
                               entry.exerciseId}
                           </span>
                           <span className="shrink-0 text-[12px] text-muted">
-                            {top > 0
-                              ? `${entry.sets.length} × עד ${top} ק"ג`
-                              : `${entry.sets.length} סטים`}
+                            {!top
+                              ? "לא סומן כבוצע"
+                              : top.weightKg > 0
+                                ? `${sets} × עד ${top.weightKg} ק"ג`
+                                : `${sets} סטים`}
                           </span>
                         </li>
                       );

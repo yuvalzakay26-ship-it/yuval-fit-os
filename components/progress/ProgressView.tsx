@@ -537,7 +537,7 @@ export function ProgressView() {
             accentSoft="var(--accent-energy-soft)"
             icon={<TrophyIcon className="h-7 w-7" />}
             title="עדיין אין שיאים"
-            description="השיאים יופיעו כאן אחרי שתשמור אימונים עם ק״ג וחזרות."
+            description="השיאים יופיעו כאן אחרי שתסמן סטים עם משקל כבוצעו."
           />
         ) : (
           <Card className="space-y-3.5 p-4">

@@ -1,4 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { workoutTotals } from "../lib/analytics";
+import type { WorkoutSession } from "../lib/fitness-types";
+import { personalRecords } from "../lib/progress-insights";
+import { sessionMetrics, setMetrics } from "../lib/workout-metrics";
 import { seedWelcomeSeen as seedBase, seedWater } from "./fixtures";
 
 // QA for Workout History / Progress Polish — Phase 1
@@ -104,6 +108,90 @@ test("a saved workout appears in history with its counts", async ({ page }) => {
   await expect(history.getByText(VOLUME_LABEL).first()).toBeVisible();
 });
 
+// Done, planned and unknown (legacy) sets side by side; the squat was only planned.
+const MIXED_SESSION = {
+  ...WEIGHTED_SESSION,
+  id: "w-mixed",
+  date: "2026-06-17",
+  title: "אימון מעורב",
+  exercises: [
+    {
+      exerciseId: "lat-pulldown",
+      sets: [
+        { setNumber: 1, weightKg: 42.5, reps: 10, completed: true },
+        { setNumber: 2, weightKg: 90, reps: 8, completed: false },
+        { setNumber: 3, weightKg: 95, reps: 8 },
+        { setNumber: 4, weightKg: 40, reps: 5, completed: true },
+      ],
+    },
+    { exerciseId: "squat", sets: [{ setNumber: 1, weightKg: 150, reps: 5, completed: false }] },
+  ],
+};
+const LEGACY_SESSION = {
+  ...WEIGHTED_SESSION,
+  id: "w-legacy",
+  date: "2026-06-10",
+  title: "אימון ישן",
+  exercises: [{ exerciseId: "bench-press", sets: [{ setNumber: 1, weightKg: 200, reps: 5 }] }],
+};
+
+test("metrics count completed sets only, the same way everywhere", () => {
+  const all = [MIXED_SESSION, BODYWEIGHT_SESSION, WEIGHTED_SESSION, LEGACY_SESSION];
+  const history = all as unknown as WorkoutSession[];
+  const before = structuredClone(history);
+  expect(sessionMetrics(history[0])).toMatchObject({
+    exercises: 1,
+    sets: 2,
+    reps: 15,
+    volumeKg: 625,
+    top: { setNumber: 1, weightKg: 42.5 },
+  });
+  // Completed sets without numbers were done; unknown ones may not have been.
+  expect(sessionMetrics(history[1])).toMatchObject({ exercises: 1, sets: 2, volumeKg: 0 });
+  expect(sessionMetrics(history[3])).toEqual({
+    exercises: 0,
+    sets: 0,
+    reps: 0,
+    volumeKg: 0,
+    top: null,
+  });
+  expect(setMetrics([])).toEqual({ sets: 0, reps: 0, volumeKg: 0, top: null });
+  // 625 + 0 + (400 + 360) + 0; sessions are still counted as saved.
+  expect(workoutTotals(history)).toMatchObject({
+    totalWorkouts: 4,
+    totalSets: 6,
+    totalReps: 33,
+    totalVolumeKg: 1385,
+  });
+  expect(personalRecords(history)).toEqual([
+    { exerciseId: "lat-pulldown", topWeightKg: 45, reps: 8, date: "2026-06-15" },
+  ]);
+  expect(history).toEqual(before);
+});
+
+test("history and progress show completed sets only and keep the records", async ({ page }) => {
+  const stored = [LEGACY_SESSION, MIXED_SESSION];
+  await seedBase(page);
+  await seedWorkouts(page, stored);
+  await page.goto("/workouts?tab=history");
+  const history = page.getByRole("tabpanel");
+  await expect(history.getByText('1 תרגילים · 2 סטים · נפח 625 ק"ג')).toBeVisible();
+  await expect(history.getByText("אין סטים שסומנו כבוצעו")).toHaveCount(1);
+  await history.getByRole("button", { name: /אימון מעורב/ }).click();
+  await expect(history.getByText('2 × עד 42.5 ק"ג')).toBeVisible();
+  await expect(history.getByText("לא סומן כבוצע")).toHaveCount(1);
+
+  await page.goto("/progress");
+  await expect(page.getByTestId("last-workout-summary").getByText("625").first()).toBeVisible();
+  await expect(page.getByText(/^42\.5\s*ק"ג$/)).toBeVisible();
+  for (const planned of [/150\s*ק"ג/, /200\s*ק"ג/, /9[05]\s*ק"ג/]) {
+    await expect(page.getByText(planned)).toHaveCount(0);
+  }
+  expect(
+    await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), WORKOUTS_KEY),
+  ).toEqual(stored);
+});
+
 test("a bodyweight-only session hides the misleading volume tile", async ({
   page,
 }) => {
@@ -132,7 +220,7 @@ test("/progress shows a clear last-workout snapshot once a workout exists", asyn
   await expect(summary).toBeVisible();
   await expect(summary.getByText("אימון גב")).toBeVisible();
   // Honest lifetime roll-ups, no comparison claims.
-  await expect(summary.getByText("סטים שנשמרו")).toBeVisible();
+  await expect(summary.getByText("סטים שבוצעו")).toBeVisible();
   await expect(summary.getByText("נפח כולל")).toBeVisible();
   // The careful "based on workouts saved on this device" copy is present.
   await expect(

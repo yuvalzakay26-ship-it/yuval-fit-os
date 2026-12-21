@@ -13,6 +13,7 @@ import {
   type WorkoutSession,
 } from "./fitness-types";
 import { startOfWeekISO, todayISO } from "./utils";
+import { completedSets, sessionMetrics, setMetrics } from "./workout-metrics";
 
 export interface ExercisePerformance {
   date: string;
@@ -43,9 +44,7 @@ export function lastFilledSets(
 
 /**
  * The last session in which sets of this exercise were actually done, if any.
- * Only sets explicitly marked as completed count: finishing a workout also saves
- * unmarked ones with their planned values. Records without that mark are unknown,
- * so they don't count either.
+ * Completed sets only (see workout-metrics.ts), and only ones with numbers to show.
  */
 export function lastPerformance(
   workouts: WorkoutSession[],
@@ -55,13 +54,9 @@ export function lastPerformance(
   for (const session of workouts) {
     const entry = session.exercises.find((e) => e.exerciseId === exerciseId);
     if (!entry) continue;
-    const sets = entry.sets.filter(
-      (s) => s.completed === true && (s.weightKg > 0 || s.reps > 0),
-    );
-    if (sets.length === 0) continue;
-    const top = sets.reduce((best, set) =>
-      set.weightKg > best.weightKg ? set : best,
-    );
+    const sets = completedSets(entry.sets).filter((s) => s.weightKg > 0 || s.reps > 0);
+    const { top } = setMetrics(sets);
+    if (!top) continue;
     return {
       date: session.date,
       topWeightKg: top.weightKg,
@@ -71,22 +66,6 @@ export function lastPerformance(
     };
   }
   return null;
-}
-
-/** Best (heaviest single set) ever logged per exercise id. */
-export function bestWeightPerExercise(
-  workouts: WorkoutSession[],
-): Map<string, number> {
-  const best = new Map<string, number>();
-  for (const session of workouts) {
-    for (const entry of session.exercises) {
-      for (const set of entry.sets) {
-        const current = best.get(entry.exerciseId) ?? 0;
-        if (set.weightKg > current) best.set(entry.exerciseId, set.weightKg);
-      }
-    }
-  }
-  return best;
 }
 
 export interface NutritionTotals {
@@ -146,8 +125,10 @@ export function progressSummary(
 export interface WorkoutTotals {
   /** Number of saved sessions. */
   totalWorkouts: number;
-  /** Every set logged across every session. */
+  /** Every completed set across every session. */
   totalSets: number;
+  /** Every rep of those sets. */
+  totalReps: number;
   /** Lifetime weight×reps volume (kg). Bodyweight sets contribute 0. */
   totalVolumeKg: number;
   /** Most recent session (newest-first input), or null when none. */
@@ -155,27 +136,25 @@ export interface WorkoutTotals {
 }
 
 /**
- * Lifetime roll-up across every saved session — simple counts plus the SAME
- * weight×reps volume figure the history and completion cards already show,
- * aggregated read-only. No new persisted data, no schema field, and no new
- * "calculation" beyond summing what is already stored. Used by the Progress
+ * Lifetime roll-up of completed sets across every saved session, from the same
+ * per-session figures the history and completion cards show. Used by the Progress
  * screen's last-workout snapshot. Callers pass workouts newest-first (as
  * `getWorkouts` returns them) so `latest` is the first entry.
  */
 export function workoutTotals(workouts: WorkoutSession[]): WorkoutTotals {
   let totalSets = 0;
+  let totalReps = 0;
   let totalVolumeKg = 0;
   for (const session of workouts) {
-    for (const entry of session.exercises) {
-      totalSets += entry.sets.length;
-      for (const set of entry.sets) {
-        totalVolumeKg += set.weightKg * set.reps;
-      }
-    }
+    const { sets, reps, volumeKg } = sessionMetrics(session);
+    totalSets += sets;
+    totalReps += reps;
+    totalVolumeKg += volumeKg;
   }
   return {
     totalWorkouts: workouts.length,
     totalSets,
+    totalReps,
     totalVolumeKg: Math.round(totalVolumeKg),
     latest: workouts[0] ?? null,
   };

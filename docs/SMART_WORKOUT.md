@@ -16,6 +16,13 @@ completed sets. The session date is above the table. Completed sets are always g
 whatever the muscle group. Removing a set (tap its number) or an exercise ("⋯") goes
 through `ActionMenu`, so it takes two taps.
 
+## Performance numbers
+
+`lib/workout-metrics.ts` is the only place that computes sets, reps, volume and top
+weight from saved workouts. It counts `completed: true` sets only; the history,
+completion card, Progress totals, personal records and `lastPerformance` all use it.
+Workout counts and weekly activity count saved sessions, whatever was marked in them.
+
 ## Exercise preview
 
 The thumbnail opens `ExercisePreview`: the full image with muscles, instructions and
