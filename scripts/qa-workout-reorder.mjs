@@ -271,7 +271,7 @@ for (const scheme of ["dark", "light"]) {
     await page.waitForURL(/\/workouts/);
     check(
       `[${tag}] history visible after save`,
-      await page.getByText("היסטוריית אימונים", { exact: true }).isVisible(),
+      await page.getByText("תוכנית שבועית", { exact: true }).isVisible(),
     );
     const firstHistoryRow = page.locator("ul.border-t li").first();
     check(

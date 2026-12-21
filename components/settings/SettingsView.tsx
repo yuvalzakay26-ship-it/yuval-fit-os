@@ -313,6 +313,24 @@ export function SettingsView() {
         </Card>
       </section>
 
+      {/* ------------------------ Training profile -------------------------- */}
+      <section>
+        <SectionHeader title="אימונים" accent="var(--accent-strength)" />
+        <Link href="/training-profile" className="tap block">
+          <Card className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-bold text-foreground">
+                פרופיל אימון אישי
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                מטרה, ניסיון וציוד — לסימון התבנית המומלצת לך
+              </p>
+            </div>
+            <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 text-faint" />
+          </Card>
+        </Link>
+      </section>
+
       {/* ------------------------ Water shortcuts --------------------------- */}
       <section>
         <SectionHeader title="קיצורי מים" accent="var(--accent-water)" />

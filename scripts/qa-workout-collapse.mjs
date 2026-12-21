@@ -308,7 +308,7 @@ for (const scheme of ["dark", "light"]) {
     /* 10. Final save → history is just data; no collapse UI leaks in. */
     await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
     await page.waitForURL(/\/workouts/);
-    await page.getByText("היסטוריית אימונים", { exact: true }).waitFor();
+    await page.getByText("תוכנית שבועית", { exact: true }).waitFor();
     const firstHistory = page.locator("ul.border-t li").first();
     check(
       `[${tag}] saved once with B first`,

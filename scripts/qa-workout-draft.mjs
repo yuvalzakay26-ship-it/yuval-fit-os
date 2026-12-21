@@ -93,7 +93,7 @@ for (const scheme of ["dark", "light"]) {
     await page.waitForTimeout(700); // let the (no-op) auto-save settle
     await page.goto(`${BASE}/nutrition`, { waitUntil: "networkidle" });
     await page.goto(`${BASE}/workouts`, { waitUntil: "networkidle" });
-    await page.getByText("מרכז האימונים", { exact: true }).waitFor();
+    await page.getByText("תוכנית שבועית", { exact: true }).waitFor();
     await page.waitForTimeout(400);
     check(
       `[${tag}] empty builder leaves NO restore prompt`,
@@ -198,7 +198,7 @@ for (const scheme of ["dark", "light"]) {
     /* Final save → history gets it ONCE; the draft prompt is gone. */
     await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
     await page.waitForURL(/\/workouts/);
-    await page.getByText("היסטוריית אימונים", { exact: true }).waitFor();
+    await page.getByText("תוכנית שבועית", { exact: true }).waitFor();
     await page.waitForTimeout(300);
     check(
       `[${tag}] NO restore prompt after final save`,

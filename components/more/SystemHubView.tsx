@@ -104,7 +104,7 @@ const SECTIONS: HubSection[] = [
         tone: "strength",
       },
       {
-        href: "/workouts",
+        href: "/workouts?tab=templates",
         title: "תבניות אימון",
         description: "תוכניות האימון והסטים שלך",
         icon: DumbbellIcon,

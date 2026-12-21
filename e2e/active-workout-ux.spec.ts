@@ -74,11 +74,9 @@ test("starting a template opens a clear active-workout area with origin context"
 }) => {
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  // The hub's first "התחל אימון" starts a free workout; the template card's own
-  // start (last on the page with one template) is the start-from-template flow.
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
 
   // The active-workout hero reads "אימון פעיל" and names what we're training by.
   await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
@@ -102,7 +100,7 @@ test("a free workout shows the active header but no template origin line", async
   await seedBase(page);
   await page.goto("/workouts");
 
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).first().click();
+  await page.getByRole("button", { name: "אימון חופשי" }).click();
 
   await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
   // No template → no "מתאמן לפי" origin line; the empty-state helper guides first.
@@ -118,9 +116,9 @@ test("add-set works and finish/save records the workout and returns to the hub",
 }) => {
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await expect(page.getByRole("heading", { name: /תרגילי האימון/ })).toBeVisible();
 
   // The template seeds 3 sets (no prior performance) → 6 numeric inputs.
@@ -132,7 +130,7 @@ test("add-set works and finish/save records the workout and returns to the hub",
 
   // Finish/save still records the workout and returns to the hub.
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
-  await expect(page.getByText("מרכז האימונים")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "השבוע שלי" })).toBeVisible();
   await expect(page.getByText("אימון פעיל", { exact: true })).toHaveCount(0);
 });
 
@@ -154,11 +152,11 @@ test("no horizontal overflow inside the active workout at 360px", async ({
   await page.setViewportSize({ width: 360, height: 740 });
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
   // Start from the template (last start button) so the richer hero — origin line,
   // section label, set rows — is what we measure for overflow.
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
   await expect(page.getByText("מתאמן לפי:")).toBeVisible();
   await expectNoHorizontalOverflow(page);

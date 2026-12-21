@@ -5,7 +5,7 @@ import { WorkoutsView } from "@/components/workouts/WorkoutsView";
 export default function WorkoutsPage() {
   return (
     <div>
-      <PageHeader title="אימונים" subtitle="תיעוד וניהול אימוני הכוח שלך" />
+      <PageHeader title="אימונים" className="mb-4" />
       <Suspense fallback={null}>
         <WorkoutsView />
       </Suspense>

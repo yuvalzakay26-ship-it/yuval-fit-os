@@ -5,12 +5,9 @@ import { seedWelcomeSeen as seedBase } from "./fixtures";
 // against the :3939 server. We seed localStorage before load and assert
 // the deterministic, local-only recommendation layer that maps the saved
 // personal profile onto ONE existing template:
-//   • no profile           → quiet "fill profile" CTA;
-//   • older/partial profile → quiet "complete profile" CTA;
-//   • profile + templates   → a recommendation card naming an EXISTING template,
-//     whose "התחל אימון" starts that template via the normal start flow and whose
-//     "ערוך פרופיל" links to /training-profile;
-//   • profile + no templates → a create-template fallback.
+//   • no / partial profile  → no recommendation and no prompt on the hub;
+//   • profile + templates   → one template row is marked as recommended, and
+//     starting it runs the normal start flow.
 // No schema / storage key / profile / template behaviour is changed by this pass.
 
 const PROFILE_KEY = "yfos:personal-profile:v1";
@@ -77,103 +74,45 @@ async function seedTemplates(page: Page, templates: unknown) {
   );
 }
 
-test("no profile → Workouts shows the quiet 'fill profile' CTA", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await page.goto("/workouts");
-  await expect(page.getByText("המלצת אימון אישית")).toBeVisible();
-  const cta = page.getByRole("link", { name: "מלא פרופיל אימון" });
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "/training-profile");
-});
+const PARTIAL_PROFILE = {
+  goal: "להתחזק",
+  experience: "מתחיל",
+  updatedAt: "2026-06-10T00:00:00.000Z",
+};
 
-test("older/incomplete profile → 'complete profile' CTA appears", async ({
-  page,
-}) => {
-  await seedBase(page);
-  // Only two answers — not enough core fields for a recommendation.
-  await seedProfile(page, {
-    goal: "להתחזק",
-    experience: "מתחיל",
-    updatedAt: "2026-06-10T00:00:00.000Z",
+for (const [name, profile] of [
+  ["no", null],
+  ["an incomplete", PARTIAL_PROFILE],
+] as const) {
+  test(`${name} profile → templates carry no recommendation`, async ({ page }) => {
+    await seedBase(page);
+    if (profile) await seedProfile(page, profile);
+    await seedTemplates(page, TWO_TEMPLATES);
+    await page.goto("/workouts?tab=templates");
+    await expect(page.getByRole("tabpanel").getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByTestId("recommended-template")).toHaveCount(0);
   });
-  await page.goto("/workouts");
-  await expect(page.getByText("השלם פרופיל כדי לקבל המלצה")).toBeVisible();
-  const cta = page.getByRole("link", { name: "השלם פרופיל" });
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "/training-profile");
-});
+}
 
-test("profile + templates → recommendation card names an existing template", async ({
+test("profile + templates → the matching template is marked and starts", async ({
   page,
 }) => {
   await seedBase(page);
   await seedProfile(page, COMPLETE_PROFILE);
   await seedTemplates(page, TWO_TEMPLATES);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  const card = page.getByTestId("workout-recommendation");
-  await expect(card).toBeVisible();
-  await expect(
-    card.getByText("המלצת התחלה לפי הפרופיל שלך"),
-  ).toBeVisible();
-  // The recommended template is an EXISTING one — the broad Full Body, not the
-  // narrow split — and it is named verbatim.
-  await expect(card.getByText("Full Body")).toBeVisible();
-  await expect(card.getByText("גב בלבד")).toHaveCount(0);
-  // V1.1 guidance hierarchy: the "why this one" and "next step" sections frame
-  // the suggestion as explained and action-oriented.
-  await expect(card.getByText("למה דווקא זו?")).toBeVisible();
-  await expect(card.getByText("הצעד הבא שלך")).toBeVisible();
-  // At least one reason chip is shown.
-  await expect(card.getByText("מתאים לרמת מתחיל")).toBeVisible();
-});
+  // The broad Full Body wins over the narrow split.
+  const row = page
+    .getByRole("listitem")
+    .filter({ has: page.getByTestId("recommended-template") });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole("heading", { name: "Full Body" })).toBeVisible();
+  await expect(row.getByText(/מומלץ לך · /)).toBeVisible();
 
-test("clicking 'התחל אימון' starts the recommended existing template", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await seedProfile(page, COMPLETE_PROFILE);
-  await seedTemplates(page, TWO_TEMPLATES);
-  await page.goto("/workouts");
-
-  const card = page.getByTestId("workout-recommendation");
-  await card.getByRole("button", { name: "התחל אימון", exact: true }).click();
-  // The normal start-from-template flow opens the builder seeded with the
-  // recommended template's title.
+  await row.getByRole("button", { name: "התחל אימון: Full Body" }).click();
   await expect(page.locator("#workout-title")).toHaveValue("Full Body");
-  // V1.1: a non-invasive confirmation banner acknowledges the recommended start.
-  await expect(
-    page.getByTestId("recommendation-start-notice"),
-  ).toBeVisible();
-});
-
-test("'ערוך פרופיל' links to the training profile", async ({ page }) => {
-  await seedBase(page);
-  await seedProfile(page, COMPLETE_PROFILE);
-  await seedTemplates(page, TWO_TEMPLATES);
-  await page.goto("/workouts");
-
-  const card = page.getByTestId("workout-recommendation");
-  const edit = card.getByRole("link", { name: "ערוך פרופיל" });
-  await expect(edit).toBeVisible();
-  await expect(edit).toHaveAttribute("href", "/training-profile");
-});
-
-test("profile but no templates → create-template fallback appears", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await seedProfile(page, COMPLETE_PROFILE);
-  // Explicitly write an empty template list so the seed defaults don't appear.
-  await seedTemplates(page, []);
-  await page.goto("/workouts");
-  const card = page.getByTestId("workout-recommendation");
-  await expect(card.getByText("אין עדיין תבניות להמלצה")).toBeVisible();
-  await expect(
-    card.getByRole("button", { name: "צור תבנית חדשה" }),
-  ).toBeVisible();
+  await expect(page.getByTestId("recommendation-start-notice")).toBeVisible();
 });
 
 test("the profile saved summary shows a compact recommendation block", async ({
@@ -190,5 +129,5 @@ test("the profile saved summary shows a compact recommendation block", async ({
     name: /המלצת אימון מחכה לך: Full Body/,
   });
   await expect(open).toBeVisible();
-  await expect(open).toHaveAttribute("href", "/workouts");
+  await expect(open).toHaveAttribute("href", "/workouts?tab=templates");
 });

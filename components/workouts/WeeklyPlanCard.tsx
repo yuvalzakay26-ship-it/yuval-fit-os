@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { WEEKDAY_NAMES, buildPlanWeek, type PlanWeekDay } from "@/lib/weekly-plan";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { CalendarIcon, CheckIcon, ChevronIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronIcon } from "@/components/ui/icons";
 import { PlanDaySheet } from "./PlanDaySheet";
 
 function dayStatus(day: PlanWeekDay): string {
@@ -27,11 +27,9 @@ function dayStatus(day: PlanWeekDay): string {
 function DayRow({
   day,
   onOpen,
-  onStart,
 }: {
   day: PlanWeekDay;
   onOpen: () => void;
-  onStart: (template: WorkoutTemplate) => void;
 }) {
   const name = WEEKDAY_NAMES[day.weekday];
   const [, month, date] = day.date.split("-").map(Number);
@@ -42,7 +40,6 @@ function DayRow({
       ? "מנוחה"
       : "ללא תכנון";
   const status = dayStatus(day);
-  const { template } = day;
 
   return (
     <li
@@ -86,16 +83,6 @@ function DayRow({
           <ChevronIcon className="h-3.5 w-3.5 shrink-0 rotate-180 text-faint" />
         )}
       </button>
-      {day.isToday && template && !day.session && (
-        <button
-          type="button"
-          onClick={() => onStart(template)}
-          aria-label={`התחל אימון מתוכנן: ${day.title}`}
-          className="tap me-1.5 h-10 shrink-0 rounded-xl bg-[color:var(--accent-strength)] px-3.5 text-[13px] font-bold text-[color:var(--accent-contrast)]"
-        >
-          התחל
-        </button>
-      )}
     </li>
   );
 }
@@ -132,17 +119,10 @@ export function WeeklyPlanCard({
 
   return (
     <Card>
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-strength-soft)] text-[color:var(--accent-strength)]">
-          <CalendarIcon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold leading-tight text-foreground">
-            תוכנית שבועית
-          </h2>
-          <p className="mt-0.5 text-[12.5px] text-muted">{summary}</p>
-        </div>
-      </div>
+      <h2 className="text-[15px] font-bold leading-tight text-foreground">
+        תוכנית שבועית
+      </h2>
+      <p className="mt-0.5 text-[12.5px] text-muted">{summary}</p>
 
       {hasPlan || setup ? (
         <>
@@ -163,7 +143,6 @@ export function WeeklyPlanCard({
                 key={day.weekday}
                 day={day}
                 onOpen={() => setOpenDay(day.weekday)}
-                onStart={onStartTemplate}
               />
             ))}
           </ul>

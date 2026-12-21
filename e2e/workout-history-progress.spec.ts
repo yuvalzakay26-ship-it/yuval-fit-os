@@ -48,7 +48,7 @@ const BODYWEIGHT_SESSION = {
   ],
 };
 
-const VOLUME_LABEL = 'נפח (ק"ג)';
+const VOLUME_LABEL = /נפח/;
 
 async function seedWorkouts(page: Page, sessions: unknown[]) {
   await page.addInitScript(
@@ -75,10 +75,10 @@ test("with no workouts, the history empty state stays calm and clear", async ({
   page,
 }) => {
   await seedBase(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=history");
 
-  const history = page.locator("#workout-history");
-  await expect(history.getByText("כאן ייבנה סיפור הכוח שלך")).toBeVisible();
+  const history = page.getByRole("tabpanel");
+  await expect(history.getByText("אין אימונים עדיין")).toBeVisible();
   // No history cards, and no misleading numbers.
   await expect(history.getByTestId("last-workout-summary")).toHaveCount(0);
 });
@@ -95,16 +95,13 @@ test("with no data at all, /progress shows a calm empty state", async ({
 test("a saved workout appears in history with its counts", async ({ page }) => {
   await seedBase(page);
   await seedWorkouts(page, [WEIGHTED_SESSION]);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=history");
 
-  const history = page.locator("#workout-history");
+  const history = page.getByRole("tabpanel");
   await expect(history.getByText("אימון גב").first()).toBeVisible();
-  await expect(history.getByText("תרגילים").first()).toBeVisible();
-  await expect(history.getByText("סטים", { exact: true }).first()).toBeVisible();
-  // A weighted session DOES surface its volume tile.
+  await expect(history.getByText(/1 תרגילים · 2 סטים/)).toBeVisible();
+  // A weighted session DOES surface its volume.
   await expect(history.getByText(VOLUME_LABEL).first()).toBeVisible();
-  // Clarifying hint under the section title once history exists.
-  await expect(page.getByText("כל האימונים ששמרת, מהאחרון לראשון.")).toBeVisible();
 });
 
 test("a bodyweight-only session hides the misleading volume tile", async ({
@@ -112,9 +109,9 @@ test("a bodyweight-only session hides the misleading volume tile", async ({
 }) => {
   await seedBase(page);
   await seedWorkouts(page, [BODYWEIGHT_SESSION]);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=history");
 
-  const history = page.locator("#workout-history");
+  const history = page.getByRole("tabpanel");
   await expect(history.getByText("אימון ליבה").first()).toBeVisible();
   await expect(history.getByText("תרגילים").first()).toBeVisible();
   // No "0 נפח" anywhere on the bodyweight card.
@@ -175,9 +172,9 @@ for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     await seedBase(page);
     await seedWorkouts(page, [WEIGHTED_SESSION, BODYWEIGHT_SESSION]);
-    await page.goto("/workouts");
+    await page.goto("/workouts?tab=history");
 
-    await expect(page.locator("#workout-history").getByText("אימון גב").first()).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByText("אימון גב").first()).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 }

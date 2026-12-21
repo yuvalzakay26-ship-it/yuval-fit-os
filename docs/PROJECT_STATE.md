@@ -18,6 +18,10 @@
 > **Entries below this note are history**; where they mention beta/guest/admin/
 > Google they describe removed behaviour.
 >
+> **Workout hub (2026-12-21).** `/workouts` is three tabs — this week, templates,
+> history. It replaces the command center, recommendation and Personal Path cards
+> described further down. See [`WORKOUT_HUB.md`](WORKOUT_HUB.md).
+>
 > Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the

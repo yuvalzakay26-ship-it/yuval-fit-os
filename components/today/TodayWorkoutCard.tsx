@@ -69,7 +69,7 @@ export function TodayWorkoutCard() {
       icon: <CheckIcon className="h-5 w-5" />,
       title: completed.title,
       detail: "הושלם היום",
-      href: "/workouts",
+      href: "/workouts?tab=history",
       cta: "צפה",
       label: `צפה באימון: ${completed.title}`,
       primary: false,

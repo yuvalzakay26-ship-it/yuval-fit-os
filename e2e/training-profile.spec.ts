@@ -502,14 +502,12 @@ test("the More hub links to the personal training profile", async ({ page }) => 
   await expect(link).toHaveAttribute("href", "/training-profile");
 });
 
-test("the Workouts screen links to the personal training profile", async ({
+test("Settings links to the personal training profile", async ({
   page,
 }) => {
   await seedBase(page);
-  await page.goto("/workouts");
-  const link = page.getByRole("link", {
-    name: /התאם את חוויית האימונים/,
-  });
+  await page.goto("/settings");
+  const link = page.getByRole("link", { name: /פרופיל אימון אישי/ });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", "/training-profile");
 });

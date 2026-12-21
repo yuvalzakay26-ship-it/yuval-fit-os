@@ -521,7 +521,7 @@ function ProfileRecommendationBlock({ profile }: { profile: TrainingProfile }) {
     const { recommendation } = result;
     return (
       <Link
-        href="/workouts"
+        href="/workouts?tab=templates"
         className="tap block"
         aria-label={`המלצת אימון מחכה לך: ${recommendation.templateName} — עבור למסך האימונים`}
       >
@@ -548,7 +548,7 @@ function ProfileRecommendationBlock({ profile }: { profile: TrainingProfile }) {
 
   if (result.status === "no-templates") {
     return (
-      <Link href="/workouts" className="tap block" aria-label="צור תבנית אימון">
+      <Link href="/workouts?tab=templates" className="tap block" aria-label="צור תבנית אימון">
         <Card className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[color:var(--accent-soft)] text-accent">
             <TargetIcon className="h-[22px] w-[22px]" />

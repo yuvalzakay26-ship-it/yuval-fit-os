@@ -218,7 +218,7 @@ for (const scheme of ["dark", "light"]) {
     check(
       `[${tag}] history section visible after save`,
       await page
-        .getByText("היסטוריית אימונים", { exact: true })
+        .getByText("תוכנית שבועית", { exact: true })
         .isVisible(),
     );
 

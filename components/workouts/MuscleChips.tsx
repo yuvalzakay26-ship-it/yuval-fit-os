@@ -36,3 +36,17 @@ export function MuscleChips({ groups }: { groups: MuscleGroup[] }) {
     </div>
   );
 }
+
+/** Quieter inline variant for dense rows: a colour dot beside each plain label. */
+export function MuscleDots({ groups }: { groups: MuscleGroup[] }) {
+  return groups.map((m) => (
+    <span key={m} className="inline-flex items-center gap-1">
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 rounded-full"
+        style={{ background: muscleGroupColor(m).accent }}
+      />
+      {MUSCLE_GROUP_LABELS[m]}
+    </span>
+  ));
+}

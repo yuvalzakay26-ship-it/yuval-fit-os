@@ -138,8 +138,10 @@ test("renamed and deleted templates are handled, history is untouched", async ({
   await expect(day(page, /^ראשון: אימון גב, הושלם/)).toBeVisible();
   await expect(page.getByText("1 מתוך 3 אימונים הושלמו השבוע")).toBeVisible();
 
-  await page.getByRole("button", { name: "מחיקת תבנית" }).first().click();
+  await page.getByRole("tab", { name: "תבניות" }).click();
+  await page.getByRole("button", { name: "מחיקת תבנית: אימון גב" }).click();
   await page.getByRole("button", { name: "מחיקה", exact: true }).click();
+  await page.getByRole("tab", { name: "השבוע שלי" }).click();
   await expect(day(page, /^חמישי: אימון גב, התבנית נמחקה/)).toBeVisible();
   // Done stays done; the day that can no longer be done isn't counted.
   await expect(day(page, /^ראשון: אימון גב, הושלם/)).toBeVisible();
@@ -186,9 +188,9 @@ test("an unscheduled workout stays available and doesn't complete the plan", asy
   page,
 }) => {
   await seed(page, { [PLAN_KEY]: plan({ 3: A }) });
-  await page.goto("/workouts");
-  // The second template card is B, which isn't planned.
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.goto("/workouts?tab=templates");
+  // The second template is B, which isn't planned.
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await page.getByRole("button", { name: /סיים ושמור אימון/ }).click();
   await expect(
     page.getByText("0 מתוך 1 אימונים הושלמו השבוע · 1 מחוץ לתוכנית"),

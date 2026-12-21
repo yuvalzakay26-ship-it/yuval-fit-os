@@ -119,10 +119,10 @@ test("saving a template workout shows the completion confirmation + summary", as
 }) => {
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
   // Start the template (its own start button is last with one template seeded).
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
 
   const card = page.getByTestId("workout-completion");
@@ -141,21 +141,20 @@ test("saving a template workout shows the completion confirmation + summary", as
   await expectNoHorizontalOverflow(page);
 });
 
-test("the saved workout still appears in history with a reassurance line", async ({
+test("the saved workout still appears in history", async ({
   page,
 }) => {
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
 
   await expect(page.getByTestId("workout-completion")).toBeVisible();
-  await expect(page.getByText("האימון האחרון שלך נשמר כאן.")).toBeVisible();
-  // The history section renders the saved session card (title from the template).
-  const history = page.locator("#workout-history");
-  await expect(history.getByText("אימון גב").first()).toBeVisible();
+  await page.getByRole("button", { name: "צפה בהיסטוריית אימונים" }).click();
+  await expect(page.getByRole("tab", { name: "היסטוריה" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /אימון גב/ })).toBeVisible();
 });
 
 test("a recommended start adds the profile-recommendation completion copy", async ({
@@ -164,11 +163,12 @@ test("a recommended start adds the profile-recommendation completion copy", asyn
   await seedBase(page);
   await seed(page, PROFILE_KEY, COMPLETE_PROFILE);
   await seed(page, TEMPLATES_KEY, TWO_TEMPLATES);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
   await page
-    .getByTestId("workout-recommendation")
-    .getByRole("button", { name: "התחל אימון", exact: true })
+    .getByRole("listitem")
+    .filter({ has: page.getByTestId("recommended-template") })
+    .getByRole("button", { name: /^התחל אימון:/ })
     .click();
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
 
@@ -204,9 +204,9 @@ test("completion next actions map to existing routes / behaviours", async ({
 }) => {
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
 
   const card = page.getByTestId("workout-completion");
@@ -225,9 +225,9 @@ test("no horizontal overflow on the completion card at 360px", async ({ page }) 
   await page.setViewportSize({ width: 360, height: 740 });
   await seedBase(page);
   await seedTemplate(page);
-  await page.goto("/workouts");
+  await page.goto("/workouts?tab=templates");
 
-  await page.getByRole("button", { name: "התחל אימון", exact: true }).last().click();
+  await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
   await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
   await expect(page.getByTestId("workout-completion")).toBeVisible();
   await expectNoHorizontalOverflow(page);
