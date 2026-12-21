@@ -56,6 +56,12 @@ export function hebrewGreeting(date: Date = new Date()): string {
   return "ערב טוב";
 }
 
+/** One set in words, e.g. `60 ק"ג × 8`, or `12 חזרות` without weight. */
+export function formatSet({ weightKg, reps }: { weightKg: number; reps: number }): string {
+  if (weightKg > 0) return `${weightKg} ק"ג${reps > 0 ? ` × ${reps}` : ""}`;
+  return reps > 0 ? `${reps} חזרות` : "ללא משקל וחזרות";
+}
+
 /** Compact "weight×reps" summary of a set list, e.g. "45×12, 50×10, 50×8". */
 export function formatSetsSummary(
   sets: Array<{ weightKg: number; reps: number }>,

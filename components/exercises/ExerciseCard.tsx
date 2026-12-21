@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { Exercise } from "@/lib/fitness-types";
 import {
   DIFFICULTY_LABELS,
@@ -11,7 +12,7 @@ import type { ExercisePerformance } from "@/lib/analytics";
 import { formatHebrewDate, formatSetsSummary } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { ChevronIcon, ExpandIcon, TrophyIcon } from "@/components/ui/icons";
+import { ChartIcon, ChevronIcon, ExpandIcon, TrophyIcon } from "@/components/ui/icons";
 import { ExerciseImage } from "./ExerciseImage";
 import { ExerciseImageViewer } from "./ExerciseImageViewer";
 import { ExerciseVideoButton } from "./ExerciseVideoButton";
@@ -117,6 +118,14 @@ export function ExerciseCard({
               עדיין לא תועד ביצוע לתרגיל זה.
             </p>
           )}
+          <Link
+            href={`/exercises/${encodeURIComponent(exercise.id)}`}
+            className="tap mb-3.5 flex min-h-11 items-center gap-2.5 rounded-2xl border border-border px-3.5 text-[13.5px] font-semibold text-foreground"
+          >
+            <ChartIcon className="h-5 w-5 shrink-0 text-accent" />
+            <span className="flex-1">היסטוריית ביצועים</span>
+            <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 text-faint" />
+          </Link>
 
           <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-faint">
             הוראות ביצוע

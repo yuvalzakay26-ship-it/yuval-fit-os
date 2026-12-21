@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { WorkoutSession } from "../lib/fitness-types";
-import { muscleRows, muscleWeek } from "../lib/muscle-analytics";
+import { comparisonWeek, muscleRows, muscleWeek } from "../lib/muscle-analytics";
 import { seedWelcomeSeen } from "./fixtures";
 
 // Muscle group analytics (docs/MUSCLE_ANALYTICS.md). The clock is fixed to Wednesday
@@ -32,7 +32,7 @@ const workout = (
 const HISTORY = [
   workout("2026-12-23", entry("lat-pulldown", 3), entry("pull-ups", 2)),
   workout("2026-12-20", entry("lat-pulldown", 1), entry("retired-exercise", 2)),
-  workout("2026-12-19", entry("pull-ups", 4)),
+  workout("2026-12-15", entry("pull-ups", 4)),
 ];
 
 test("each completed set counts once; secondary groups stay separate", () => {
@@ -45,7 +45,7 @@ test("each completed set counts once; secondary groups stay separate", () => {
   const primary = Object.values(week.groups).reduce((n, g) => n + g.primary, 0);
   expect(primary + week.unassigned).toBe(week.totalSets);
 
-  const rows = muscleRows(week, muscleWeek(HISTORY, -1, NOW));
+  const rows = muscleRows(week, comparisonWeek(HISTORY, 0, NOW));
   expect(rows.map((r) => [r.group, r.primary, r.previousPrimary])).toEqual([
     ["back", 6, 4],
     ["biceps", 0, 0],
@@ -74,6 +74,36 @@ test("weeks run Sunday to Saturday, across years and clock changes", () => {
   expect(sets("2026-12-19", -1)).toBe(1);
 });
 
+test("the current week is compared with the same days, past weeks in full", () => {
+  const history = [
+    workout("2026-12-17", entry("squat", 8)), // Thursday
+    workout("2026-12-16", entry("squat", 3)), // Wednesday
+    workout("2026-12-13", entry("squat", 1)), // Sunday
+    workout("2026-12-12", entry("squat", 5)), // Saturday
+  ];
+  const compared = (offset: number, now: Date) => {
+    const { start, end, totalSets } = comparisonWeek(history, offset, now);
+    return [start, end, totalSets];
+  };
+  expect(compared(0, NOW)).toEqual(["2026-12-13", "2026-12-16", 4]);
+  expect(compared(0, new Date(2026, 11, 20))).toEqual(["2026-12-13", "2026-12-13", 1]);
+  expect(compared(0, new Date(2026, 11, 26, 23, 59))).toEqual(["2026-12-13", "2026-12-19", 12]);
+  expect(compared(-1, NOW)).toEqual(["2026-12-06", "2026-12-12", 5]);
+});
+
+test("the card compares partial and full weeks accordingly", async ({ page }) => {
+  const card = await open(page, [
+    workout("2026-12-22", entry("squat", 3)),
+    workout("2026-12-18", entry("squat", 9)),
+    workout("2026-12-14", entry("squat", 2)),
+    workout("2026-12-12", entry("squat", 5)),
+  ]);
+  await expect(card).toContainText("3 סטים שבוצעו · 1 יותר מאשר באותם ימים בשבוע שעבר (2)");
+  await expect(card.locator("[data-muscle=legs]")).toContainText("1 יותר");
+  await card.getByRole("button", { name: "השבוע הקודם" }).click();
+  await expect(card).toContainText("11 סטים שבוצעו · 6 יותר מאשר בשבוע שלפניו (5)");
+});
+
 async function open(page: Page, workouts: unknown[], extra: Record<string, unknown> = {}) {
   await page.clock.setFixedTime(NOW);
   await seedWelcomeSeen(page);
@@ -90,7 +120,7 @@ async function open(page: Page, workouts: unknown[], extra: Record<string, unkno
 test("the card shows counts, compares weeks and navigates", async ({ page }) => {
   const card = await open(page, HISTORY);
   await expect(card).toContainText("20.12 – 26.12");
-  await expect(card).toContainText("8 סטים שבוצעו · 4 יותר מהשבוע שלפניו (4)");
+  await expect(card).toContainText("8 סטים שבוצעו · 4 יותר מאשר באותם ימים בשבוע שעבר (4)");
   await expect(card.locator("[data-muscle=back]")).toContainText("6 סטים");
   await expect(card.locator("[data-muscle=back]")).toContainText("2 יותר");
   await expect(card.locator("[data-muscle=biceps]")).toContainText("0 סטים");
@@ -119,7 +149,7 @@ test("empty states say what is actually missing", async ({ page }) => {
   await expect(card).toContainText("עדיין אין אימונים שמורים");
   await open(page, [HISTORY[2]]);
   await expect(card).toContainText("לא נשמרו אימונים בשבוע הזה");
-  await expect(card).toContainText("בשבוע שלפניו: 4 סטים");
+  await expect(card).toContainText("באותם ימים בשבוע שעבר: 4 סטים");
   await open(page, [workout("2026-12-22", entry("squat", 0))]);
   await expect(card).toContainText("אין סטים שסומנו כבוצעו בשבוע הזה");
 });

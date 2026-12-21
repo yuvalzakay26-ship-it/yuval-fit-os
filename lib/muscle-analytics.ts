@@ -15,7 +15,7 @@ export interface MuscleSets {
 }
 
 export interface MuscleWeek {
-  /** Sunday and Saturday (YYYY-MM-DD). */
+  /** Sunday and the last day counted, normally Saturday (YYYY-MM-DD). */
   start: string;
   end: string;
   /** Workouts saved in the week, including ones without completed sets. */
@@ -29,18 +29,22 @@ export interface MuscleWeek {
 
 const GROUPS = Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroup[];
 
-/** The week `offset` weeks from the current one (0 = this week, -1 = last week). */
+/**
+ * The week `offset` weeks from the current one (0 = this week, -1 = last week), or
+ * only its first `days` days.
+ */
 export function muscleWeek(
   workouts: WorkoutSession[],
   offset = 0,
   now: Date = new Date(),
+  days = 7,
 ): MuscleWeek {
   // Calendar days, not multiples of 24 hours, so clock changes don't matter.
   const [year, month, date] = startOfWeekISO(now).split("-").map(Number);
   const sunday = date + offset * 7;
   const week: MuscleWeek = {
     start: toISODate(new Date(year, month - 1, sunday)),
-    end: toISODate(new Date(year, month - 1, sunday + 6)),
+    end: toISODate(new Date(year, month - 1, sunday + days - 1)),
     workouts: 0,
     totalSets: 0,
     unassigned: 0,
@@ -67,6 +71,19 @@ export function muscleWeek(
     }
   }
   return week;
+}
+
+/**
+ * What the week at `offset` is compared with. The current week isn't over, so it gets
+ * the same days of last week (Sunday through today's weekday); past weeks get the
+ * whole week before them.
+ */
+export function comparisonWeek(
+  workouts: WorkoutSession[],
+  offset = 0,
+  now: Date = new Date(),
+): MuscleWeek {
+  return muscleWeek(workouts, offset - 1, now, offset === 0 ? now.getDay() + 1 : 7);
 }
 
 export interface MuscleRow extends MuscleSets {

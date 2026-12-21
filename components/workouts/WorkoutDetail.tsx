@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useState } from "react";
-import type { SetEntry, WorkoutSession } from "@/lib/fitness-types";
+import type { WorkoutSession } from "@/lib/fitness-types";
 import { formatDurationWords } from "@/lib/gym-attendance";
 import { getExerciseById } from "@/lib/seed-exercises";
-import { formatHebrewDate } from "@/lib/utils";
+import { formatHebrewDate, formatSet } from "@/lib/utils";
 import { sessionDurationMs, sessionMetrics } from "@/lib/workout-metrics";
 import { workoutIdentity } from "@/lib/workout-theme";
 import { Button } from "@/components/ui/Button";
@@ -14,11 +14,6 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { MuscleDots } from "./MuscleChips";
 import { NoCompletedSets } from "./NoCompletedSets";
 import { WorkoutEditor } from "./WorkoutEditor";
-
-function setText({ weightKg, reps }: SetEntry): string {
-  if (weightKg > 0) return `${weightKg} ק"ג${reps > 0 ? ` × ${reps}` : ""}`;
-  return reps > 0 ? `${reps} חזרות` : "ללא משקל וחזרות";
-}
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
@@ -156,7 +151,7 @@ export function WorkoutDetail({
                 <li key={i} className="flex items-center gap-3 py-2 text-[13.5px] tabular-nums">
                   <span className="w-10 shrink-0 text-muted">סט {set.setNumber}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="font-semibold text-foreground">{setText(set)}</span>
+                    <span className="font-semibold text-foreground">{formatSet(set)}</span>
                     {set.note && (
                       <span className="block break-words text-[12px] text-muted">{set.note}</span>
                     )}

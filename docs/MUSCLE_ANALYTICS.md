@@ -10,7 +10,8 @@ by `lib/muscle-analytics.ts` from saved workouts; nothing is stored or backed up
 - The total counts each set once, under its primary group. Secondary sets have their own
   thin bar and number, and are never added to a total or a comparison.
 - Exercises that left the library count in the total and are reported as unassigned.
-- For the current week, the comparison is with the whole previous week.
+- The current week is compared with the same days of last week (Sunday through today's
+  weekday, `comparisonWeek`). Past weeks are compared with the whole week before them.
 
 Out of scope: volume targets and recommendations.
 

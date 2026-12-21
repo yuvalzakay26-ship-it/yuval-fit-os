@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   progressSummary,
   supplementDaySummary,
@@ -40,6 +41,7 @@ import {
   AppleIcon,
   CalendarIcon,
   ChartIcon,
+  ChevronIcon,
   ClockIcon,
   DoorEnterIcon,
   DropletIcon,
@@ -536,7 +538,19 @@ export function ProgressView() {
 
       {/* Personal records — premium top weights by exercise. */}
       <section>
-        <SectionHeader title="שיאים אישיים" accent="var(--accent-energy)" />
+        <SectionHeader
+          title="שיאים אישיים"
+          hint="בחר תרגיל כדי לראות את היסטוריית הביצועים שלו."
+          accent="var(--accent-energy)"
+          action={
+            <Link
+              href="/exercises"
+              className="tap -my-3 flex h-11 shrink-0 items-center text-[13px] font-semibold text-accent"
+            >
+              כל התרגילים
+            </Link>
+          }
+        />
         {records.length === 0 ? (
           <EmptyState
             accent="var(--accent-energy)"
@@ -554,7 +568,11 @@ export function ProgressView() {
                   ? Math.round((record.topWeightKg / maxRecord) * 100)
                   : 0;
               return (
-                <div key={record.exerciseId} className="space-y-1.5">
+                <Link
+                  key={record.exerciseId}
+                  href={`/exercises/${encodeURIComponent(record.exerciseId)}?from=progress`}
+                  className="tap block space-y-1.5"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
@@ -584,8 +602,9 @@ export function ProgressView() {
                         )}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[15px] font-extrabold tabular-nums text-[color:var(--accent-energy)]">
+                    <span className="flex shrink-0 items-center gap-1.5 text-[15px] font-extrabold tabular-nums text-[color:var(--accent-energy)]">
                       {record.topWeightKg} ק&quot;ג
+                      <ChevronIcon className="h-3.5 w-3.5 rotate-180 text-faint" />
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
@@ -594,7 +613,7 @@ export function ProgressView() {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                </div>
+                </Link>
               );
             })}
           </Card>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { WorkoutSession } from "@/lib/fitness-types";
-import { muscleRows, muscleWeek, type MuscleWeek } from "@/lib/muscle-analytics";
+import { comparisonWeek, muscleRows, muscleWeek, type MuscleWeek } from "@/lib/muscle-analytics";
 import { MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
 import { muscleGroupColor } from "@/lib/workout-theme";
 import { Card } from "@/components/ui/Card";
@@ -54,8 +54,15 @@ function Bar({
 export function MuscleGroupCard({ workouts }: { workouts: WorkoutSession[] }) {
   // Weeks back from the current one, so it stays right when a new week begins.
   const [offset, setOffset] = useState(0);
-  const week = muscleWeek(workouts, offset);
-  const previous = muscleWeek(workouts, offset - 1);
+  const now = new Date();
+  const week = muscleWeek(workouts, offset, now);
+  const previous = comparisonWeek(workouts, offset, now);
+  const before =
+    offset < 0 || now.getDay() === 6
+      ? "בשבוע שלפניו"
+      : now.getDay() === 0
+        ? "באותו יום בשבוע שעבר"
+        : "באותם ימים בשבוע שעבר";
   const rows = muscleRows(week, previous);
   const max = Math.max(0, ...rows.map((r) => Math.max(r.primary, r.secondary)));
   const comparable = previous.totalSets > 0;
@@ -105,7 +112,7 @@ export function MuscleGroupCard({ workouts }: { workouts: WorkoutSession[] }) {
           </p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
             {comparable
-              ? `בשבוע שלפניו: ${setsText(previous.totalSets)}.`
+              ? `${before}: ${setsText(previous.totalSets)}.`
               : "החלוקה מחושבת מסטים שסומנו כבוצעו באימונים שמורים."}
           </p>
         </div>
@@ -118,10 +125,10 @@ export function MuscleGroupCard({ workouts }: { workouts: WorkoutSession[] }) {
             {week.totalSets === 1 ? "סט שבוצע" : "סטים שבוצעו"}
             {" · "}
             {!comparable
-              ? "אין סטים להשוואה בשבוע שלפניו"
+              ? `אין סטים להשוואה ${before}`
               : week.totalSets === previous.totalSets
-                ? "כמו בשבוע שלפניו"
-                : `${changeText(week.totalSets, previous.totalSets)} מהשבוע שלפניו (${previous.totalSets})`}
+                ? `כמו ${before}`
+                : `${changeText(week.totalSets, previous.totalSets)} מאשר ${before} (${previous.totalSets})`}
           </p>
 
           <ul className="space-y-2.5">
