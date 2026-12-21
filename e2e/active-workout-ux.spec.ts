@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { seedWelcomeSeen as seedBase } from "./fixtures";
+import { finishWorkout, seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for the Active Workout UX Polish — Phase 1
 // (docs/ACTIVE_WORKOUT_UX_POLISH.md). Runs against the :3939 server. We seed
@@ -78,18 +78,11 @@ test("starting a template opens a clear active-workout area with origin context"
 
   await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
 
-  // The active-workout hero reads "אימון פעיל" and names what we're training by.
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
-  await expect(page.getByText("מתאמן לפי:")).toBeVisible();
-  await expect(page.getByText("אימון גב", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
   // The editable title is still seeded from the template (start flow untouched).
   await expect(page.locator("#workout-title")).toHaveValue("אימון גב");
   // The exercises appear under a clear section label.
   await expect(page.getByRole("heading", { name: /תרגילי האימון/ })).toBeVisible();
-  // The recommendation-start banner is NOT shown for a plain template start.
-  await expect(
-    page.getByTestId("recommendation-start-notice"),
-  ).toHaveCount(0);
 
   await expectNoHorizontalOverflow(page);
 });
@@ -102,12 +95,7 @@ test("a free workout shows the active header but no template origin line", async
 
   await page.getByRole("button", { name: "אימון חופשי" }).click();
 
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
-  // No template → no "מתאמן לפי" origin line; the empty-state helper guides first.
-  await expect(page.getByText("מתאמן לפי:")).toHaveCount(0);
-  await expect(
-    page.getByText("התחל בבחירת תרגיל, ואז הוסף סטים ומשקלים."),
-  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
   await expect(page.getByText("בחר תרגיל ראשון", { exact: true })).toBeVisible();
 });
 
@@ -129,9 +117,9 @@ test("add-set works and finish/save records the workout and returns to the hub",
   await expect(numbers).toHaveCount(8);
 
   // Finish/save still records the workout and returns to the hub.
-  await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
+  await finishWorkout(page);
   await expect(page.getByRole("tab", { name: "השבוע שלי" })).toBeVisible();
-  await expect(page.getByText("אימון פעיל", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toHaveCount(0);
 });
 
 test("an auto-saved draft still restores via 'המשך אימון'", async ({ page }) => {
@@ -141,7 +129,7 @@ test("an auto-saved draft still restores via 'המשך אימון'", async ({ pa
 
   await page.getByRole("button", { name: /המשך אימון/ }).click();
   // The builder reopens seeded from the draft (title + active header intact).
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
   await expect(page.locator("#workout-title")).toHaveValue("אימון בוקר");
   await expect(page.getByRole("heading", { name: /תרגילי האימון/ })).toBeVisible();
 });
@@ -154,10 +142,7 @@ test("no horizontal overflow inside the active workout at 360px", async ({
   await seedTemplate(page);
   await page.goto("/workouts?tab=templates");
 
-  // Start from the template (last start button) so the richer hero — origin line,
-  // section label, set rows — is what we measure for overflow.
   await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
-  await expect(page.getByText("מתאמן לפי:")).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

@@ -32,7 +32,7 @@ export function ScrollToTop() {
           : "pointer-events-none translate-y-4 opacity-0",
       )}
       // Sit clear of the bottom nav plus the safe-area inset.
-      style={{ bottom: "calc(96px + env(safe-area-inset-bottom))" }}
+      style={{ bottom: "calc(96px + var(--scroll-top-lift, 0px) + env(safe-area-inset-bottom))" }}
     >
       <ArrowUpIcon className="h-5 w-5" />
     </button>

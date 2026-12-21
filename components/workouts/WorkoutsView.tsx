@@ -29,12 +29,10 @@ import { getExerciseById } from "@/lib/seed-exercises";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { EmptyState } from "@/components/ui/PageHeader";
+import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import {
-  CheckIcon,
   CopyIcon,
   PlusIcon,
-  XIcon,
 } from "@/components/ui/icons";
 import { WorkoutBuilder, type BuilderSeed } from "./WorkoutBuilder";
 import { HubTabPanel, HubTabs, parseHubTab, type HubTab } from "./HubTabs";
@@ -62,10 +60,7 @@ export function WorkoutsView() {
     () => searchParams.get("new") === "1",
   );
   const [builderSeed, setBuilderSeed] = useState<BuilderSeed | null>(null);
-  // Display-only origin hint for the builder hero ("מתאמן לפי: …") — the template
-  // name when the session was started from a saved/recommended template, else
-  // null (a free workout / resumed draft has no single source template). Pure UI;
-  // never persisted, never part of any schema.
+  // Name of the template this workout was started from, for the completion card.
   const [builderSource, setBuilderSource] = useState<string | null>(null);
   // True only when the builder was opened by *restoring* the auto-saved draft,
   // so it can resume the existing draft slot instead of treating it as a
@@ -94,10 +89,7 @@ export function WorkoutsView() {
   const draft = useActiveWorkoutDraft();
   const [discardOpen, setDiscardOpen] = useState(false);
 
-  // Non-invasive confirmation shown once after the user starts from the workout
-  // recommendation card. Pure local UI state — it touches no active-workout draft
-  // field and is cleared whenever the builder closes, so the start flow itself is
-  // untouched. See docs/WORKOUT_RECOMMENDATION_V1.md (V1.1).
+  // Whether it was the recommended template, for the completion card.
   const [startedFromRecommendation, setStartedFromRecommendation] =
     useState(false);
 
@@ -162,8 +154,7 @@ export function WorkoutsView() {
     showTab("week");
   };
 
-  // Start the recommended template through the normal flow, then flag the
-  // one-off confirmation banner. Same start path — only an extra UI hint.
+  // The normal start, remembered so the completion card can mention it.
   const startFromRecommendation = (template: WorkoutTemplate) => {
     startFromTemplate(template);
     setStartedFromRecommendation(true);
@@ -244,39 +235,17 @@ export function WorkoutsView() {
   return (
     <div className="space-y-4">
       {building ? (
-        <>
-          {/* One-off, dismissible confirmation that this builder was opened from
-              the profile-based recommendation. Non-invasive: it carries no draft
-              state and clears with the builder. */}
-          {startedFromRecommendation && (
-            <div
-              data-testid="recommendation-start-notice"
-              className="sheen relative flex items-start gap-3 overflow-hidden rounded-2xl border border-[color:var(--accent-soft)] bg-[color:var(--accent-soft)] px-3.5 py-3"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface text-accent">
-                <CheckIcon className="h-[18px] w-[18px]" />
-              </span>
-              <p className="min-w-0 flex-1 text-[12.5px] font-semibold leading-relaxed text-foreground">
-                מעולה, התחלת מהתבנית שהומלצה לפי הפרופיל שלך.
-              </p>
-              <button
-                type="button"
-                onClick={() => setStartedFromRecommendation(false)}
-                aria-label="סגור הודעה"
-                className="tap -me-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-faint hover:text-foreground"
-              >
-                <XIcon className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-          <WorkoutBuilder
-            initial={builderSeed}
-            resumed={resumingDraft}
-            sourceLabel={builderSource}
-            onSaved={handleWorkoutSaved}
-            onCancel={closeBuilder}
-          />
-        </>
+        <h1 className="sr-only">אימונים</h1>
+      ) : (
+        <PageHeader title="אימונים" className="mb-0" />
+      )}
+      {building ? (
+        <WorkoutBuilder
+          initial={builderSeed}
+          resumed={resumingDraft}
+          onSaved={handleWorkoutSaved}
+          onCancel={closeBuilder}
+        />
       ) : editingTemplate ? (
         <TemplateEditor
           template={editingTemplate === "new" ? null : editingTemplate}

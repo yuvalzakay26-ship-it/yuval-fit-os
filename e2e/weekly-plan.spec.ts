@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { WeeklyPlan, WorkoutSession, WorkoutTemplate } from "../lib/fitness-types";
 import { buildPlanWeek, sanitizeWeeklyPlan } from "../lib/weekly-plan";
-import { seedWelcomeSeen } from "./fixtures";
+import { finishWorkout, seedWelcomeSeen } from "./fixtures";
 
 // Weekly training plan V1 (docs/WEEKLY_PLAN.md), :3939 server. The clock is fixed
 // to Wednesday 2026-12-23, so the week runs Sunday 20.12 – Saturday 26.12.
@@ -171,7 +171,7 @@ test("today's planned workout starts from the dashboard and completes once", asy
   await page.getByRole("button", { name: /המשך אימון/ }).click();
   // Renaming the session doesn't break recognition.
   await page.locator("#workout-title").fill("שם אחר");
-  await page.getByRole("button", { name: /סיים ושמור אימון/ }).click();
+  await finishWorkout(page);
 
   await expect(day(page, /^רביעי, היום: אימון גב, הושלם/)).toBeVisible();
   await expect(page.getByText("1 מתוך 1 אימונים הושלמו השבוע")).toBeVisible();
@@ -191,7 +191,7 @@ test("an unscheduled workout stays available and doesn't complete the plan", asy
   await page.goto("/workouts?tab=templates");
   // The second template is B, which isn't planned.
   await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
-  await page.getByRole("button", { name: /סיים ושמור אימון/ }).click();
+  await finishWorkout(page);
   await expect(
     page.getByText("0 מתוך 1 אימונים הושלמו השבוע · 1 מחוץ לתוכנית"),
   ).toBeVisible();
@@ -204,7 +204,7 @@ test("a rest day shows on Today and still allows a workout", async ({ page }) =>
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "יום מנוחה" })).toBeVisible();
   await page.getByRole("link", { name: /התחל אימון/ }).click();
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
 });
 
 /* ---------------------------- Backup/restore --------------------------- */

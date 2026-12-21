@@ -11,6 +11,8 @@
      header instead of covering it. Same in light and dark (structure is
      identical), so it lives only here. */
   --app-header-height: calc(env(safe-area-inset-top) + 59px);
+  /* The fixed bottom navigation's total height (components/layout/BottomNav.tsx). */
+  --bottom-nav-height: calc(env(safe-area-inset-bottom) + 80px);
 
   /* Surfaces — layered for depth */
   --background: #f4f6f9;
@@ -1018,4 +1020,12 @@ body {
   .protein-celebrate-spark {
     display: none;
   }
+}
+
+/* The active workout's bottom bar sits where the scroll-to-top button would be. */
+body:has([data-workout-dock]) {
+  --scroll-top-lift: 64px;
+}
+body:has([data-workout-dock="expanded"]) {
+  --scroll-top-lift: 170px;
 }

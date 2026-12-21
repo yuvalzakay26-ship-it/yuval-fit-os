@@ -23,6 +23,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { WorkoutExerciseEntry } from "./fitness-types";
+import { type RestTimer, restoreRest } from "./rest-timer";
 
 /** Dedicated draft key — intentionally distinct from `yfos:workouts`. */
 export const ACTIVE_WORKOUT_DRAFT_KEY = "yfos:active-workout-draft:v1";
@@ -41,6 +42,10 @@ export interface ActiveWorkoutDraft {
   entries: WorkoutExerciseEntry[];
   /** Template the session was started from (see `WorkoutSession.templateId`). */
   templateId?: string;
+  /** When the workout began (epoch ms). Absent on drafts from older versions. */
+  startedAt?: number;
+  /** The rest timer, if one is running or paused. */
+  rest?: RestTimer;
 }
 
 /** The slice of builder state the draft captures (and restores). */
@@ -48,7 +53,12 @@ export interface ActiveWorkoutSessionState {
   title: string;
   entries: WorkoutExerciseEntry[];
   templateId?: string;
+  startedAt?: number;
+  rest?: RestTimer | null;
 }
+
+/** A longer break than this means the workout was left, not that it went on. */
+const ABANDONED_AFTER_MS = 3 * 60 * 60 * 1000;
 
 function isBrowser(): boolean {
   return (
@@ -83,6 +93,9 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
       entries: parsed.entries as WorkoutExerciseEntry[],
       templateId:
         typeof parsed.templateId === "string" ? parsed.templateId : undefined,
+      startedAt:
+        typeof parsed.startedAt === "number" ? parsed.startedAt : undefined,
+      rest: parsed.rest,
     };
   } catch {
     // Malformed JSON / unavailable storage — treat as "no draft".
@@ -90,20 +103,26 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
   }
 }
 
-/** Persist the draft. Fail-safe: a full/blocked storage never crashes the screen. */
-export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): void {
+/**
+ * Persist the draft. Fail-safe: a full/blocked storage never crashes the screen,
+ * it returns false.
+ */
+export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
+  let saved = false;
   if (isBrowser()) {
     try {
       window.localStorage.setItem(
         ACTIVE_WORKOUT_DRAFT_KEY,
         JSON.stringify(draft),
       );
+      saved = true;
     } catch {
-      // Storage full / unavailable — fail silently, matching `lib/storage.ts`.
+      // Storage full / unavailable — reported to the caller.
     }
   }
   invalidate();
   notify();
+  return saved;
 }
 
 /** Delete the draft slot. Used after a successful final save or explicit discard. */
@@ -145,17 +164,32 @@ export function toActiveWorkoutDraft(
     title: state.title,
     entries: state.entries,
     templateId: state.templateId,
+    startedAt: state.startedAt,
+    rest: state.rest ?? undefined,
   };
 }
 
-/** Reduce a stored draft back to the builder's session-state slice for restore. */
+/**
+ * Reduce a stored draft back to the builder's session-state slice for restore.
+ * Time away counts towards the workout unless it was abandoned for hours, in
+ * which case the clock continues from where it was left.
+ */
 export function fromActiveWorkoutDraft(
   draft: ActiveWorkoutDraft,
+  now: number = Date.now(),
 ): ActiveWorkoutSessionState {
+  let startedAt = draft.startedAt;
+  if (startedAt !== undefined) {
+    const away = now - Date.parse(draft.updatedAt);
+    if (away > ABANDONED_AFTER_MS) startedAt += away;
+    startedAt = Math.min(startedAt, now);
+  }
   return {
     title: typeof draft.title === "string" ? draft.title : "",
     entries: Array.isArray(draft.entries) ? draft.entries : [],
     templateId: draft.templateId,
+    startedAt,
+    rest: restoreRest(draft.rest, now),
   };
 }
 

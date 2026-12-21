@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
   MuscleGroup,
@@ -13,10 +13,17 @@ import {
   getExerciseById,
   muscleGroupsForExercises,
 } from "@/lib/seed-exercises";
-import { addWorkout, useWorkouts } from "@/lib/fitness-store";
+import { addWorkout, useSettings, useWorkouts } from "@/lib/fitness-store";
 import { lastPerformance } from "@/lib/analytics";
-import { cn, createId, formatSetsSummary, todayISO } from "@/lib/utils";
-import { identityLabel, workoutIdentity } from "@/lib/workout-theme";
+import { type RestTimer, clampRestSeconds, startRest } from "@/lib/rest-timer";
+import {
+  cn,
+  createId,
+  formatHebrewDate,
+  formatSetsSummary,
+  todayISO,
+} from "@/lib/utils";
+import { workoutIdentity } from "@/lib/workout-theme";
 import {
   type ActiveWorkoutDraft,
   clearActiveWorkoutDraft,
@@ -27,26 +34,28 @@ import {
   toActiveWorkoutDraft,
   useIsClient,
 } from "@/lib/active-workout-draft";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Input, Label } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Field";
 import {
-  CheckCircleIcon,
   CheckIcon,
   ChevronDownIcon,
   GripIcon,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
 } from "@/components/ui/icons";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-import { MuscleChips } from "./MuscleChips";
 import { ExercisePicker } from "./ExercisePicker";
 import { DraftRestoreCard } from "./DraftRestoreCard";
+import { WorkoutDock } from "./WorkoutDock";
+import { type SaveStatus, WorkoutHeader } from "./WorkoutHeader";
 
 function emptySet(setNumber: number): SetEntry {
   return { setNumber, weightKg: 0, reps: 0, completed: false };
+}
+
+/** Still has work to do: no sets yet, or at least one not marked as done. */
+function isUnfinished(entry: WorkoutExerciseEntry): boolean {
+  return entry.sets.length === 0 || entry.sets.some((s) => !s.completed);
 }
 
 /**
@@ -83,12 +92,14 @@ export interface BuilderSeed {
   title: string;
   entries: WorkoutExerciseEntry[];
   templateId?: string;
+  /** Set when resuming a draft. */
+  startedAt?: number;
+  rest?: RestTimer | null;
 }
 
 export function WorkoutBuilder({
   initial,
   resumed = false,
-  sourceLabel = null,
   onSaved,
   onCancel,
 }: {
@@ -99,14 +110,6 @@ export function WorkoutBuilder({
    * auto-save resumes immediately, re-writing the same draft slot.
    */
   resumed?: boolean;
-  /**
-   * Display-only origin hint — the template name when this session was started
-   * from a saved/recommended template. Shown in the hero as "מתאמן לפי: …" so the
-   * user knows what they are training by. Pure presentation: it carries no schema
-   * field, is never persisted into the draft or history, and does not affect the
-   * editable title (which the user may freely rename).
-   */
-  sourceLabel?: string | null;
   onSaved: (session: WorkoutSession) => void;
   onCancel: () => void;
 }) {
@@ -118,37 +121,54 @@ export function WorkoutBuilder({
   // Follows whichever session is loaded, so restoring a found draft also restores
   // its own template link.
   const [templateId, setTemplateId] = useState(initial?.templateId);
+  const [startedAt, setStartedAt] = useState(() => initial?.startedAt ?? Date.now());
+  const [rest, setRest] = useState<RestTimer | null>(initial?.rest ?? null);
+  const restSettings = useSettings().restTimer;
   const [pickerOpen, setPickerOpen] = useState(false);
   // Reorder mode is a deliberate, explicit state (not always-on dragging) so
   // normal scrolling and set-input interactions never fight a drag gesture on
   // mobile. Entered via the "סדר תרגילים" pill, exited via "סיום סידור".
   const [reordering, setReordering] = useState(false);
 
-  /* ----------------------- Collapsible cards (Phase 3.xx) ----------------------
-     Each exercise card can be minimised to a compact summary so a long session
-     (4–6 exercises) stops being an endless scroll. This is **visual only**:
-     collapse state lives entirely in this Set of exercise ids — it never enters
-     `entries`, the draft, or saved history, and never touches a single
-     kg/reps/completed value. New exercises start expanded (absent from the Set);
-     the user's manual choice is respected for the rest of the session and nothing
-     auto-collapses. The no-duplicate rule guarantees `exerciseId` is unique within
-     the active workout, so it is a safe key. */
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
-    () => new Set(),
-  );
+  /* ------------------------------ Expansion ------------------------------
+     The active exercise is open and the rest are collapsed. A card the user
+     opened or closed keeps that choice. UI only: never stored. */
+  const [manual, setManual] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  // The exercise the user moved to; falls back to the first unfinished one.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const activeId = (
+    entries.find((e) => e.exerciseId === focusId && isUnfinished(e)) ??
+    entries.find(isUnfinished)
+  )?.exerciseId;
+  const isOpen = (id: string) => manual.get(id) ?? id === activeId;
+  const setAllOpen = (open: boolean) =>
+    setManual(new Map(entries.map((e) => [e.exerciseId, open])));
 
-  const toggleExerciseCollapsed = (exerciseId: string) =>
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(exerciseId)) next.delete(exerciseId);
-      else next.add(exerciseId);
-      return next;
-    });
+  // Opening one card can collapse another above it. After the change, hold the
+  // tapped card where it was (`top`), then make sure the card can be seen.
+  const cardRefs = useRef(new Map<string, HTMLElement>());
+  const reveal = useRef<{ id: string; top?: number } | null>(null);
+  useLayoutEffect(() => {
+    const target = reveal.current;
+    if (!target) return;
+    reveal.current = null;
+    const card = cardRefs.current.get(target.id);
+    if (!card) return;
+    if (target.top !== undefined) {
+      const moved = card.getBoundingClientRect().top - target.top;
+      window.scrollBy({ top: moved, behavior: "instant" });
+    }
+    card.scrollIntoView({ block: "nearest" });
+  });
 
-  const collapseAllExercises = () =>
-    setCollapsedIds(new Set(entries.map((e) => e.exerciseId)));
-
-  const expandAllExercises = () => setCollapsedIds(new Set());
+  const toggleExercise = (entry: WorkoutExerciseEntry) => {
+    const id = entry.exerciseId;
+    const open = !isOpen(id);
+    setManual((prev) => new Map(prev).set(id, open));
+    if (!open) return;
+    if (isUnfinished(entry)) setFocusId(id);
+    reveal.current = { id, top: cardRefs.current.get(id)?.getBoundingClientRect().top };
+  };
 
   /* ----------------------- Auto-save draft (Phase 3.xx) -----------------------
      Protects the in-progress session against accidental loss before the final
@@ -160,8 +180,8 @@ export function WorkoutBuilder({
                          meaningful, it surfaces as a restore/conflict card and
                          auto-save is HELD until resolved, so the found draft is
                          never silently overwritten by a new/template session.
-     - `latestDraftRef`: the last meaningful draft, flushed on unmount/pagehide so
-                         a fast navigation can't drop the final keystroke. */
+     - `latestDraftRef`: the current draft, written or not yet, flushed when the
+                         app is hidden or left so the final edit isn't dropped. */
   const mounted = useIsClient();
   const [captured, setCaptured] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<ActiveWorkoutDraft | null>(
@@ -179,7 +199,8 @@ export function WorkoutBuilder({
     }
   }
 
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("none");
+  const [finishConfirm, setFinishConfirm] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const latestDraftRef = useRef<ActiveWorkoutDraft | null>(null);
 
@@ -211,11 +232,9 @@ export function WorkoutBuilder({
 
   const removeExercise = (exerciseId: string) => {
     setEntries((prev) => prev.filter((e) => e.exerciseId !== exerciseId));
-    // Drop any lingering collapse flag so re-adding the same exercise later
-    // starts expanded (collapse is UI-only, keyed purely by exerciseId).
-    setCollapsedIds((prev) => {
-      if (!prev.has(exerciseId)) return prev;
-      const next = new Set(prev);
+    // Re-adding the same exercise later starts from the default.
+    setManual((prev) => {
+      const next = new Map(prev);
       next.delete(exerciseId);
       return next;
     });
@@ -267,38 +286,42 @@ export function WorkoutBuilder({
       ),
     );
 
+  const toggleSet = (exerciseId: string, set: SetEntry) => {
+    updateSet(exerciseId, set.setNumber, { completed: !set.completed });
+    if (set.completed) return;
+
+    const unfinished = (e: WorkoutExerciseEntry) =>
+      e.exerciseId === exerciseId
+        ? e.sets.some((s) => !s.completed && s.setNumber !== set.setNumber)
+        : isUnfinished(e);
+    const index = entries.findIndex((e) => e.exerciseId === exerciseId);
+    // The next unfinished exercise from here, wrapping around to skipped ones.
+    const next = [...entries.slice(index), ...entries.slice(0, index)].find(unfinished);
+    if (!next) return; // That was the last set: nothing to rest for.
+    if (restSettings?.autoStart) {
+      setRest(startRest(clampRestSeconds(restSettings.seconds), Date.now()));
+    }
+    if (next.exerciseId === exerciseId) return;
+    setFocusId(next.exerciseId);
+    if (manual.get(next.exerciseId) === false) {
+      setManual((prev) => new Map(prev).set(next.exerciseId, true));
+    }
+    reveal.current = { id: next.exerciseId };
+  };
+
   const muscleGroups = useMemo<MuscleGroup[]>(
     () => muscleGroupsForExercises(entries.map((e) => e.exerciseId)),
     [entries],
   );
-
-  // The whole session takes on one dominant muscle identity, so its hero,
-  // progress bar and finish CTA all paint in the same hue instead of the old
-  // uniform strength blue. Presentation only — derived, never stored.
-  const identity = useMemo(() => workoutIdentity(muscleGroups), [muscleGroups]);
-  const eyebrow = identityLabel(identity, MUSCLE_GROUP_LABELS);
 
   const totalSets = entries.reduce((n, e) => n + e.sets.length, 0);
   const completedSets = entries.reduce(
     (n, e) => n + e.sets.filter((s) => s.completed).length,
     0,
   );
-  const progressPct = totalSets ? Math.round((completedSets / totalSets) * 100) : 0;
   const canSave = entries.length > 0;
 
-  // Drives the single "collapse all / expand all" toggle: when every card is
-  // already minimised the control flips to "expand all". Stale ids (for removed
-  // exercises) can't make this true because they are pruned on remove.
-  const allCollapsed =
-    entries.length > 0 &&
-    entries.every((e) => collapsedIds.has(e.exerciseId));
-
-  // The "current" exercise is the first one still carrying an unfinished set —
-  // it gets the live highlight + "עכשיו" badge. Once everything's ticked there
-  // is no current exercise, so no misleading badge appears.
-  const currentExerciseId = entries.find(
-    (e) => e.sets.length === 0 || e.sets.some((s) => !s.completed),
-  )?.exerciseId;
+  const allCollapsed = entries.every((e) => !isOpen(e.exerciseId));
 
   // Auto-save the in-progress session whenever it changes. Held until we are on
   // the client and until any found-draft conflict is resolved. All state/storage
@@ -307,20 +330,19 @@ export function WorkoutBuilder({
   // stale draft, so an untouched builder never leaves an annoying restore prompt.
   useEffect(() => {
     if (!mounted || !captured || pendingDraft) return;
+    const draft = toActiveWorkoutDraft({ title, entries, templateId, startedAt, rest });
+    const meaningful = hasMeaningfulWorkoutDraft(draft);
+    latestDraftRef.current = meaningful ? draft : null;
     const id = setTimeout(() => {
-      const draft = toActiveWorkoutDraft({ title, entries, templateId });
-      if (!hasMeaningfulWorkoutDraft(draft)) {
-        latestDraftRef.current = null;
+      if (!meaningful) {
         clearActiveWorkoutDraft();
-        setSavedAt(null);
+        setSaveStatus("none");
         return;
       }
-      latestDraftRef.current = draft;
-      saveActiveWorkoutDraft(draft);
-      setSavedAt(draft.updatedAt);
+      setSaveStatus(saveActiveWorkoutDraft(draft) ? "saved" : "failed");
     }, 400);
     return () => clearTimeout(id);
-  }, [title, entries, templateId, mounted, captured, pendingDraft]);
+  }, [title, entries, templateId, startedAt, rest, mounted, captured, pendingDraft]);
 
   // Flush the latest draft on unmount / page hide so a fast tab-switch or route
   // change can't lose the final edit caught inside the debounce window. The ref
@@ -330,9 +352,15 @@ export function WorkoutBuilder({
     const flush = () => {
       if (latestDraftRef.current) saveActiveWorkoutDraft(latestDraftRef.current);
     };
+    // iOS may end a hidden app without a pagehide event.
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
     window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
       flush();
     };
   }, []);
@@ -345,6 +373,10 @@ export function WorkoutBuilder({
     setTitle(restored.title);
     setEntries(restored.entries);
     setTemplateId(restored.templateId);
+    setStartedAt(restored.startedAt ?? Date.now());
+    setRest(restored.rest ?? null);
+    setFocusId(null);
+    setManual(new Map());
     setPendingDraft(null);
   };
 
@@ -375,6 +407,13 @@ export function WorkoutBuilder({
       clearActiveWorkoutDraft();
     }
     onSaved(session);
+  };
+
+  // The finish button is always under the thumb, so an early tap must not end the
+  // workout: saved workouts can't be edited.
+  const handleFinish = () => {
+    if (completedSets < totalSets) setFinishConfirm(true);
+    else handleSave();
   };
 
   const meaningfulNow = entries.length > 0 || title.trim().length > 0;
@@ -408,21 +447,8 @@ export function WorkoutBuilder({
     onCancel();
   };
 
-  const savedTime = savedAt
-    ? (() => {
-        try {
-          return new Intl.DateTimeFormat("he-IL", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }).format(new Date(savedAt));
-        } catch {
-          return "";
-        }
-      })()
-    : "";
-
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 [overflow-anchor:none]">
       {/* ===== Unsaved-draft conflict =====
           Shown when a NEW or template session opens while a meaningful draft
           already exists. Auto-save is held until the user resolves this, so the
@@ -437,130 +463,15 @@ export function WorkoutBuilder({
         />
       )}
 
-      {/* ===== Active session hero ===== */}
-      <Card
-        variant="raised"
-        style={identity.style}
-        className="module-mg-duo sheen relative overflow-hidden p-5"
-      >
-        {/* Twin corner glows in the session's identity hue. */}
-        <div
-          className="pointer-events-none absolute -end-12 -top-14 h-40 w-40 rounded-full opacity-60 blur-2xl"
-          style={{ background: "var(--mg-soft)" }}
-        />
-        <div
-          className="pointer-events-none absolute -start-12 -bottom-12 h-36 w-36 rounded-full opacity-45 blur-2xl"
-          style={{ background: "var(--mg-2-soft)" }}
-        />
-
-        <div className="relative space-y-4">
-          {/* Eyebrow: a live pulse dot says "you're now training", with an
-              optional "מתאמן לפי: …" origin line when started from a template. */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span
-                  className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
-                  style={{ background: "var(--mg)" }}
-                />
-                <span
-                  className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                  style={{ background: "var(--mg)" }}
-                />
-              </span>
-              <span
-                className="text-[11px] font-bold uppercase tracking-[0.08em]"
-                style={{ color: "var(--mg)" }}
-              >
-                אימון פעיל
-              </span>
-              {muscleGroups.length > 0 && (
-                <span className="truncate text-[11px] font-semibold text-faint">
-                  · {eyebrow}
-                </span>
-              )}
-            </div>
-            {sourceLabel && (
-              <p className="text-[12.5px] leading-snug text-muted">
-                מתאמן לפי:{" "}
-                <span className="font-bold text-foreground">{sourceLabel}</span>
-              </p>
-            )}
-          </div>
-
-          {/* Editable workout title — the headline of the session — with a calm,
-              action-oriented helper so it's clear what to do next. */}
-          <div>
-            <Label htmlFor="workout-title">כותרת האימון</Label>
-            <Input
-              id="workout-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="לדוגמה: אימון גב ויד אחורית"
-              className="text-[17px] font-bold"
-            />
-            <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
-              {entries.length === 0
-                ? "התחל בבחירת תרגיל, ואז הוסף סטים ומשקלים."
-                : "הוסף סטים, עדכן משקלים וסיים כשאתה מוכן."}
-            </p>
-          </div>
-
-          {/* Calm auto-save feedback — appears once the draft has been saved and
-              there is no unresolved conflict. Reassures without being noisy. */}
-          {savedAt && !pendingDraft && (
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-faint">
-              <span
-                className="inline-flex"
-                style={{ color: "var(--mg)" }}
-                aria-hidden="true"
-              >
-                <CheckCircleIcon className="h-3.5 w-3.5" />
-              </span>
-              <span>נשמר אוטומטית כטיוטה</span>
-              {savedTime && (
-                <span className="text-faint/70 tabular-nums">· {savedTime}</span>
-              )}
-            </p>
-          )}
-
-          {muscleGroups.length > 0 && <MuscleChips groups={muscleGroups} />}
-
-          {/* At-a-glance session stats. */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <SessionStat value={entries.length} label="תרגילים" />
-            <SessionStat value={totalSets} label="סטים" />
-            <SessionStat
-              value={completedSets}
-              label="בוצעו"
-              accent
-            />
-          </div>
-
-          {/* Workout progress. */}
-          {totalSets > 0 && (
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11px] font-semibold tracking-wide text-muted">
-                  התקדמות האימון
-                </span>
-                <span
-                  className="text-[11px] font-bold tabular-nums"
-                  style={{ color: "var(--mg)" }}
-                >
-                  {progressPct}%
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  className="mg-gradient h-full rounded-full transition-[width] duration-500 ease-out"
-                  style={{ width: `${Math.max(progressPct, completedSets > 0 ? 6 : 0)}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
+      <WorkoutHeader
+        title={title}
+        onTitleChange={setTitle}
+        startedAt={startedAt}
+        completedSets={completedSets}
+        totalSets={totalSets}
+        saveStatus={pendingDraft ? "waiting" : saveStatus}
+        onExit={handleCancel}
+      />
 
       {/* ===== Reorder control =====
           A small secondary pill above the exercise list, sitting next to the
@@ -586,9 +497,7 @@ export function WorkoutBuilder({
             {!reordering && (
               <button
                 type="button"
-                onClick={
-                  allCollapsed ? expandAllExercises : collapseAllExercises
-                }
+                onClick={() => setAllOpen(allCollapsed)}
                 className="tap inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-2 px-3 py-1.5 text-[12.5px] font-bold text-foreground transition-colors hover:bg-surface"
               >
                 <ChevronDownIcon
@@ -601,6 +510,7 @@ export function WorkoutBuilder({
               type="button"
               onClick={() => setReordering((v) => !v)}
               aria-pressed={reordering}
+              aria-label={reordering ? "סיום סידור" : "סדר תרגילים"}
               className={cn(
                 "tap inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-bold transition-colors",
                 reordering
@@ -609,7 +519,7 @@ export function WorkoutBuilder({
               )}
             >
               <GripIcon className="h-4 w-4" />
-              {reordering ? "סיום סידור" : "סדר תרגילים"}
+              {reordering ? "סיום סידור" : "סדר"}
             </button>
           </div>
           )}
@@ -630,312 +540,221 @@ export function WorkoutBuilder({
         const exercise = getExerciseById(entry.exerciseId);
         if (!exercise) return null;
         const previous = lastPerformance(workouts, entry.exerciseId);
-        // Each card paints in its own muscle group's colour identity.
-        const exIdentity = workoutIdentity([exercise.muscleGroup]);
         const doneSets = entry.sets.filter((s) => s.completed).length;
-        const allDone = entry.sets.length > 0 && doneSets === entry.sets.length;
-        const isCurrent = entry.exerciseId === currentExerciseId;
-        const collapsed = collapsedIds.has(entry.exerciseId);
+        const allDone = !isUnfinished(entry);
+        const isActive = entry.exerciseId === activeId;
+        const open = isOpen(entry.exerciseId);
+        const columns = previous
+          ? "grid-cols-[1.25rem_3.75rem_1fr_1fr_2.75rem_1.75rem]"
+          : "grid-cols-[1.25rem_1fr_1fr_2.75rem_1.75rem]";
 
         return (
-          <div
+          <section
             key={entry.exerciseId}
-            style={{
-              ...exIdentity.style,
-              ...(isCurrent ? { borderColor: "var(--mg)" } : {}),
+            ref={(el) => {
+              if (el) cardRefs.current.set(entry.exerciseId, el);
+              else cardRefs.current.delete(entry.exerciseId);
             }}
+            aria-label={exercise.nameHe}
+            data-done={allDone}
+            style={workoutIdentity([exercise.muscleGroup]).style}
             className={cn(
-              "module-mg sheen relative overflow-hidden rounded-2xl border border-border bg-surface-2 p-3.5 transition-shadow",
-              isCurrent && "shadow-glow-mg",
+              // Scroll margins clear the app header, and the dock above the nav.
+              "scroll-mb-40 scroll-mt-20 rounded-2xl border bg-surface shadow-soft",
+              allDone
+                ? "border-emerald-500/40"
+                : isActive
+                  ? "border-[color:var(--mg)]"
+                  : "border-border",
             )}
           >
-            {/* Soft identity glow in the top corner. */}
-            <div
-              className="pointer-events-none absolute -end-8 -top-10 h-24 w-24 rounded-full opacity-50 blur-2xl"
-              style={{ background: "var(--mg-soft)" }}
-            />
+            <button
+              type="button"
+              onClick={() => toggleExercise(entry)}
+              aria-expanded={open}
+              aria-label={`${open ? "הסתר" : "הצג"} סטים: ${exercise.nameHe}, ${doneSets} מתוך ${entry.sets.length} בוצעו`}
+              className="tap flex w-full items-center gap-3 p-3 text-start"
+            >
+              <ExerciseImage
+                imagePath={exercise.imagePath}
+                alt=""
+                muscleGroup={exercise.muscleGroup}
+                imageKey={exercise.imageKey}
+                sizes="44px"
+                className="h-11 w-11 shrink-0"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-bold leading-tight text-foreground">
+                  {exercise.nameHe}
+                </span>
+                <span className="mt-0.5 block text-[12.5px] tabular-nums text-muted">
+                  <span className="font-semibold text-[color:var(--mg)]">
+                    {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+                  </span>
+                  {" · "}
+                  {doneSets}/{entry.sets.length} סטים
+                </span>
+              </span>
+              {allDone && (
+                <span className="flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                  <CheckIcon className="h-4 w-4" /> הושלם
+                </span>
+              )}
+              <ChevronDownIcon
+                className={cn(
+                  "h-[18px] w-[18px] shrink-0 text-faint transition-transform",
+                  open && "rotate-180",
+                )}
+              />
+            </button>
 
-            <div className="relative">
-              {/* Header: image · title · status · collapse toggle · delete.
-                  The header is identical whether the card is collapsed or
-                  expanded — only the body below it changes. */}
-              <div className="flex items-start gap-3">
-                <ExerciseImage
-                  imagePath={exercise.imagePath}
-                  alt={exercise.nameHe}
-                  muscleGroup={exercise.muscleGroup}
-                  imageKey={exercise.imageKey}
-                  sizes="56px"
-                  className="h-14 w-14 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className="text-[10px] font-bold uppercase tracking-[0.06em]"
-                      style={{ color: "var(--mg)" }}
-                    >
-                      {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
-                    </span>
-                    {isCurrent && (
-                      <span className="mg-gradient inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-[color:var(--accent-contrast)]">
-                        עכשיו
-                      </span>
-                    )}
-                    {allDone && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-                        <CheckIcon className="h-3 w-3" /> הושלם
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[15px] font-bold leading-tight text-foreground">
-                    {exercise.nameHe}
+            {open && (
+              <div className="px-3 pb-3">
+                {previous && (
+                  <p className="mb-2 text-[12px] text-muted">
+                    ביצוע קודם: {formatHebrewDate(previous.date)}
                   </p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-muted">
-                    {previous ? (
-                      <>
-                        פעם קודמת:{" "}
-                        <span dir="ltr" className="font-semibold tabular-nums">
-                          {formatSetsSummary(previous.sets)}
-                        </span>
-                      </>
-                    ) : (
-                      "אין ביצוע קודם עדיין"
-                    )}
-                  </p>
-                </div>
-                {/* Right-side controls: collapse/expand chevron (always) and,
-                    only when expanded, the delete-exercise button — collapsed
-                    cards stay a clean summary. Both are dedicated buttons, so
-                    tapping kg/reps/completed never toggles the card. */}
-                <div className="-me-1 flex shrink-0 items-center gap-0.5">
-                  {!collapsed && (
-                    <button
-                      onClick={() => removeExercise(entry.exerciseId)}
-                      className="tap flex h-8 w-8 items-center justify-center rounded-lg text-faint/70 hover:bg-red-500/10 hover:text-red-500"
-                      aria-label="הסרת תרגיל"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                    </button>
+                )}
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "grid items-center gap-1.5 text-center text-[11.5px] font-semibold text-muted",
+                    columns,
                   )}
+                >
+                  <span>סט</span>
+                  {previous && <span>העתק</span>}
+                  <span>ק&quot;ג</span>
+                  <span>חזרות</span>
+                  <span>בוצע</span>
+                  <span />
+                </div>
+
+                {entry.sets.map((set) => {
+                  // Matched by set number: a skipped set leaves a gap, not a shift.
+                  const last = previous?.sets.find((s) => s.setNumber === set.setNumber);
+                  return (
+                    <div
+                      key={set.setNumber}
+                      className={cn(
+                        "mt-1 grid items-center gap-1.5 rounded-xl py-0.5",
+                        columns,
+                        set.completed && "bg-[color:var(--mg-soft)]",
+                      )}
+                    >
+                      <span className="text-center text-[13px] font-bold tabular-nums text-muted">
+                        {set.setNumber}
+                      </span>
+                      {previous &&
+                        (last ? (
+                          <button
+                            type="button"
+                            disabled={set.completed}
+                            onClick={() =>
+                              updateSet(entry.exerciseId, set.setNumber, {
+                                weightKg: last.weightKg,
+                                reps: last.reps,
+                              })
+                            }
+                            aria-label={`העתק ביצוע קודם לסט ${set.setNumber}: ${last.weightKg} ק"ג, ${last.reps} חזרות`}
+                            className="tap h-11 rounded-xl border border-dashed border-border-strong text-[12.5px] font-bold tabular-nums text-[color:var(--mg)] disabled:border-transparent disabled:text-muted"
+                          >
+                            <span dir="ltr">{formatSetsSummary([last])}</span>
+                          </button>
+                        ) : (
+                          <span className="text-center text-muted">–</span>
+                        ))}
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        placeholder="0"
+                        aria-label={`משקל (ק"ג), סט ${set.setNumber}`}
+                        className="h-11! scroll-mb-40 rounded-xl! px-1! text-center text-[16px]! font-semibold"
+                        value={set.weightKg || ""}
+                        onChange={(e) =>
+                          updateSet(entry.exerciseId, set.setNumber, {
+                            weightKg: Number(e.target.value) || 0,
+                          })
+                        }
+                      />
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        placeholder="0"
+                        aria-label={`חזרות, סט ${set.setNumber}`}
+                        className="h-11! scroll-mb-40 rounded-xl! px-1! text-center text-[16px]! font-semibold"
+                        value={set.reps || ""}
+                        onChange={(e) =>
+                          updateSet(entry.exerciseId, set.setNumber, {
+                            reps: Number(e.target.value) || 0,
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleSet(entry.exerciseId, set)}
+                        aria-label="סימון סט כבוצע"
+                        aria-pressed={set.completed}
+                        className={cn(
+                          "tap flex h-11 w-11 items-center justify-center rounded-xl border",
+                          set.completed
+                            ? "border-transparent bg-[color:var(--mg)] text-[color:var(--accent-contrast)]"
+                            : "border-border-strong bg-surface text-muted",
+                        )}
+                      >
+                        <CheckIcon className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeSet(entry.exerciseId, set.setNumber)}
+                        className="tap flex h-11 w-full items-center justify-center rounded-lg text-faint hover:text-red-500"
+                        aria-label="הסרת סט"
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                <div className="mt-2 flex gap-2">
                   <button
                     type="button"
-                    onClick={() => toggleExerciseCollapsed(entry.exerciseId)}
-                    aria-expanded={!collapsed}
-                    aria-label={
-                      collapsed
-                        ? `הצג סטים: ${exercise.nameHe}`
-                        : `הסתר סטים: ${exercise.nameHe}`
-                    }
-                    className="tap flex h-8 w-8 items-center justify-center rounded-lg text-faint/80 transition-colors hover:bg-[color:var(--mg-soft)] hover:text-[color:var(--mg)]"
+                    onClick={() => addSet(entry.exerciseId)}
+                    className="tap flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-surface-2 text-[13.5px] font-bold text-foreground"
                   >
-                    <ChevronDownIcon
-                      className={cn(
-                        "h-[18px] w-[18px] transition-transform",
-                        !collapsed && "rotate-180",
-                      )}
-                    />
+                    <PlusIcon className="h-4 w-4" /> הוספת סט
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeExercise(entry.exerciseId)}
+                    className="tap flex h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-red-500"
+                  >
+                    <TrashIcon className="h-4 w-4" /> הסרת תרגיל
                   </button>
                 </div>
               </div>
-
-              {collapsed ? (
-                /* Collapsed: a premium compact summary instead of the sets
-                   table. Image / name / muscle / badges / previous performance
-                   already live in the shared header above; this adds the
-                   set-count and completed-count at a glance. No inputs render,
-                   so nothing can be edited until the card is expanded again —
-                   but every value stays untouched in `entries`. */
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-[color:var(--mg-soft)] px-3 py-2.5">
-                  <span className="text-[12.5px] font-semibold text-muted">
-                    <span className="tabular-nums" style={{ color: "var(--mg)" }}>
-                      {entry.sets.length}
-                    </span>{" "}
-                    סטים
-                    <span className="mx-1.5 text-faint">·</span>
-                    <span className="tabular-nums" style={{ color: "var(--mg)" }}>
-                      {doneSets}
-                    </span>{" "}
-                    מתוך{" "}
-                    <span className="tabular-nums">{entry.sets.length}</span> בוצעו
-                  </span>
-                </div>
-              ) : (
-                <>
-              {/* Sets header. */}
-              <div className="mt-3 grid grid-cols-[1.5rem_1fr_1fr_2.25rem_1.5rem] items-center gap-2 px-0.5 text-[10px] font-bold uppercase tracking-wide text-faint">
-                <span className="text-center">סט</span>
-                <span className="text-center">ק&quot;ג</span>
-                <span className="text-center">חזרות</span>
-                <span className="text-center">בוצע</span>
-                <span />
-              </div>
-
-              {/* Set rows. */}
-              <div className="mt-1 space-y-1">
-                {entry.sets.map((set) => (
-                  <div
-                    key={set.setNumber}
-                    className={cn(
-                      "grid grid-cols-[1.5rem_1fr_1fr_2.25rem_1.5rem] items-center gap-2 rounded-xl py-1 transition-colors",
-                      set.completed && "bg-[color:var(--mg-soft)]",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex h-6 w-6 items-center justify-center justify-self-center rounded-lg text-[12px] font-bold tabular-nums transition-colors",
-                        set.completed
-                          ? "text-[color:var(--mg)]"
-                          : "bg-surface text-muted",
-                      )}
-                    >
-                      {set.setNumber}
-                    </span>
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      placeholder="0"
-                      aria-label={`משקל (ק"ג), סט ${set.setNumber}`}
-                      className="h-10 bg-surface px-2 text-center text-[15px] font-semibold"
-                      value={set.weightKg || ""}
-                      onChange={(e) =>
-                        updateSet(entry.exerciseId, set.setNumber, {
-                          weightKg: Number(e.target.value) || 0,
-                        })
-                      }
-                    />
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      placeholder="0"
-                      aria-label={`חזרות, סט ${set.setNumber}`}
-                      className="h-10 bg-surface px-2 text-center text-[15px] font-semibold"
-                      value={set.reps || ""}
-                      onChange={(e) =>
-                        updateSet(entry.exerciseId, set.setNumber, {
-                          reps: Number(e.target.value) || 0,
-                        })
-                      }
-                    />
-                    <button
-                      onClick={() =>
-                        updateSet(entry.exerciseId, set.setNumber, {
-                          completed: !set.completed,
-                        })
-                      }
-                      aria-label="סימון סט כבוצע"
-                      aria-pressed={set.completed}
-                      className={cn(
-                        "tap flex h-9 w-9 items-center justify-center justify-self-center rounded-xl border transition-all",
-                        set.completed
-                          ? "mg-gradient shadow-glow-mg border-transparent text-[color:var(--accent-contrast)]"
-                          : "border-border bg-surface text-faint",
-                      )}
-                    >
-                      <CheckIcon className="h-[18px] w-[18px]" />
-                    </button>
-                    <button
-                      onClick={() => removeSet(entry.exerciseId, set.setNumber)}
-                      className="tap flex h-8 w-full items-center justify-center rounded-lg text-faint/60 hover:text-red-500"
-                      aria-label="הסרת סט"
-                    >
-                      <TrashIcon className="h-[15px] w-[15px]" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => addSet(entry.exerciseId)}
-                className="tap mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-strong/70 py-2 text-[12.5px] font-bold transition-colors hover:bg-[color:var(--mg-soft)]"
-                style={{ color: "var(--mg)" }}
-              >
-                <PlusIcon className="h-4 w-4" /> הוספת סט
-              </button>
-                </>
-              )}
-            </div>
-          </div>
+            )}
+          </section>
         );
         })
       )}
 
-      {/* ===== Add exercise — opens the full-screen visual picker. =====
-          Hidden while reordering to keep that mode focused and calm; it returns
-          the moment the user taps "סיום סידור". */}
       {!reordering && (
-      <button
-        type="button"
-        onClick={() => setPickerOpen(true)}
-        className="tap flex w-full items-center gap-3 rounded-2xl border border-dashed border-border-strong bg-surface-2/60 px-4 py-3.5 text-right hover:border-[color:var(--accent-strength)] hover:bg-surface-2"
-      >
-        <span className="strength-gradient shadow-glow-strength flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-[color:var(--accent-contrast)]">
-          <PlusIcon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14.5px] font-bold text-foreground">
-            {entries.length === 0 ? "בחר תרגיל ראשון" : "הוסף עוד תרגיל"}
-          </span>
-          <span className="block text-[12px] text-muted">
-            דפדף עם תמונות, חפש או סנן לפי קבוצת שריר
-          </span>
-        </span>
-        <SearchIcon className="h-[18px] w-[18px] shrink-0 text-faint" />
-      </button>
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="tap flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border-strong text-[14.5px] font-bold text-foreground hover:bg-surface-2"
+        >
+          <PlusIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
+          {entries.length === 0 ? "בחר תרגיל ראשון" : "הוסף עוד תרגיל"}
+        </button>
       )}
 
-      {/* ===== Finish / save =====
-          The identity custom properties (--mg*) only exist where they are
-          spread inline, and this block is a sibling of the hero — so it carries
-          its own `identity.style`. Without it, the enabled gradient and the
-          disabled tint would both resolve against an *undefined* --mg and wash
-          out to invisible. Each state is styled explicitly (never relying on the
-          base Button's faded `disabled:opacity-50`) so the CTA always reads
-          clearly in both themes. */}
-      <div style={identity.style} className="space-y-2.5 pt-1">
-        {canSave ? (
-          <p className="text-center text-[12.5px] font-semibold text-muted">
-            <span
-              className="tabular-nums"
-              style={completedSets > 0 ? { color: "var(--mg)" } : undefined}
-            >
-              {completedSets}
-            </span>{" "}
-            מתוך <span className="tabular-nums">{totalSets}</span> סטים בוצעו
-          </p>
-        ) : (
-          <p className="text-center text-[12.5px] font-semibold text-muted">
-            הוסף תרגיל אחד כדי להפעיל את שמירת האימון
-          </p>
-        )}
-        <div className="flex gap-2.5">
-          {canSave ? (
-            <Button
-              onClick={handleSave}
-              size="lg"
-              className="mg-gradient shadow-glow-mg sheen flex-1"
-            >
-              <CheckIcon className="h-5 w-5" /> סיים ושמור אימון
-            </Button>
-          ) : (
-            // Disabled, but deliberately *visible*: a solid surface fill, a
-            // strong border and readable muted text — clearly "temporarily
-            // unavailable", never white-on-white. No opacity wash.
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="flex h-12 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-border-strong bg-surface px-5 text-[15px] font-bold text-muted shadow-soft"
-            >
-              <CheckIcon className="h-5 w-5 text-faint" /> סיים ושמור אימון
-            </button>
-          )}
-          <Button variant="secondary" size="lg" onClick={handleCancel}>
-            ביטול
-          </Button>
-        </div>
-      </div>
+      {canSave && (
+        <WorkoutDock rest={rest} onRestChange={setRest} onFinish={handleFinish} />
+      )}
 
       {pickerOpen && (
         <ExercisePicker
@@ -945,6 +764,16 @@ export function WorkoutBuilder({
           recentIds={recentIds}
         />
       )}
+
+      <ConfirmDialog
+        open={finishConfirm}
+        title="לסיים את האימון?"
+        description={`${totalSets - completedSets} סטים עוד לא סומנו כבוצעו. הם יישמרו עם הערכים שמופיעים בהם.`}
+        confirmLabel="סיים ושמור"
+        cancelLabel="המשך להתאמן"
+        onConfirm={handleSave}
+        onCancel={() => setFinishConfirm(false)}
+      />
 
       {/* Leaving the builder. The draft is auto-saved, so the default is a safe
           exit that keeps it; an explicit destructive option discards it. */}
@@ -1240,33 +1069,5 @@ function ReorderRowBody({
         </p>
       </div>
     </>
-  );
-}
-
-/** A single compact session-summary stat tile in the active-workout hero. */
-function SessionStat({
-  value,
-  label,
-  accent = false,
-}: {
-  value: number;
-  label: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-border bg-surface px-3 py-2.5">
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 start-0 w-1 rounded-full"
-        style={{ background: "var(--mg)" }}
-      />
-      <p
-        className="text-[20px] font-extrabold leading-none tabular-nums"
-        style={accent ? { color: "var(--mg)" } : undefined}
-      >
-        {value}
-      </p>
-      <p className="mt-1 text-[11px] font-medium text-faint">{label}</p>
-    </div>
   );
 }

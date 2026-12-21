@@ -133,3 +133,12 @@ export async function expectScrolledOrFits(page: Page) {
     )
     .toBe(true);
 }
+
+/** Finish the active workout, confirming when some sets aren't marked as done. */
+export async function finishWorkout(page: Page) {
+  await page.getByRole("button", { name: "סיים ושמור אימון" }).click();
+  const confirm = page.getByRole("dialog", { name: "לסיים את האימון?" });
+  if (await confirm.isVisible()) {
+    await confirm.getByRole("button", { name: "סיים ושמור" }).click();
+  }
+}

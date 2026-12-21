@@ -333,6 +333,8 @@ export interface Settings {
    * `docs/WATER_PRESETS.md`.
    */
   waterPresets?: WaterPreset[];
+  /** Rest between sets (see `lib/rest-timer.ts`). Absent = 90 s, manual start. */
+  restTimer?: { seconds: number; autoStart: boolean };
 }
 
 /** Default daily water goal (ml). A neutral starting point, not medical advice. */

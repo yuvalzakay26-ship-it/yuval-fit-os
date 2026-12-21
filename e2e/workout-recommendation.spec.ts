@@ -112,7 +112,6 @@ test("profile + templates → the matching template is marked and starts", async
 
   await row.getByRole("button", { name: "התחל אימון: Full Body" }).click();
   await expect(page.locator("#workout-title")).toHaveValue("Full Body");
-  await expect(page.getByTestId("recommendation-start-notice")).toBeVisible();
 });
 
 test("the profile saved summary shows a compact recommendation block", async ({

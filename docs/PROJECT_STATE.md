@@ -22,6 +22,10 @@
 > history. It replaces the command center, recommendation and Personal Path cards
 > described further down. See [`WORKOUT_HUB.md`](WORKOUT_HUB.md).
 >
+> **Active workout (2026-12-21).** Compact header, previous values per set, automatic
+> exercise navigation, rest timer and an always-reachable finish button. See
+> [`SMART_WORKOUT.md`](SMART_WORKOUT.md).
+>
 > Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the

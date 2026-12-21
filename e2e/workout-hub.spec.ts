@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { seedWelcomeSeen as seedBase } from "./fixtures";
+import { finishWorkout, seedWelcomeSeen as seedBase } from "./fixtures";
 
 // The tabbed workout hub (docs/WORKOUT_HUB.md): navigation between the tabs and
 // every action reachable from them. Planning itself is in weekly-plan.spec.ts.
@@ -127,7 +127,7 @@ test("this week: resume or discard a draft, or start a free workout", async ({
   expect(await read(page, "yfos:active-workout-draft:v1")).toBeNull();
 
   await button(page, "אימון חופשי").click();
-  await expect(page.getByText("אימון פעיל", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "אימון פעיל" })).toBeVisible();
 });
 
 test("this week: today's planned workout starts, saves and counts", async ({
@@ -143,7 +143,7 @@ test("this week: today's planned workout starts, saves and counts", async ({
   await page.goto("/workouts");
   await button(page, "התחל אימון").click();
   await expect(page.locator("#workout-title")).toHaveValue("אימון גב");
-  await button(page, /סיים ושמור אימון/).click();
+  await finishWorkout(page);
   await expect(page.getByTestId("workout-completion")).toBeVisible();
   await expect(page.getByText("1 מתוך 7 אימונים הושלמו השבוע")).toBeVisible();
   await button(page, "סגור הודעה").click();
