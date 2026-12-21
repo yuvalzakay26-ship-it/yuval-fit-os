@@ -71,8 +71,8 @@ function writeJSON<T>(key: string, value: T): void {
 
 export function getWorkouts(): WorkoutSession[] {
   const workouts = readJSON<WorkoutSession[]>(KEYS.workouts, []);
-  // Newest first.
-  return [...workouts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  // Newest first; on the same day, the one saved last.
+  return [...workouts].reverse().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
 export function saveWorkout(session: WorkoutSession): WorkoutSession[] {

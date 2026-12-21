@@ -24,7 +24,7 @@ import {
   useActiveWorkoutDraft,
   useIsClient,
 } from "@/lib/active-workout-draft";
-import { lastPerformance } from "@/lib/analytics";
+import { lastFilledSets } from "@/lib/analytics";
 import { getExerciseById } from "@/lib/seed-exercises";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -183,11 +183,11 @@ export function WorkoutsView() {
     const entries: WorkoutExerciseEntry[] = template.exerciseIds
       .filter((id) => getExerciseById(id))
       .map((exerciseId) => {
-        // Prefill from the last logged performance so the user only adjusts;
+        // Prefill from the last logged sets (done or not) so the user only adjusts;
         // fall back to empty sets when the exercise was never logged.
-        const previous = lastPerformance(workouts, exerciseId);
+        const previous = lastFilledSets(workouts, exerciseId);
         const sets = previous
-          ? previous.sets.map((s, i) => ({
+          ? previous.map((s, i) => ({
               setNumber: i + 1,
               weightKg: s.weightKg,
               reps: s.reps,

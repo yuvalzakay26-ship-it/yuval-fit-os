@@ -9,6 +9,8 @@ import {
   resumeRest,
   startRest,
 } from "../lib/rest-timer";
+import { lastFilledSets, lastPerformance } from "../lib/analytics";
+import type { WorkoutSession } from "../lib/fitness-types";
 import { finishWorkout, seedWelcomeSeen } from "./fixtures";
 
 // The active workout screen (docs/SMART_WORKOUT.md): set logging against the last
@@ -221,6 +223,78 @@ test("previous values show per set and copy without completing it", async ({ pag
   await card(page, 2).getByRole("button", { name: /^אפשרויות לתרגיל/ }).click();
   await page.getByRole("menuitem", { name: "הסרת תרגיל" }).click();
   await expect(page.locator("section[data-done]")).toHaveCount(2);
+});
+
+// Newest first. The last session only planned the squat; its bench has a gap and a
+// set from before completion was recorded.
+const MIXED_HISTORY = [
+  {
+    ...HISTORY[0],
+    id: "w3",
+    date: "2026-12-22",
+    exercises: [
+      {
+        exerciseId: "bench-press",
+        sets: [
+          set(1, 70, 5),
+          set(2, 60, 8, true),
+          { setNumber: 3, weightKg: 65, reps: 6 },
+          { ...set(4, 65, 6), completed: "true" },
+        ],
+      },
+      { exerciseId: "squat", sets: [set(1, 120, 5), set(2, 120, 5)] },
+    ],
+  },
+  {
+    ...HISTORY[0],
+    id: "w2",
+    date: "2026-12-20",
+    exercises: [
+      { exerciseId: "squat", sets: [set(1, 100, 5), set(2, 90, 6, true)] },
+      { exerciseId: "lat-pulldown", sets: [{ setNumber: 1, weightKg: 40, reps: 12 }] },
+    ],
+  },
+];
+
+test("only explicitly completed sets count as a performance", () => {
+  const history = MIXED_HISTORY as unknown as WorkoutSession[];
+  const bench = lastPerformance(history, "bench-press")!;
+  expect(bench.sets).toEqual([set(2, 60, 8, true)]);
+  expect([bench.topWeightKg, bench.totalSets]).toEqual([60, 1]);
+  const squat = lastPerformance(history, "squat")!;
+  expect([squat.date, squat.sets]).toEqual(["2026-12-20", [set(2, 90, 6, true)]]);
+  expect(lastPerformance(history, "lat-pulldown")).toBeNull();
+  // Prefilling a new workout still starts from everything that was filled.
+  expect(lastFilledSets(history, "squat")).toHaveLength(2);
+});
+
+test("previous column: planned and legacy sets show a dash, records stay as saved", async ({
+  page,
+}) => {
+  // Stored oldest first. A second session on the same day is the more recent one.
+  const later = {
+    ...HISTORY[0],
+    id: "w4",
+    date: "2026-12-22",
+    exercises: [{ exerciseId: "bench-press", sets: [set(1, 72.5, 4), set(2, 62.5, 7, true)] }],
+  };
+  const stored = [MIXED_HISTORY[1], MIXED_HISTORY[0], later];
+  await open(page, { "yfos:workouts": stored });
+  const copies = (i: number) => card(page, i).getByRole("button", { name: /^העתק ביצוע קודם/ });
+
+  await expect(card(page, 0).getByText("–", { exact: true })).toHaveCount(2);
+  await expect(copies(0)).toHaveCount(0);
+  await expect(card(page, 0).getByText("אין עדיין ביצוע קודם לתרגיל הזה")).toBeVisible();
+  await toggle(page, 1).click();
+  await expect(copies(1)).toHaveAccessibleName('העתק ביצוע קודם לסט 2: 62.5 ק"ג, 7 חזרות');
+  await expect(card(page, 1).getByText("–", { exact: true })).toHaveCount(1);
+  await toggle(page, 2).click();
+  await expect(copies(2)).toHaveAccessibleName('העתק ביצוע קודם לסט 2: 90 ק"ג, 6 חזרות');
+  await expect(card(page, 2).getByText("יום ראשון, 20 בדצמבר")).toBeVisible();
+
+  await finishWorkout(page);
+  await expect(page.getByTestId("workout-completion")).toBeVisible();
+  expect((await read(page, "yfos:workouts")).slice(0, 3)).toEqual(stored);
 });
 
 test("decimals can be typed, and a copy replaces them", async ({ page }) => {

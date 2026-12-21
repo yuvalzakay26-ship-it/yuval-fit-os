@@ -20,11 +20,33 @@ export interface ExercisePerformance {
   topWeightKg: number;
   reps: number;
   totalSets: number;
-  /** All sets logged in that session, in order. */
+  /** The completed sets of that session, with their original set numbers. */
   sets: SetEntry[];
 }
 
-/** Most recent logged performance for an exercise, if any. */
+/**
+ * The filled sets (not 0 kg × 0 reps) of the last session with this exercise,
+ * done or not. Only for prefilling a new workout: they may be planned values, so
+ * never show them as a performance.
+ */
+export function lastFilledSets(
+  workouts: WorkoutSession[],
+  exerciseId: string,
+): SetEntry[] | null {
+  for (const session of workouts) {
+    const entry = session.exercises.find((e) => e.exerciseId === exerciseId);
+    const sets = entry?.sets.filter((s) => s.weightKg > 0 || s.reps > 0) ?? [];
+    if (sets.length > 0) return sets;
+  }
+  return null;
+}
+
+/**
+ * The last session in which sets of this exercise were actually done, if any.
+ * Only sets explicitly marked as completed count: finishing a workout also saves
+ * unmarked ones with their planned values. Records without that mark are unknown,
+ * so they don't count either.
+ */
 export function lastPerformance(
   workouts: WorkoutSession[],
   exerciseId: string,
@@ -33,8 +55,9 @@ export function lastPerformance(
   for (const session of workouts) {
     const entry = session.exercises.find((e) => e.exerciseId === exerciseId);
     if (!entry) continue;
-    // Ignore unfilled sets (0 kg × 0 reps) so skipped exercises don't count.
-    const sets = entry.sets.filter((s) => s.weightKg > 0 || s.reps > 0);
+    const sets = entry.sets.filter(
+      (s) => s.completed === true && (s.weightKg > 0 || s.reps > 0),
+    );
     if (sets.length === 0) continue;
     const top = sets.reduce((best, set) =>
       set.weightKg > best.weightKg ? set : best,

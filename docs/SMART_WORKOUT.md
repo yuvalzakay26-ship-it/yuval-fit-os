@@ -8,6 +8,9 @@ layouts in the older `ACTIVE_WORKOUT_*` docs. Reordering is unchanged.
 
 Five fixed columns: set, previous, kg, reps, done. "קודם" shows the last performance
 (`lastPerformance`, matched by exercise id) of the set with the same number, or a dash.
+Only sets saved with `completed: true` count: unmarked sets are saved with planned
+values, and records without the mark are unknown. A session with no completed set of
+the exercise is passed over for an older one. Stored records are never changed.
 Tapping it fills weight and reps and never marks the set as done. It is disabled on
 completed sets. The session date is above the table. Completed sets are always green,
 whatever the muscle group. Removing a set (tap its number) or an exercise ("⋯") goes
