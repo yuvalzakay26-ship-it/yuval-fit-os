@@ -82,6 +82,7 @@ export function moveWorkoutEntry<T>(
 export interface BuilderSeed {
   title: string;
   entries: WorkoutExerciseEntry[];
+  templateId?: string;
 }
 
 export function WorkoutBuilder({
@@ -114,6 +115,9 @@ export function WorkoutBuilder({
   const [entries, setEntries] = useState<WorkoutExerciseEntry[]>(
     initial?.entries ?? [],
   );
+  // Follows whichever session is loaded, so restoring a found draft also restores
+  // its own template link.
+  const [templateId, setTemplateId] = useState(initial?.templateId);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Reorder mode is a deliberate, explicit state (not always-on dragging) so
   // normal scrolling and set-input interactions never fight a drag gesture on
@@ -304,7 +308,7 @@ export function WorkoutBuilder({
   useEffect(() => {
     if (!mounted || !captured || pendingDraft) return;
     const id = setTimeout(() => {
-      const draft = toActiveWorkoutDraft({ title, entries });
+      const draft = toActiveWorkoutDraft({ title, entries, templateId });
       if (!hasMeaningfulWorkoutDraft(draft)) {
         latestDraftRef.current = null;
         clearActiveWorkoutDraft();
@@ -316,7 +320,7 @@ export function WorkoutBuilder({
       setSavedAt(draft.updatedAt);
     }, 400);
     return () => clearTimeout(id);
-  }, [title, entries, mounted, captured, pendingDraft]);
+  }, [title, entries, templateId, mounted, captured, pendingDraft]);
 
   // Flush the latest draft on unmount / page hide so a fast tab-switch or route
   // change can't lose the final edit caught inside the debounce window. The ref
@@ -340,6 +344,7 @@ export function WorkoutBuilder({
     const restored = fromActiveWorkoutDraft(pendingDraft);
     setTitle(restored.title);
     setEntries(restored.entries);
+    setTemplateId(restored.templateId);
     setPendingDraft(null);
   };
 
@@ -359,6 +364,7 @@ export function WorkoutBuilder({
       title: title.trim() || "אימון",
       muscleGroups,
       exercises: entries,
+      ...(templateId ? { templateId } : {}),
     };
     addWorkout(session);
     // The session is now officially in history → its in-progress draft is done.

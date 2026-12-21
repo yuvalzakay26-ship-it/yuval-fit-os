@@ -8,7 +8,8 @@ each card owns both its status and its action, so nothing on the page repeats.
    "הוסף אוכל". "Remaining" appears only where a goal exists in `Settings`
    (calories, protein, each with a bar); carbs and fat have no goal field.
 3. **Workout** (`TodayWorkoutCard`) — resume an unsaved draft, else today's
-   completed workout, else start.
+   planned workout ([`WEEKLY_PLAN.md`](WEEKLY_PLAN.md)), else today's completed
+   workout, else start.
 4. **Water** (`WaterCard compact`) — the user's first 3 presets and the over-goal
    banners. Reset lives on the water screen and the Nutrition card.
 5. **Supplements** (`SupplementsCard compact`) — checklist of all active items;

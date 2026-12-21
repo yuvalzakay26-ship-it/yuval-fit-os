@@ -25,6 +25,7 @@ import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
 import { toISODate } from "./utils";
+import { sanitizeWeeklyPlan } from "./weekly-plan";
 
 /** App marker stored in every backup so a foreign file is rejected on import. */
 export const BACKUP_APP_NAME = "Fit OS";
@@ -56,6 +57,11 @@ export const BACKUP_MODULES: BackupModule[] = [
     field: "workoutTemplates",
     storageKey: STORAGE_KEYS.workoutTemplates,
     label: "תבניות אימון",
+  },
+  {
+    field: "weeklyPlan",
+    storageKey: STORAGE_KEYS.weeklyPlan,
+    label: "תוכנית שבועית",
   },
   { field: "nutritionLogs", storageKey: STORAGE_KEYS.foodLogs, label: "רשומות תזונה" },
   {
@@ -258,6 +264,7 @@ export interface BackupPreview {
   activeGymVisitIncluded: boolean;
   /** True when the personal training profile is part of the backup. */
   personalProfileIncluded: boolean;
+  weeklyPlanIncluded: boolean;
   /** True when no module carries any user data — a friendly "empty backup" hint. */
   isEmpty: boolean;
 }
@@ -290,6 +297,8 @@ export function previewBackup(backup: Backup): BackupPreview {
   const activeDraftIncluded = isMeaningfulDraft(d.activeWorkoutDraft);
   const activeGymVisitIncluded = isObject(d.activeGymVisit);
   const personalProfileIncluded = isObject(d.personalProfile);
+  const weeklyPlanIncluded =
+    Object.keys(sanitizeWeeklyPlan(d.weeklyPlan).days).length > 0;
   const isEmpty =
     workouts +
       workoutTemplates +
@@ -304,7 +313,8 @@ export function previewBackup(backup: Backup): BackupPreview {
     !settingsIncluded &&
     !activeDraftIncluded &&
     !activeGymVisitIncluded &&
-    !personalProfileIncluded;
+    !personalProfileIncluded &&
+    !weeklyPlanIncluded;
   return {
     createdAt: backup.createdAt,
     backupVersion: backup.backupVersion,
@@ -321,6 +331,7 @@ export function previewBackup(backup: Backup): BackupPreview {
     activeDraftIncluded,
     activeGymVisitIncluded,
     personalProfileIncluded,
+    weeklyPlanIncluded,
     isEmpty,
   };
 }

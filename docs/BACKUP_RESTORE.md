@@ -34,6 +34,7 @@ to protect it. Backup & Restore is that safety net — nothing more.
     "settings": { /* … */ },
     "workouts": [ /* … */ ],
     "workoutTemplates": [ /* … */ ],
+    "weeklyPlan": { /* … */ },
     "nutritionLogs": [ /* … */ ],
     "savedFoodValues": { /* … */ },
     "favoriteFoods": { /* … */ },
@@ -62,6 +63,7 @@ each friendly field to a real storage key imported from `lib/storage.ts` /
 | `settings` | `yfos:settings` |
 | `workouts` | `yfos:workouts` |
 | `workoutTemplates` | `yfos:workout-templates:v1` |
+| `weeklyPlan` | `yfos:weekly-plan:v1` ([`WEEKLY_PLAN.md`](WEEKLY_PLAN.md)) |
 | `nutritionLogs` | `yfos:foodLogs` |
 | `savedFoodValues` | `yfos:saved-food-values:v1` |
 | `favoriteFoods` | `yfos:favorite-foods:v1` |

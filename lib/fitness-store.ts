@@ -18,10 +18,14 @@ import {
   type SupplementLog,
   type WaterLog,
   type WaterPreset,
+  type Weekday,
+  type WeeklyPlan,
+  type WeeklyPlanDay,
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
 import * as storage from "./storage";
+import { EMPTY_WEEKLY_PLAN, WEEKDAYS } from "./weekly-plan";
 import { clearAllGymData } from "./gym-attendance";
 import { clearPersonalProfile } from "./personal-profile";
 import {
@@ -58,6 +62,7 @@ let workoutsCache: WorkoutSession[] | null = null;
 let foodLogsCache: FoodLog[] | null = null;
 let settingsCache: Settings | null = null;
 let templatesCache: WorkoutTemplate[] | null = null;
+let weeklyPlanCache: WeeklyPlan | null = null;
 let savedValuesCache: Record<string, SavedFoodValue> | null = null;
 let favoritesCache: Record<string, FavoriteFood> | null = null;
 let waterLogsCache: WaterLog[] | null = null;
@@ -75,6 +80,7 @@ function invalidate(): void {
   foodLogsCache = null;
   settingsCache = null;
   templatesCache = null;
+  weeklyPlanCache = null;
   savedValuesCache = null;
   favoritesCache = null;
   waterLogsCache = null;
@@ -118,6 +124,11 @@ function templatesSnapshot(): WorkoutTemplate[] {
   return templatesCache;
 }
 
+function weeklyPlanSnapshot(): WeeklyPlan {
+  if (!weeklyPlanCache) weeklyPlanCache = storage.getWeeklyPlan();
+  return weeklyPlanCache;
+}
+
 function savedValuesSnapshot(): Record<string, SavedFoodValue> {
   if (!savedValuesCache) savedValuesCache = storage.getSavedFoodValues();
   return savedValuesCache;
@@ -159,6 +170,15 @@ export function useSettings(): Settings {
 
 export function useWorkoutTemplates(): WorkoutTemplate[] {
   return useSyncExternalStore(subscribe, templatesSnapshot, () => EMPTY_TEMPLATES);
+}
+
+/** The recurring weekly training plan (empty until a day is set). */
+export function useWeeklyPlan(): WeeklyPlan {
+  return useSyncExternalStore(
+    subscribe,
+    weeklyPlanSnapshot,
+    () => EMPTY_WEEKLY_PLAN,
+  );
 }
 
 /** Map of `sourceFoodId` → the user's saved default nutrition values. */
@@ -249,7 +269,25 @@ export function saveTemplate(template: WorkoutTemplate): void {
   notify();
 }
 
+/** Assign a weekday in the recurring plan, or clear it with `null`. */
+export function setWeeklyPlanDay(
+  weekday: Weekday,
+  day: WeeklyPlanDay | null,
+): void {
+  weeklyPlanCache = storage.saveWeeklyPlanDay(weekday, day);
+  notify();
+}
+
 export function removeTemplate(id: string): void {
+  // Planned days outlive their template; leave them its latest name.
+  const title = storage.getWorkoutTemplates().find((t) => t.id === id)?.title;
+  const { days } = storage.getWeeklyPlan();
+  for (const weekday of WEEKDAYS) {
+    const day = days[weekday];
+    if (title && day?.type === "workout" && day.templateId === id) {
+      weeklyPlanCache = storage.saveWeeklyPlanDay(weekday, { ...day, title });
+    }
+  }
   storage.deleteWorkoutTemplate(id);
   templatesCache = storage.getWorkoutTemplates();
   notify();

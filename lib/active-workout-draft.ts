@@ -39,12 +39,15 @@ export interface ActiveWorkoutDraft {
   updatedAt: string;
   title: string;
   entries: WorkoutExerciseEntry[];
+  /** Template the session was started from (see `WorkoutSession.templateId`). */
+  templateId?: string;
 }
 
 /** The slice of builder state the draft captures (and restores). */
 export interface ActiveWorkoutSessionState {
   title: string;
   entries: WorkoutExerciseEntry[];
+  templateId?: string;
 }
 
 function isBrowser(): boolean {
@@ -78,6 +81,8 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
       updatedAt: parsed.updatedAt,
       title: parsed.title,
       entries: parsed.entries as WorkoutExerciseEntry[],
+      templateId:
+        typeof parsed.templateId === "string" ? parsed.templateId : undefined,
     };
   } catch {
     // Malformed JSON / unavailable storage — treat as "no draft".
@@ -139,6 +144,7 @@ export function toActiveWorkoutDraft(
     updatedAt: new Date().toISOString(),
     title: state.title,
     entries: state.entries,
+    templateId: state.templateId,
   };
 }
 
@@ -149,6 +155,7 @@ export function fromActiveWorkoutDraft(
   return {
     title: typeof draft.title === "string" ? draft.title : "",
     entries: Array.isArray(draft.entries) ? draft.entries : [],
+    templateId: draft.templateId,
   };
 }
 

@@ -90,6 +90,12 @@ export interface WorkoutSession {
   title: string;
   muscleGroups: MuscleGroup[];
   exercises: WorkoutExerciseEntry[];
+  /**
+   * Template the session was started from, used to match it to the weekly plan.
+   * Absent on free workouts and on sessions saved before the plan existed. The
+   * template itself may since have been renamed or deleted.
+   */
+  templateId?: string;
 }
 
 export interface WorkoutTemplate {
@@ -103,6 +109,20 @@ export interface WorkoutTemplate {
   /** Full ISO timestamp. */
   createdAt: string;
   updatedAt?: string;
+}
+
+/** Day of week as in `Date.getDay()`: 0 = Sunday … 6 = Saturday. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** `title` is the last known template name, shown if the template is deleted. */
+export type WeeklyPlanDay =
+  | { type: "workout"; templateId: string; title: string }
+  | { type: "rest" };
+
+/** The single recurring weekly plan. A missing day is unplanned. */
+export interface WeeklyPlan {
+  version: 1;
+  days: Partial<Record<Weekday, WeeklyPlanDay>>;
 }
 
 export type MealType = "breakfast" | "lunch" | "dinner" | "snack";

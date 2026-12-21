@@ -1255,6 +1255,7 @@ existing user data is bound to them. See §5 for reset behavior.
 | `yfos:foodLogs` | Food logs (all days) | Nutrition |
 | `yfos:settings` | App settings **including the theme** (`settings.theme`), the water goal (`waterGoalMl`) and the personal water presets (`waterPresets`) | Settings / Theme / Water |
 | `yfos:workout-templates:v1` | Workout templates (starter set shown until first write) | Workouts |
+| `yfos:weekly-plan:v1` | Recurring weekly training plan ([`WEEKLY_PLAN.md`](WEEKLY_PLAN.md)) | Workouts, Today |
 | `yfos:saved-food-values:v1` | Per-food remembered default macros (map by `sourceFoodId`) | Saved Food Values |
 | `yfos:favorite-foods:v1` | Favorite food identities (map by `sourceFoodId`) | Favorite Foods |
 | `yfos:water-logs:v1` | Daily hydration logs (one record per date) | Water |

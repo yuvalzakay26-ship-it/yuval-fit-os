@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type {
@@ -23,6 +23,7 @@ import {
   getActiveWorkoutDraft,
   hasMeaningfulWorkoutDraft,
   useActiveWorkoutDraft,
+  useIsClient,
 } from "@/lib/active-workout-draft";
 import { lastPerformance } from "@/lib/analytics";
 import { personalPathState } from "@/lib/personal-path";
@@ -45,6 +46,7 @@ import {
   XIcon,
 } from "@/components/ui/icons";
 import { WorkoutBuilder, type BuilderSeed } from "./WorkoutBuilder";
+import { WeeklyPlanCard } from "./WeeklyPlanCard";
 import { WorkoutHistory } from "./WorkoutHistory";
 import { TemplateCard } from "./TemplateCard";
 import { TemplateEditor } from "./TemplateEditor";
@@ -132,6 +134,11 @@ export function WorkoutsView() {
   // ("המשך אימון"). The hero's start action then steps down to a secondary weight
   // so two strong primaries never compete for "what do I do now?".
   const hasActiveDraft = hasMeaningfulWorkoutDraft(draft);
+
+  // `?start=<templateId>` (Today's planned workout) opens the builder directly.
+  // Handled once, after hydration, when the stored templates are readable.
+  const isClient = useIsClient();
+  const [startId, setStartId] = useState(() => searchParams.get("start"));
 
   const openBuilder = (seed: BuilderSeed | null, source: string | null = null) => {
     setBuilderSeed(seed);
@@ -235,14 +242,30 @@ export function WorkoutsView() {
           : emptySets(template.defaultSetCount ?? 3);
         return { exerciseId, sets };
       });
-    openBuilder({ title: template.title, entries }, template.title);
+    openBuilder(
+      { title: template.title, entries, templateId: template.id },
+      template.title,
+    );
   };
+
+  if (isClient && startId) {
+    setStartId(null);
+    const template = templates.find((t) => t.id === startId);
+    if (template) startFromTemplate(template);
+  }
+
+  // Drop the consumed param so a refresh doesn't start the same workout again.
+  const hasStartParam = searchParams.has("start");
+  useEffect(() => {
+    if (hasStartParam) window.history.replaceState(null, "", "/workouts");
+  }, [hasStartParam]);
 
   const duplicateLastWorkout = () => {
     const latest = workouts[0];
     if (!latest) return;
     openBuilder({
       title: latest.title,
+      templateId: latest.templateId,
       entries: latest.exercises.map((entry) => ({
         exerciseId: entry.exerciseId,
         sets: entry.sets.map((s, i) => ({
@@ -411,6 +434,11 @@ export function WorkoutsView() {
               </div>
             </div>
           </Card>
+
+          <WeeklyPlanCard
+            onStartTemplate={startFromTemplate}
+            onCreateTemplate={() => setEditingTemplate("new")}
+          />
 
           {/* Workout recommendation — sits below the command area and above the
               templates list, so a returning user with a profile is guided to a

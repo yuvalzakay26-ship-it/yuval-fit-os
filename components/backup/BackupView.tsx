@@ -351,6 +351,10 @@ export function BackupView() {
                   value={yesNo(pending.preview.activeDraftIncluded)}
                 />
                 <PreviewRow
+                  label="כולל תוכנית שבועית"
+                  value={yesNo(pending.preview.weeklyPlanIncluded)}
+                />
+                <PreviewRow
                   label="כולל פרופיל אימון אישי"
                   value={yesNo(pending.preview.personalProfileIncluded)}
                 />

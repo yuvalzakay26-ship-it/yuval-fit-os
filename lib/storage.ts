@@ -14,17 +14,22 @@ import {
   type WaterEntry,
   type WaterLog,
   type WaterPreset,
+  type Weekday,
+  type WeeklyPlan,
+  type WeeklyPlanDay,
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
 import { createId } from "./utils";
+import { sanitizeWeeklyPlan } from "./weekly-plan";
 
 const KEYS = {
   workouts: "yfos:workouts",
   foodLogs: "yfos:foodLogs",
   settings: "yfos:settings",
   workoutTemplates: "yfos:workout-templates:v1",
+  weeklyPlan: "yfos:weekly-plan:v1",
   savedFoodValues: "yfos:saved-food-values:v1",
   favoriteFoods: "yfos:favorite-foods:v1",
   waterLogs: "yfos:water-logs:v1",
@@ -130,6 +135,24 @@ export function templateFromSession(session: WorkoutSession): WorkoutTemplate {
     exerciseIds: session.exercises.map((e) => e.exerciseId),
     createdAt: new Date().toISOString(),
   };
+}
+
+/* ---------------------------- Weekly plan --------------------------- */
+
+export function getWeeklyPlan(): WeeklyPlan {
+  return sanitizeWeeklyPlan(readJSON<unknown>(KEYS.weeklyPlan, null));
+}
+
+/** Assign one weekday, or clear it with `null`. */
+export function saveWeeklyPlanDay(
+  weekday: Weekday,
+  day: WeeklyPlanDay | null,
+): WeeklyPlan {
+  const days = { ...getWeeklyPlan().days };
+  if (day) days[weekday] = day;
+  else delete days[weekday];
+  writeJSON<WeeklyPlan>(KEYS.weeklyPlan, { version: 1, days });
+  return getWeeklyPlan();
 }
 
 /* ----------------------------- Food logs ---------------------------- */
