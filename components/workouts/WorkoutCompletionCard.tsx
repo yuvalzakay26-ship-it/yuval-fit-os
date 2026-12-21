@@ -15,6 +15,7 @@ import {
   TrophyIcon,
   XIcon,
 } from "@/components/ui/icons";
+import { NoCompletedSets } from "./NoCompletedSets";
 
 /**
  * Non-blocking "you finished a workout" confirmation, shown at the top of the
@@ -66,7 +67,7 @@ export function WorkoutCompletionCard({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-emerald-600 dark:text-emerald-400">
-              אימון הושלם
+              {metrics.sets > 0 ? "אימון הושלם" : "אימון נשמר"}
               {eyebrow && (
                 <span className="font-semibold text-faint"> · {eyebrow}</span>
               )}
@@ -88,6 +89,8 @@ export function WorkoutCompletionCard({
         <p className="text-[13px] leading-relaxed text-muted">
           כל הכבוד — האימון נוסף להיסטוריה שלך.
         </p>
+
+        {metrics.sets === 0 && <NoCompletedSets />}
 
         {/* Optional origin / recommendation context. */}
         {(sourceLabel || fromRecommendation) && (

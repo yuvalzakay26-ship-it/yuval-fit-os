@@ -17,9 +17,11 @@ import {
   type Weekday,
   type WeeklyPlan,
   type WeeklyPlanDay,
+  type WorkoutEdit,
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
+import { muscleGroupsForExercises } from "./seed-exercises";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
 import { createId } from "./utils";
 import { sanitizeWeeklyPlan } from "./weekly-plan";
@@ -58,12 +60,14 @@ function readJSON<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJSON<T>(key: string, value: T): void {
-  if (!isBrowser()) return;
+/** Returns whether the value was stored; most callers ignore a full storage. */
+function writeJSON<T>(key: string, value: T): boolean {
+  if (!isBrowser()) return false;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Storage full or unavailable — fail silently for MVP.
+    return false;
   }
 }
 
@@ -85,6 +89,40 @@ export function saveWorkout(session: WorkoutSession): WorkoutSession[] {
   }
   writeJSON(KEYS.workouts, existing);
   return getWorkouts();
+}
+
+/**
+ * Change a saved workout in place. Its id, position, template link, duration and
+ * any other stored field stay as they are. Returns false, writing nothing, when the
+ * record no longer exists or the storage refused.
+ */
+export function updateWorkout(id: string, edit: WorkoutEdit): boolean {
+  const existing = readJSON<WorkoutSession[]>(KEYS.workouts, []);
+  const index = existing.findIndex((w) => w.id === id);
+  if (index < 0) return false;
+  const before = existing[index];
+  const { title, date, exercises } = edit;
+  existing[index] = {
+    ...before,
+    title,
+    date,
+    exercises,
+    muscleGroups: editedMuscleGroups(before, exercises),
+  };
+  return writeJSON(KEYS.workouts, existing);
+}
+
+/** Follows the exercises, keeping groups of ones no longer in the library. */
+function editedMuscleGroups(
+  before: WorkoutSession,
+  exercises: WorkoutSession["exercises"],
+): WorkoutSession["muscleGroups"] {
+  const oldIds = before.exercises.map((e) => e.exerciseId);
+  const newIds = exercises.map((e) => e.exerciseId);
+  if (oldIds.join() === newIds.join()) return before.muscleGroups;
+  const explained = muscleGroupsForExercises(oldIds);
+  const unexplained = before.muscleGroups.filter((m) => !explained.includes(m));
+  return [...new Set([...muscleGroupsForExercises(newIds), ...unexplained])];
 }
 
 export function deleteWorkout(id: string): WorkoutSession[] {

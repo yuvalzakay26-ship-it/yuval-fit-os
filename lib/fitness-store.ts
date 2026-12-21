@@ -21,6 +21,7 @@ import {
   type Weekday,
   type WeeklyPlan,
   type WeeklyPlanDay,
+  type WorkoutEdit,
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
@@ -224,6 +225,14 @@ export function addWorkout(session: WorkoutSession): void {
   storage.saveWorkout(session);
   workoutsCache = storage.getWorkouts();
   notify();
+}
+
+/** Save changes to an existing workout. False when they could not be stored. */
+export function updateWorkout(id: string, edit: WorkoutEdit): boolean {
+  const saved = storage.updateWorkout(id, edit);
+  workoutsCache = storage.getWorkouts();
+  notify();
+  return saved;
 }
 
 export function removeWorkout(id: string): void {

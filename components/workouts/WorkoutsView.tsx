@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type {
   WorkoutTemplate,
@@ -36,8 +36,9 @@ import {
 } from "@/components/ui/icons";
 import { WorkoutBuilder, type BuilderSeed } from "./WorkoutBuilder";
 import { HubTabPanel, HubTabs, parseHubTab, type HubTab } from "./HubTabs";
-import { TodayActions } from "./TodayActions";
+import { DraftResumeBar, TodayActions } from "./TodayActions";
 import { WeeklyPlanCard } from "./WeeklyPlanCard";
+import { WorkoutDetail } from "./WorkoutDetail";
 import { WorkoutHistory } from "./WorkoutHistory";
 import { TemplateRow } from "./TemplateRow";
 import { TemplateEditor } from "./TemplateEditor";
@@ -87,6 +88,7 @@ export function WorkoutsView() {
   // hub so returning users see "you have an unsaved workout". Reactive + SSR-safe
   // (null on the server, real value after hydration). See `lib/active-workout-draft.ts`.
   const draft = useActiveWorkoutDraft();
+  const openDraft = hasMeaningfulWorkoutDraft(draft) ? draft : null;
   const [discardOpen, setDiscardOpen] = useState(false);
 
   // Whether it was the recommended template, for the completion card.
@@ -114,6 +116,24 @@ export function WorkoutsView() {
       "",
       next === "week" ? "/workouts" : `/workouts?tab=${next}`,
     );
+
+  // A saved workout's full view is in the URL too, so Back returns to the list.
+  const detailId = tab === "history" ? searchParams.get("workout") : null;
+  const detail = detailId ? workouts.find((w) => w.id === detailId) : undefined;
+  const openedDetail = useRef(false);
+  const openDetail = (id: string) => {
+    openedDetail.current = true;
+    window.history.pushState(
+      null,
+      "",
+      `/workouts?tab=history&workout=${encodeURIComponent(id)}`,
+    );
+  };
+  const closeDetail = () => {
+    if (openedDetail.current) window.history.back();
+    else showTab("history");
+    openedDetail.current = false;
+  };
 
   // `?start=<templateId>` (Today's planned workout) opens the builder directly.
   // Handled once, after hydration, when the stored templates are readable.
@@ -234,7 +254,7 @@ export function WorkoutsView() {
 
   return (
     <div className="space-y-4">
-      {building ? (
+      {building || detail ? (
         <h1 className="sr-only">אימונים</h1>
       ) : (
         <PageHeader title="אימונים" className="mb-0" />
@@ -251,9 +271,19 @@ export function WorkoutsView() {
           template={editingTemplate === "new" ? null : editingTemplate}
           onClose={() => setEditingTemplate(null)}
         />
+      ) : detail ? (
+        <WorkoutDetail key={detail.id} session={detail} onClose={closeDetail} />
       ) : (
         <>
           <HubTabs active={tab} onChange={showTab} />
+          {/* On the weekly tab TodayActions offers this, unless a save replaced it. */}
+          {openDraft && (tab !== "week" || completed) && (
+            <DraftResumeBar
+              draft={openDraft}
+              onResume={continueDraft}
+              onDiscard={() => setDiscardOpen(true)}
+            />
+          )}
           <HubTabPanel active={tab}>
             {tab === "week" && (
               <>
@@ -268,7 +298,7 @@ export function WorkoutsView() {
                   />
                 ) : (
                   <TodayActions
-                    draft={hasMeaningfulWorkoutDraft(draft) ? draft : null}
+                    draft={openDraft}
                     onResume={continueDraft}
                     onDiscard={() => setDiscardOpen(true)}
                     onStartTemplate={startFromTemplate}
@@ -341,6 +371,7 @@ export function WorkoutsView() {
                   </Button>
                   <WorkoutHistory
                     workouts={workouts}
+                    onOpen={openDetail}
                     onDelete={(id) => removeWorkout(id)}
                     onSaveAsTemplate={(session) => addTemplateFromSession(session)}
                   />

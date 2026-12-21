@@ -11,15 +11,38 @@ to it: none (this week), `?tab=templates`, `?tab=history`.
   When the training profile is complete, the template it matches is marked
   "מומלץ לך"; starting it behaves like the former recommendation card.
 - **היסטוריה** (`WorkoutHistory`): one row per workout; expanding it shows the
-  exercises, save-as-template and delete. "שכפל אימון אחרון" sits above the list.
+  exercises, "פרטים ועריכה", save-as-template and delete. "שכפל אימון אחרון" sits
+  above the list. Workouts with no completed sets carry an amber label.
+
+An unsaved workout can be resumed or discarded from every tab: in `TodayActions` on
+the weekly tab, in `DraftResumeBar` elsewhere.
 
 The tabs are hidden while `WorkoutBuilder` or `TemplateEditor` is open.
+
+## Saved workouts
+
+`?tab=history&workout=<id>` opens `WorkoutDetail`: every set as recorded, totals from
+`lib/workout-metrics.ts`, and the duration. `WorkoutEditor` changes the name, date (up
+to today), exercises and sets. Nothing is stored until "שמירת שינויים".
+
+- `updateWorkout` replaces the record by id, in place. It never adds one, and keeps
+  `templateId` (so the weekly plan still matches), the duration and unknown fields.
+- Exercises no longer in the library, set notes and sets without a completion mark stay
+  as they were unless edited.
+- Completion of planned days is derived from history, so changing a workout's date can
+  change which day it completes.
+- Leaving the editor by navigation discards unsaved edits; there is no draft for them.
+
+`WorkoutSession.durationMs` (optional) is stored when a workout is finished, using the
+same clock as the header: breaks of over three hours are left out. It is absent, and
+shown as "לא תועד", on older records and on drafts that had no start time. Backups carry
+it as is; the backup version is unchanged.
 
 Gym attendance is reached from More; the training profile from Settings and More.
 `PersonalPathCard` and `WorkoutRecommendationCard` are no longer rendered.
 
 This supersedes the layouts in `WORKOUTS_CLARITY_PASS.md`, `PERSONAL_PATH_V1.md`,
-`WORKOUT_RECOMMENDATION_V1.md` and `WORKOUT_HISTORY_PROGRESS_POLISH.md`. Data,
-storage keys and backups are unchanged.
+`WORKOUT_RECOMMENDATION_V1.md` and `WORKOUT_HISTORY_PROGRESS_POLISH.md`. Storage keys
+are unchanged.
 
-Checks: `e2e/workout-hub.spec.ts`.
+Checks: `e2e/workout-hub.spec.ts`, `e2e/workout-editing.spec.ts`.

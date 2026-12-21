@@ -7,16 +7,26 @@ import { getExerciseById } from "@/lib/seed-exercises";
 import { cn, formatHebrewDate } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { BookmarkIcon, CheckIcon, ChevronDownIcon, TrashIcon } from "@/components/ui/icons";
+import {
+  BookmarkIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  PencilIcon,
+  TrashIcon,
+} from "@/components/ui/icons";
 import { workoutIdentity } from "@/lib/workout-theme";
 import { MuscleDots } from "./MuscleChips";
+import { NoCompletedSets } from "./NoCompletedSets";
 
 export function WorkoutHistory({
   workouts,
+  onOpen,
   onDelete,
   onSaveAsTemplate,
 }: {
   workouts: WorkoutSession[];
+  /** Open the full view, where the workout can be edited. */
+  onOpen: (id: string) => void;
   onDelete: (id: string) => void;
   onSaveAsTemplate?: (session: WorkoutSession) => void;
 }) {
@@ -55,7 +65,10 @@ export function WorkoutHistory({
               >
                 <span
                   aria-hidden="true"
-                  className="h-9 w-1 shrink-0 rounded-full bg-[color:var(--mg)]"
+                  className={cn(
+                    "h-9 w-1 shrink-0 rounded-full",
+                    metrics.sets > 0 ? "bg-[color:var(--mg)]" : "bg-border-strong",
+                  )}
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
@@ -67,9 +80,11 @@ export function WorkoutHistory({
                     </span>
                   </span>
                   <span className="mt-1 block text-[12.5px] tabular-nums text-muted">
-                    {metrics.sets > 0
-                      ? `${metrics.exercises} תרגילים · ${metrics.sets} סטים`
-                      : "אין סטים שסומנו כבוצעו"}
+                    {metrics.sets > 0 ? (
+                      `${metrics.exercises} תרגילים · ${metrics.sets} סטים`
+                    ) : (
+                      <NoCompletedSets />
+                    )}
                     {/* Bodyweight-only sessions have no volume worth showing. */}
                     {volume > 0 && ` · נפח ${volume.toLocaleString()} ק"ג`}
                   </span>
@@ -110,6 +125,14 @@ export function WorkoutHistory({
                       );
                     })}
                   </ul>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-11 w-full"
+                    onClick={() => onOpen(session.id)}
+                  >
+                    <PencilIcon className="h-4 w-4" /> פרטים ועריכה
+                  </Button>
                   <div className="flex gap-2">
                     {onSaveAsTemplate && (
                       <Button

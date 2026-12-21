@@ -21,6 +21,54 @@ import {
 const PRIMARY =
   "flex-1 bg-none! bg-[color:var(--accent-strength)]! shadow-none!";
 
+function draftText(draft: ActiveWorkoutDraft): { title: string; detail: string } {
+  const sets = draft.entries.reduce((n, e) => n + e.sets.length, 0);
+  return {
+    title: draft.title.trim() || "אימון ללא כותרת",
+    detail: `אימון שלא נשמר · ${draft.entries.length} תרגילים · ${sets} סטים`,
+  };
+}
+
+function DiscardDraftButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="מחק טיוטה"
+      className="tap -me-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:text-red-500"
+    >
+      <TrashIcon className="h-[18px] w-[18px]" />
+    </button>
+  );
+}
+
+/** One-row way back to the unsaved workout, where {@link TodayActions} isn't shown. */
+export function DraftResumeBar({
+  draft,
+  onResume,
+  onDiscard,
+}: {
+  draft: ActiveWorkoutDraft;
+  onResume: () => void;
+  onDiscard: () => void;
+}) {
+  const { title, detail } = draftText(draft);
+  return (
+    <Card data-testid="draft-resume-bar" className="flex items-center gap-2 px-3.5! py-2.5!">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-[14.5px] font-bold leading-tight text-foreground">
+          {title}
+        </h2>
+        <p className="mt-0.5 text-[12px] leading-snug text-muted">{detail}</p>
+      </div>
+      <Button className={`${PRIMARY} flex-none! px-3!`} onClick={onResume}>
+        <PlayIcon className="h-4 w-4" /> המשך אימון
+      </Button>
+      <DiscardDraftButton onClick={onDiscard} />
+    </Card>
+  );
+}
+
 /**
  * What to do now: resume the unsaved workout, else start today's planned one.
  * A free workout is always available, and leads when nothing else is waiting.
@@ -51,10 +99,8 @@ export function TodayActions({
   let title = "אין אימון מתוכנן להיום";
   let detail = "אפשר להתחיל אימון חופשי או לבחור תבנית";
   if (draft) {
-    const sets = draft.entries.reduce((n, e) => n + e.sets.length, 0);
     icon = <PlayIcon className="h-5 w-5" />;
-    title = draft.title.trim() || "אימון ללא כותרת";
-    detail = `אימון שלא נשמר · ${draft.entries.length} תרגילים · ${sets} סטים`;
+    ({ title, detail } = draftText(draft));
   } else if (today?.session) {
     icon = <CheckIcon className="h-5 w-5" />;
     title = today.title;
@@ -79,16 +125,7 @@ export function TodayActions({
           </h2>
           <p className="mt-0.5 text-[12.5px] text-muted">{detail}</p>
         </div>
-        {draft && (
-          <button
-            type="button"
-            onClick={onDiscard}
-            aria-label="מחק טיוטה"
-            className="tap -me-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:text-red-500"
-          >
-            <TrashIcon className="h-[18px] w-[18px]" />
-          </button>
-        )}
+        {draft && <DiscardDraftButton onClick={onDiscard} />}
       </div>
       <div className="mt-3 flex gap-2">
         {draft && (

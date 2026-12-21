@@ -32,6 +32,12 @@ export function setMetrics(sets: SetEntry[]): SetMetrics {
   return metrics;
 }
 
+/** How long the workout took, or null when that was never recorded. */
+export function sessionDurationMs(session: WorkoutSession): number | null {
+  const ms = session.durationMs;
+  return typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : null;
+}
+
 export interface SessionMetrics extends SetMetrics {
   /** Exercises with at least one completed set. */
   exercises: number;

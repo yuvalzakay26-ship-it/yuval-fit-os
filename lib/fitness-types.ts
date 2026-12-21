@@ -96,7 +96,12 @@ export interface WorkoutSession {
    * template itself may since have been renamed or deleted.
    */
   templateId?: string;
+  /** Start to finish. Absent when unknown, as on sessions saved before it was kept. */
+  durationMs?: number;
 }
+
+/** What can be changed in a saved workout. */
+export type WorkoutEdit = Pick<WorkoutSession, "title" | "date" | "exercises">;
 
 export interface WorkoutTemplate {
   id: string;

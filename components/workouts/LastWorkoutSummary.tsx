@@ -6,6 +6,7 @@ import { identityLabel, workoutIdentity } from "@/lib/workout-theme";
 import { cn, formatHebrewDate } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { DumbbellIcon } from "@/components/ui/icons";
+import { NoCompletedSets } from "./NoCompletedSets";
 
 /**
  * "Your last workout" snapshot for the Progress screen. Presentation only: it
@@ -78,6 +79,11 @@ export function LastWorkoutSummary({
         <p className="mt-0.5 text-[12px] text-muted">
           {formatHebrewDate(session.date)}
         </p>
+        {metrics.sets === 0 && (
+          <p className="mt-1.5">
+            <NoCompletedSets />
+          </p>
+        )}
       </div>
 
       {/* At-a-glance counts from the saved session. Volume hides at 0. */}

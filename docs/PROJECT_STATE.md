@@ -22,6 +22,9 @@
 > history. It replaces the command center, recommendation and Personal Path cards
 > described further down. See [`WORKOUT_HUB.md`](WORKOUT_HUB.md).
 >
+> **Workout history (2026-12-21).** Saved workouts open in full and can be edited in
+> place; new ones store their duration. See [`WORKOUT_HUB.md`](WORKOUT_HUB.md).
+>
 > **Active workout (2026-12-21).** Compact header, previous values per set, automatic
 > exercise navigation, rest timer and an always-reachable finish button. See
 > [`SMART_WORKOUT.md`](SMART_WORKOUT.md).

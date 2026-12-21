@@ -44,6 +44,8 @@ export interface ActiveWorkoutDraft {
   templateId?: string;
   /** When the workout began (epoch ms). Absent on drafts from older versions. */
   startedAt?: number;
+  /** `startedAt` is only when an older draft was reopened, not a real start. */
+  startedAtUnknown?: boolean;
   /** The rest timer, if one is running or paused. */
   rest?: RestTimer;
 }
@@ -54,6 +56,7 @@ export interface ActiveWorkoutSessionState {
   entries: WorkoutExerciseEntry[];
   templateId?: string;
   startedAt?: number;
+  startedAtUnknown?: boolean;
   rest?: RestTimer | null;
 }
 
@@ -95,6 +98,7 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
         typeof parsed.templateId === "string" ? parsed.templateId : undefined,
       startedAt:
         typeof parsed.startedAt === "number" ? parsed.startedAt : undefined,
+      startedAtUnknown: parsed.startedAtUnknown === true || undefined,
       rest: parsed.rest,
     };
   } catch {
@@ -165,6 +169,7 @@ export function toActiveWorkoutDraft(
     entries: state.entries,
     templateId: state.templateId,
     startedAt: state.startedAt,
+    startedAtUnknown: state.startedAtUnknown || undefined,
     rest: state.rest ?? undefined,
   };
 }
@@ -189,6 +194,7 @@ export function fromActiveWorkoutDraft(
     entries: Array.isArray(draft.entries) ? draft.entries : [],
     templateId: draft.templateId,
     startedAt,
+    startedAtUnknown: draft.startedAtUnknown || startedAt === undefined,
     rest: restoreRest(draft.rest, now),
   };
 }

@@ -38,7 +38,6 @@ import {
 } from "@/lib/active-workout-draft";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Input } from "@/components/ui/Field";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -51,12 +50,9 @@ import { ExerciseImage } from "@/components/exercises/ExerciseImage";
 import { ExercisePreview } from "@/components/exercises/ExercisePreview";
 import { ExercisePicker } from "./ExercisePicker";
 import { DraftRestoreCard } from "./DraftRestoreCard";
+import { SCROLL_CLEAR, SetInput } from "./SetInput";
 import { WorkoutDock } from "./WorkoutDock";
 import { type SaveStatus, WorkoutHeader } from "./WorkoutHeader";
-
-/** Scroll margins that clear the app header, and the dock at its current height. */
-const SCROLL_CLEAR =
-  "scroll-mt-20 scroll-mb-[calc(var(--bottom-nav-height)+16px+var(--scroll-top-lift,64px))]";
 
 /** Set, previous, kg, reps, completed. */
 const SET_COLUMNS =
@@ -65,46 +61,7 @@ const SET_COLUMNS =
 /** A set tap this soon after "skip" is the second half of a double-tap on it. */
 const REST_SKIP_GUARD_MS = 400;
 
-/** A weight or reps field. Keeps the typed text ("0.", "42.50") while editing. */
-function SetInput({
-  value,
-  onValueChange,
-  completed,
-  ...props
-}: {
-  value: number;
-  onValueChange: (value: number) => void;
-  completed: boolean;
-  inputMode: "decimal" | "numeric";
-  "aria-label": string;
-}) {
-  const [text, setText] = useState<string | null>(null);
-  // Text that no longer matches (a copied value) gives way to the real number.
-  const typed = text !== null && (Number(text) || 0) === value ? text : null;
-  return (
-    <Input
-      {...props}
-      type="number"
-      min={0}
-      step="any"
-      placeholder="0"
-      value={typed ?? (value || "")}
-      onFocus={(e) => e.target.select()}
-      onBlur={() => setText(null)}
-      onChange={(e) => {
-        setText(e.target.value);
-        onValueChange(Math.max(0, Number(e.target.value) || 0));
-      }}
-      className={cn(
-        SCROLL_CLEAR,
-        "h-11! rounded-xl! px-1! text-center text-[17px]! font-bold tabular-nums [appearance:textfield] placeholder:font-medium [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-        completed && "border-transparent! bg-transparent!",
-      )}
-    />
-  );
-}
-
-function emptySet(setNumber: number): SetEntry {
+export function emptySet(setNumber: number): SetEntry {
   return { setNumber, weightKg: 0, reps: 0, completed: false };
 }
 
@@ -149,6 +106,7 @@ export interface BuilderSeed {
   templateId?: string;
   /** Set when resuming a draft. */
   startedAt?: number;
+  startedAtUnknown?: boolean;
   rest?: RestTimer | null;
 }
 
@@ -177,6 +135,10 @@ export function WorkoutBuilder({
   // its own template link.
   const [templateId, setTemplateId] = useState(initial?.templateId);
   const [startedAt, setStartedAt] = useState(() => initial?.startedAt ?? Date.now());
+  // A draft from an older version has no start time, so its duration isn't saved.
+  const [startedAtUnknown, setStartedAtUnknown] = useState(
+    initial?.startedAtUnknown ?? false,
+  );
   const [rest, setRest] = useState<RestTimer | null>(initial?.rest ?? null);
   const restSettings = useSettings().restTimer;
   const isGhostTap = useGhostTapGuard();
@@ -409,7 +371,14 @@ export function WorkoutBuilder({
   // stale draft, so an untouched builder never leaves an annoying restore prompt.
   useEffect(() => {
     if (!mounted || !captured || pendingDraft) return;
-    const draft = toActiveWorkoutDraft({ title, entries, templateId, startedAt, rest });
+    const draft = toActiveWorkoutDraft({
+      title,
+      entries,
+      templateId,
+      startedAt,
+      startedAtUnknown,
+      rest,
+    });
     const meaningful = hasMeaningfulWorkoutDraft(draft);
     latestDraftRef.current = meaningful ? draft : null;
     const id = setTimeout(() => {
@@ -421,7 +390,17 @@ export function WorkoutBuilder({
       setSaveStatus(saveActiveWorkoutDraft(draft) ? "saved" : "failed");
     }, 400);
     return () => clearTimeout(id);
-  }, [title, entries, templateId, startedAt, rest, mounted, captured, pendingDraft]);
+  }, [
+    title,
+    entries,
+    templateId,
+    startedAt,
+    startedAtUnknown,
+    rest,
+    mounted,
+    captured,
+    pendingDraft,
+  ]);
 
   // Flush the latest draft on unmount / page hide so a fast tab-switch or route
   // change can't lose the final edit caught inside the debounce window. The ref
@@ -453,6 +432,7 @@ export function WorkoutBuilder({
     setEntries(restored.entries);
     setTemplateId(restored.templateId);
     setStartedAt(restored.startedAt ?? Date.now());
+    setStartedAtUnknown(restored.startedAtUnknown ?? false);
     setRest(restored.rest ?? null);
     setFocusId(null);
     setManual(new Map());
@@ -469,6 +449,11 @@ export function WorkoutBuilder({
 
   const handleSave = () => {
     if (!canSave) return;
+    // Read through the draft, so hours of abandonment don't count here either.
+    const start =
+      (latestDraftRef.current &&
+        fromActiveWorkoutDraft(latestDraftRef.current).startedAt) ??
+      startedAt;
     const session: WorkoutSession = {
       id: createId("wk"),
       date: todayISO(),
@@ -476,6 +461,7 @@ export function WorkoutBuilder({
       muscleGroups,
       exercises: entries,
       ...(templateId ? { templateId } : {}),
+      ...(startedAtUnknown ? {} : { durationMs: Math.max(0, Date.now() - start) }),
     };
     addWorkout(session);
     // The session is now officially in history → its in-progress draft is done.
@@ -489,7 +475,7 @@ export function WorkoutBuilder({
   };
 
   // The finish button is always under the thumb, so an early tap must not end the
-  // workout: saved workouts can't be edited.
+  // workout.
   const handleFinish = () => {
     if (completedSets < totalSets) setFinishConfirm(true);
     else handleSave();
