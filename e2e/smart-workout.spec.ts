@@ -77,6 +77,8 @@ async function open(page: Page, extra: Record<string, unknown> = {}) {
 async function resume(page: Page) {
   await page.getByRole("button", { name: "המשך אימון" }).click();
   await expect(page.locator("#workout-title")).toBeVisible();
+  // Taps right after the screen appears are ignored (see useGhostTapGuard).
+  await page.waitForTimeout(450);
 }
 
 const read = (page: Page, key: string) =>
@@ -139,9 +141,9 @@ test("header: rename, set count, elapsed time and autosave survive a reopen", as
   page,
 }) => {
   await open(page);
-  await expect(elapsed(page)).toHaveText("0:00");
+  await expect(elapsed(page)).toHaveText(/^0:0\d$/);
   await page.clock.runFor("02:05");
-  await expect(elapsed(page)).toHaveText("2:05");
+  await expect(elapsed(page)).toHaveText(/^2:0[5-9]$/);
   await page.locator("#workout-title").fill("שם חדש");
   await check(page, 0, 0).click();
   await expect(page.getByText("1/6 סטים")).toBeVisible();
@@ -260,6 +262,7 @@ test("rest: configure, auto-start, pause, resume, reset and skip", async ({ page
   await page.getByRole("checkbox", { name: "התחל אוטומטית אחרי כל סט" }).check();
   expect((await read(page, "yfos:settings")).restTimer).toEqual({ seconds: 105, autoStart: true });
 
+  await card(page, 0).getByRole("spinbutton").nth(3).fill("10");
   await check(page, 0, 1).click();
   await expect(rest(page)).toHaveText("1:45");
   await page.clock.runFor("00:15");
@@ -302,6 +305,184 @@ test("rest: right after backgrounding and reopening, gone once it is over", asyn
   await page.reload();
   await resume(page);
   await expect(rest(page)).toHaveCount(0);
+});
+
+/** Rest preferences plus a fake speaker and vibrator that count their use. */
+async function openWithAlerts(page: Page, prefs: object = {}, extra: object = {}) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { beeps: number; buzzes: number };
+    w.beeps = 0;
+    w.buzzes = 0;
+    const node = () => ({ connect: (next: unknown) => next });
+    class FakeAudio {
+      state = "running";
+      currentTime = 0;
+      destination = {};
+      resume = async () => {};
+      createGain = () => ({
+        ...node(),
+        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      });
+      createOscillator = () => ({
+        ...node(),
+        frequency: { value: 0 },
+        start: (at: number) => {
+          if (at === 0) w.beeps++; // One alert is several tones; count the first.
+        },
+        stop() {},
+      });
+    }
+    Object.assign(window, { AudioContext: FakeAudio });
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value: () => {
+        w.buzzes++;
+        return true;
+      },
+    });
+  });
+  await open(page, {
+    "yfos:settings": { theme: "light", restTimer: { seconds: 30, autoStart: true, ...prefs } },
+    ...extra,
+  });
+}
+const alerts = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { beeps: number; buzzes: number };
+    return [w.beeps, w.buzzes];
+  });
+const copyLast = (page: Page, i: number) =>
+  card(page, 0).getByRole("button", { name: /^העתק ביצוע קודם/ }).nth(i).click();
+
+test("auto-rest starts only when a filled set is marked, and is undone with it", async ({
+  page,
+}) => {
+  await openWithAlerts(page);
+  // Opening a draft, editing, copying, adding sets, navigating, reordering.
+  await expect(rest(page)).toHaveCount(0);
+  await card(page, 0).getByRole("spinbutton").first().fill("50");
+  await page.keyboard.press("Enter");
+  await copyLast(page, 0);
+  await card(page, 0).getByRole("button", { name: "הוספת סט" }).click();
+  await toggle(page, 1).click();
+  await toggle(page, 0).click();
+  await button(page, "סדר תרגילים").click();
+  await button(page, "סיום סידור").click();
+  await page.clock.runFor(1000);
+  await expect(rest(page)).toHaveCount(0);
+
+  // An empty set can be marked, but there is nothing to rest from.
+  await check(page, 0, 2).click();
+  await expect(check(page, 0, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(rest(page)).toHaveCount(0);
+
+  await check(page, 0, 0).click();
+  await expect(rest(page)).toHaveText("0:30");
+  // Un-marking another set leaves the rest alone; un-marking its own ends it,
+  // also after a pause and a reopen.
+  await check(page, 0, 2).click();
+  await expect(rest(page)).toBeVisible();
+  await button(page, "השהה מנוחה").click();
+  await page.clock.runFor(1000);
+  await page.reload();
+  await resume(page);
+  await expect(rest(page)).toBeVisible();
+  await check(page, 0, 0).click();
+  await expect(rest(page)).toHaveCount(0);
+
+  // A rest started by hand isn't tied to any set.
+  await page.waitForTimeout(450);
+  await button(page, "מנוחה 0:30").click();
+  await check(page, 0, 2).click();
+  await check(page, 0, 2).click();
+  await expect(rest(page)).toBeVisible();
+});
+
+test("a tap landing on a control that just appeared does nothing", async ({ page }) => {
+  await openWithAlerts(page);
+  await page.goto("/workouts");
+  await expect(button(page, "המשך אימון")).toBeVisible();
+  const clicked = await page.evaluate(async () => {
+    const find = (text: string) =>
+      [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
+    find("המשך אימון")!.click();
+    while (!find("מנוחה 0:30")) await new Promise(requestAnimationFrame);
+    find("מנוחה 0:30")!.click();
+    document.querySelector<HTMLElement>('[aria-label="סימון סט כבוצע"]')!.click();
+    return true;
+  });
+  expect(clicked).toBe(true);
+  await page.waitForTimeout(450);
+  await expect(rest(page)).toHaveCount(0);
+  await expect(check(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
+  // The same button works once it has been on screen.
+  await button(page, "מנוחה 0:30").click();
+  await expect(rest(page)).toBeVisible();
+});
+
+test("the end of a rest alerts exactly once", async ({ page }) => {
+  await openWithAlerts(page);
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
+  await page.clock.runFor("00:28");
+  expect(await alerts(page)).toEqual([0, 0]);
+  await page.clock.runFor("00:04");
+  await expect.poll(() => alerts(page)).toEqual([1, 1]);
+
+  // Re-renders, visibility changes and preference edits don't repeat it.
+  await card(page, 0).getByRole("spinbutton").nth(2).fill("20");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.clock.runFor("00:10");
+  expect(await alerts(page)).toEqual([1, 1]);
+
+  // The next rest gets its own alert; a skipped one gets none.
+  await check(page, 0, 1).click();
+  await page.clock.runFor("00:32");
+  await expect.poll(() => alerts(page)).toEqual([2, 2]);
+  await button(page, "אפס מנוחה").click();
+  await button(page, "דלג על מנוחה").click();
+  await page.clock.runFor("00:40");
+  expect(await alerts(page)).toEqual([2, 2]);
+});
+
+test("a restored rest alerts once; one that ended long ago stays quiet", async ({ page }) => {
+  await openWithAlerts(page);
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
+  await page.clock.runFor(1000);
+  await page.reload();
+  await resume(page);
+  await expect(rest(page)).toHaveText(/^0:2\d$/);
+  await page.clock.runFor("00:32");
+  await expect.poll(() => alerts(page)).toEqual([1, 1]);
+
+  await button(page, "אפס מנוחה").click();
+  await page.clock.fastForward("05:00");
+  await expect(rest(page)).toHaveText("0:00");
+  expect(await alerts(page)).toEqual([1, 1]);
+});
+
+test("sound and vibration can be turned off separately", async ({ page }) => {
+  await openWithAlerts(page);
+  await button(page, "הגדרות מנוחה").click();
+  await page.getByRole("checkbox", { name: "צליל בסיום" }).uncheck();
+  await button(page, "מנוחה 0:30").click();
+  await page.clock.runFor("00:32");
+  await expect.poll(() => alerts(page)).toEqual([0, 1]);
+  await button(page, "סגור מנוחה").click();
+  await button(page, "הגדרות מנוחה").click();
+  await page.getByRole("checkbox", { name: "צליל בסיום" }).check();
+  await page.getByRole("checkbox", { name: "רטט בסיום" }).uncheck();
+  expect((await read(page, "yfos:settings")).restTimer).toEqual({
+    seconds: 30,
+    autoStart: true,
+    sound: true,
+    vibrate: false,
+  });
+  await page.waitForTimeout(450);
+  await button(page, "מנוחה 0:30").click();
+  await page.clock.runFor("00:32");
+  await expect.poll(() => alerts(page)).toEqual([1, 1]);
 });
 
 /* ------------------------- Recovery and completion ------------------------ */

@@ -1027,5 +1027,5 @@ body:has([data-workout-dock]) {
   --scroll-top-lift: 64px;
 }
 body:has([data-workout-dock="expanded"]) {
-  --scroll-top-lift: 170px;
+  --scroll-top-lift: 218px;
 }

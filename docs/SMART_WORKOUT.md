@@ -27,8 +27,15 @@ Only timestamps are stored, so backgrounding or closing the app doesn't skew any
 - **Rest timer** (`lib/rest-timer.ts`): `rest` in the draft, holding `endsAt` while
   running or `pausedMs` while paused. A rest that ended while the app was closed is
   dropped. There is no notification while the app is in the background.
-- **Rest preferences:** `Settings.restTimer` (`seconds`, `autoStart`). Default: 90
-  seconds, started by hand.
+- **Automatic start** has one call site, `toggleSet`: a filled set (weight or reps)
+  going from unmarked to marked, with more sets left. Un-marking that set cancels the
+  rest it started (`rest.forSet`). Taps within 400 ms of the screen or the start
+  button appearing are ignored (`useGhostTapGuard`): a double-tap that opened the
+  workout used to land on them.
+- **End alert** (`lib/rest-alert.ts`): a beep and, where supported, vibration, once per
+  rest. It is skipped if the app was suspended and the rest ended over 5 seconds ago.
+- **Rest preferences:** `Settings.restTimer` (`seconds`, `autoStart`, `sound`,
+  `vibrate`). Default: 90 seconds, started by hand, sound and vibration on.
 
 ## Saving
 

@@ -8,9 +8,11 @@ export const MAX_REST_SECONDS = 600;
 export const REST_STEP_SECONDS = 15;
 
 /** Running timers have `endsAt`; paused ones have `pausedMs` (time left). */
-export type RestTimer =
-  | { seconds: number; endsAt: number }
-  | { seconds: number; pausedMs: number };
+export type RestTimer = {
+  seconds: number;
+  /** The set whose completion started this rest; absent when started by hand. */
+  forSet?: string;
+} & ({ endsAt: number } | { pausedMs: number });
 
 export function clampRestSeconds(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -19,8 +21,8 @@ export function clampRestSeconds(value: unknown): number {
   return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, Math.round(value)));
 }
 
-export function startRest(seconds: number, now: number): RestTimer {
-  return { seconds, endsAt: now + seconds * 1000 };
+export function startRest(seconds: number, now: number, forSet?: string): RestTimer {
+  return { seconds, forSet, endsAt: now + seconds * 1000 };
 }
 
 /** Milliseconds left: never negative, never more than the full duration. */
@@ -30,18 +32,21 @@ export function restRemaining(timer: RestTimer, now: number): number {
 }
 
 export function pauseRest(timer: RestTimer, now: number): RestTimer {
-  return { seconds: timer.seconds, pausedMs: restRemaining(timer, now) };
+  const { seconds, forSet } = timer;
+  return { seconds, forSet, pausedMs: restRemaining(timer, now) };
 }
 
 export function resumeRest(timer: RestTimer, now: number): RestTimer {
-  return { seconds: timer.seconds, endsAt: now + restRemaining(timer, now) };
+  const { seconds, forSet } = timer;
+  return { seconds, forSet, endsAt: now + restRemaining(timer, now) };
 }
 
 /** Back to the full duration. A paused timer stays paused. */
 export function resetRest(timer: RestTimer, now: number): RestTimer {
+  const { seconds, forSet } = timer;
   return "pausedMs" in timer
-    ? { seconds: timer.seconds, pausedMs: timer.seconds * 1000 }
-    : startRest(timer.seconds, now);
+    ? { seconds, forSet, pausedMs: seconds * 1000 }
+    : startRest(seconds, now, forSet);
 }
 
 /** Read a stored timer; malformed or already finished ones are dropped. */
@@ -49,9 +54,10 @@ export function restoreRest(value: unknown, now: number): RestTimer | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
   const seconds = clampRestSeconds(v.seconds);
+  const forSet = typeof v.forSet === "string" ? v.forSet : undefined;
   let timer: RestTimer;
-  if (typeof v.endsAt === "number") timer = { seconds, endsAt: v.endsAt };
-  else if (typeof v.pausedMs === "number") timer = { seconds, pausedMs: v.pausedMs };
+  if (typeof v.endsAt === "number") timer = { seconds, forSet, endsAt: v.endsAt };
+  else if (typeof v.pausedMs === "number") timer = { seconds, forSet, pausedMs: v.pausedMs };
   else return null;
   return restRemaining(timer, now) > 0 ? timer : null;
 }

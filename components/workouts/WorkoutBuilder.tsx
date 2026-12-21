@@ -15,7 +15,9 @@ import {
 } from "@/lib/seed-exercises";
 import { addWorkout, useSettings, useWorkouts } from "@/lib/fitness-store";
 import { lastPerformance } from "@/lib/analytics";
+import { unlockRestSound } from "@/lib/rest-alert";
 import { type RestTimer, clampRestSeconds, startRest } from "@/lib/rest-timer";
+import { useGhostTapGuard } from "@/lib/use-ghost-tap-guard";
 import {
   cn,
   createId,
@@ -124,6 +126,7 @@ export function WorkoutBuilder({
   const [startedAt, setStartedAt] = useState(() => initial?.startedAt ?? Date.now());
   const [rest, setRest] = useState<RestTimer | null>(initial?.rest ?? null);
   const restSettings = useSettings().restTimer;
+  const isGhostTap = useGhostTapGuard();
   const [pickerOpen, setPickerOpen] = useState(false);
   // Reorder mode is a deliberate, explicit state (not always-on dragging) so
   // normal scrolling and set-input interactions never fight a drag gesture on
@@ -287,8 +290,15 @@ export function WorkoutBuilder({
     );
 
   const toggleSet = (exerciseId: string, set: SetEntry) => {
+    // A double-tap on the button that opened the workout must not mark a set.
+    if (isGhostTap()) return;
+    const setKey = `${exerciseId}:${set.setNumber}`;
     updateSet(exerciseId, set.setNumber, { completed: !set.completed });
-    if (set.completed) return;
+    if (set.completed) {
+      // Undoing the set also undoes the rest it started.
+      if (rest?.forSet === setKey) setRest(null);
+      return;
+    }
 
     const unfinished = (e: WorkoutExerciseEntry) =>
       e.exerciseId === exerciseId
@@ -298,8 +308,11 @@ export function WorkoutBuilder({
     // The next unfinished exercise from here, wrapping around to skipped ones.
     const next = [...entries.slice(index), ...entries.slice(0, index)].find(unfinished);
     if (!next) return; // That was the last set: nothing to rest for.
-    if (restSettings?.autoStart) {
-      setRest(startRest(clampRestSeconds(restSettings.seconds), Date.now()));
+    // The only automatic start. An unfilled set (0 kg × 0 reps, which history
+    // ignores too) was not performed, so there is nothing to rest from.
+    if (restSettings?.autoStart && (set.weightKg > 0 || set.reps > 0)) {
+      if (restSettings.sound !== false) unlockRestSound();
+      setRest(startRest(clampRestSeconds(restSettings.seconds), Date.now(), setKey));
     }
     if (next.exerciseId === exerciseId) return;
     setFocusId(next.exerciseId);

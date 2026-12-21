@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { updateSettings, useSettings } from "@/lib/fitness-store";
+import type { Settings } from "@/lib/fitness-types";
+import { alertRestEnd, canVibrate, unlockRestSound } from "@/lib/rest-alert";
 import {
   MAX_REST_SECONDS,
   MIN_REST_SECONDS,
@@ -15,6 +17,7 @@ import {
   resumeRest,
   startRest,
 } from "@/lib/rest-timer";
+import { useGhostTapGuard } from "@/lib/use-ghost-tap-guard";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import {
@@ -44,11 +47,53 @@ function IconButton({
   );
 }
 
+function StartRestButton({ seconds, onStart }: { seconds: number; onStart: () => void }) {
+  const isGhostTap = useGhostTapGuard();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (!isGhostTap()) onStart();
+      }}
+      className="tap flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-bold tabular-nums text-foreground"
+    >
+      <ClockIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
+      מנוחה {formatClock(seconds)}
+    </button>
+  );
+}
+
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-11 flex-1 items-center justify-between gap-3 text-[13.5px] font-semibold text-foreground">
+      {label}
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="me-3 h-5 w-5 accent-[color:var(--accent-strength)]"
+      />
+    </label>
+  );
+}
+
 function ActiveRest({
   rest,
+  sound,
+  vibrate,
   onChange,
 }: {
   rest: RestTimer;
+  sound: boolean;
+  vibrate: boolean;
   onChange: (rest: RestTimer | null) => void;
 }) {
   const now = useNow(250);
@@ -56,9 +101,16 @@ function ActiveRest({
   const done = remaining === 0;
   const paused = "pausedMs" in rest;
 
+  // A rest restored after a reload has no sound yet: any tap unlocks it.
   useEffect(() => {
-    if (done && document.visibilityState === "visible") navigator.vibrate?.(300);
-  }, [done]);
+    if (!sound) return;
+    window.addEventListener("click", unlockRestSound);
+    return () => window.removeEventListener("click", unlockRestSound);
+  }, [sound]);
+
+  useEffect(() => {
+    if (done && "endsAt" in rest) alertRestEnd(rest.endsAt, { sound, vibrate });
+  }, [done, rest, sound, vibrate]);
 
   return (
     <>
@@ -123,10 +175,15 @@ export function WorkoutDock({
   const settings = useSettings();
   const seconds = clampRestSeconds(settings.restTimer?.seconds);
   const autoStart = settings.restTimer?.autoStart === true;
+  const sound = settings.restTimer?.sound !== false;
+  const vibrate = settings.restTimer?.vibrate !== false;
   const [configuring, setConfiguring] = useState(false);
 
-  const save = (patch: { seconds?: number; autoStart?: boolean }) =>
-    updateSettings({ ...settings, restTimer: { seconds, autoStart, ...patch } });
+  const save = (patch: Partial<NonNullable<Settings["restTimer"]>>) =>
+    updateSettings({
+      ...settings,
+      restTimer: { ...settings.restTimer, seconds, autoStart, ...patch },
+    });
 
   return (
     <div
@@ -161,34 +218,46 @@ export function WorkoutDock({
               </button>
             </div>
           </div>
-          <label className="flex min-h-11 items-center justify-between gap-3 text-[13.5px] font-semibold text-foreground">
-            התחל אוטומטית אחרי כל סט
-            <input
-              type="checkbox"
-              checked={autoStart}
-              onChange={(e) => save({ autoStart: e.target.checked })}
-              className="me-3 h-5 w-5 accent-[color:var(--accent-strength)]"
+          <Toggle
+            label="התחל אוטומטית אחרי כל סט"
+            checked={autoStart}
+            onChange={(value) => save({ autoStart: value })}
+          />
+          <div className="flex">
+            <Toggle
+              label="צליל בסיום"
+              checked={sound}
+              onChange={(value) => save({ sound: value })}
             />
-          </label>
+            {canVibrate() && (
+              <Toggle
+                label="רטט בסיום"
+                checked={vibrate}
+                onChange={(value) => save({ vibrate: value })}
+              />
+            )}
+          </div>
         </div>
       )}
 
       <div className="flex items-center">
         {rest ? (
-          <ActiveRest rest={rest} onChange={onRestChange} />
+          <ActiveRest
+            rest={rest}
+            sound={sound}
+            vibrate={vibrate}
+            onChange={onRestChange}
+          />
         ) : (
           <>
-            <button
-              type="button"
-              onClick={() => {
+            <StartRestButton
+              seconds={seconds}
+              onStart={() => {
                 setConfiguring(false);
+                if (sound) unlockRestSound();
                 onRestChange(startRest(seconds, Date.now()));
               }}
-              className="tap flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-bold tabular-nums text-foreground"
-            >
-              <ClockIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
-              מנוחה {formatClock(seconds)}
-            </button>
+            />
             <IconButton
               label="הגדרות מנוחה"
               aria-expanded={configuring}
