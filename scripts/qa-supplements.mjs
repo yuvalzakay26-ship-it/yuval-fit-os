@@ -191,7 +191,7 @@ for (const scheme of ["dark", "light"]) {
 
   /* 8. Today card now shows a populated summary. */
   await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  check(`[${scheme}] Today card shows תוספים היום`, await page.getByText("תוספים היום").isVisible());
+  check(`[${scheme}] Today card shows תוספים`, await page.getByRole("heading", { name: "תוספים", exact: true }).isVisible());
 
   /* 9. Day separation: the seeded 2020 log stays stored, untouched. */
   const hasPastDay = await page.evaluate(() => {

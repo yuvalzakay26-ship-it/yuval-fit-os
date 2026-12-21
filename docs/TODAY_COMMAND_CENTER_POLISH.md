@@ -1,5 +1,7 @@
 # Today — Command-Center Polish (Phase 3.xx)
 
+> **Historical.** Superseded by [`TODAY_DASHBOARD.md`](TODAY_DASHBOARD.md).
+
 A UI/UX **hierarchy + compactness** pass on the Today screen. After several
 feature additions Today had begun to feel long and repetitive: the same five
 actions (add water, add food, start workout, mark supplements, open a module)

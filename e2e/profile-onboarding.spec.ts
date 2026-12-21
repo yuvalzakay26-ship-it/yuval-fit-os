@@ -93,7 +93,7 @@ test("the prompt never covers the dashboard", async ({ page }) => {
   await seedEntered(page);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "פעולות מהירות" }),
+    page.getByRole("link", { name: "הוסף אוכל" }),
   ).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);

@@ -24,8 +24,6 @@ often / how long am I at the gym?").
 - **Route:** `/gym` (`app/gym/page.tsx` → `components/gym/GymView.tsx`) — the
   full Gym Attendance screen: active-visit card + check-in/out, weekly stats, and
   visit history.
-- **From Today** (`/`): a compact "נוכחות במכון" card (`GymTodayCard`) — a quick
-  check-in when idle, or a live timer + "סיים שהייה" when a visit is active.
 - **From the System Hub** (`/more`): a "נוכחות במכון" card in the *כושר* group.
 - **From Workouts** (`/workouts`): a quiet link card to `/gym`.
 - **Not** added to the bottom navigation (reserved for the five daily tabs). The
@@ -167,15 +165,7 @@ an exit time — the user decides. (No GPS is ever used to detect leaving.)
 
 ## Today / Progress integration
 
-- **Today** shows a **prominent** gym card (`GymTodayCard`) — a primary-routine
-  card, not a small secondary action:
-  - **Active** → a strong live state: `אתה במכון עכשיו`, entry time and a live
-    `HH:MM:SS` stay timer (`משך שהייה`), with `סיים שהייה במכון`.
-  - **Idle, no visit today** → `עדיין לא נכנסת למכון היום` with context (weekly
-    count / last visit duration) and `נכנסתי למכון`.
-  - **Idle, already visited today** → `כבר נשמר ביקור במכון היום`; check-in goes
-    through the same-day confirmation. The card still does not dominate the
-    screen.
+- **Today** no longer shows a gym card (see [`TODAY_DASHBOARD.md`](TODAY_DASHBOARD.md)).
 - **Progress** (`/progress`) shows a compact "נוכחות במכון" stats block (visits
   this week, time at the gym this week, average duration, last visit) — rendered
   only when at least one visit exists. Derived purely by `getGymVisitStats`. The

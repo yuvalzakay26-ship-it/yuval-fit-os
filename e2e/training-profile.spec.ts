@@ -438,7 +438,7 @@ test("skipping from the intro returns to Today without breaking the app", async 
   await expect(page).toHaveURL("http://localhost:3939/");
   // Today still works — its quick-start action is present.
   await expect(
-    page.getByRole("heading", { name: "פעולות מהירות" }),
+    page.getByRole("link", { name: "הוסף אוכל" }),
   ).toBeVisible();
 });
 

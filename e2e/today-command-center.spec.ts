@@ -1,175 +1,136 @@
 import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase, todayISO } from "./fixtures";
 
-// QA for the Today "command center" clarity pass (docs/TODAY_CLARITY_PASS.md).
-// Runs against the :3939 server. We seed localStorage before load and assert:
-//   • the primary command area (daily progress + next action) renders;
-//   • an in-progress active-workout draft is surfaced high on the page;
-//   • "סיכום היום" is demoted to a collapsible section (closed by default);
-//   • the gym card copy adapts to the saved-visit state instead of always
-//     offering "נכנסתי למכון".
-// No schemas / storage keys / business logic are touched by this pass.
-// seedBase / todayISO are the shared welcome-seen + date fixtures.
+// QA for the simplified Today dashboard (docs/TODAY_DASHBOARD.md), :3939 server.
+// Water and supplement interactions on Today are pinned by water-goal-states,
+// water-reset and supplement-celebration.
 
-// Seed a completed (saved) gym visit for today — no active visit.
-async function seedCompletedVisitToday(page: Page) {
-  await page.addInitScript(
-    ({ date }) => {
-      try {
-        const start = `${date}T08:00:00.000Z`;
-        const end = `${date}T09:00:00.000Z`;
-        localStorage.setItem(
-          "yfos:gym-visits:v1",
-          JSON.stringify([
-            {
-              id: "visit-today",
-              startedAt: start,
-              endedAt: end,
-              durationMs: 60 * 60 * 1000,
-              createdAt: start,
-            },
-          ]),
-        );
-      } catch {
-        /* ignore */
-      }
-    },
-    { date: todayISO() },
-  );
-}
-
-// Seed a meaningful in-progress active-workout draft.
-async function seedWorkoutDraft(page: Page) {
-  await page.addInitScript(() => {
-    try {
-      localStorage.setItem(
-        "yfos:active-workout-draft:v1",
-        JSON.stringify({
-          version: 1,
-          updatedAt: new Date().toISOString(),
-          title: "אימון בוקר",
-          entries: [
-            {
-              exerciseId: "seed-ex-1",
-              sets: [{ id: "s1", kg: 40, reps: 10, completed: false }],
-            },
-          ],
-        }),
-      );
-    } catch {
-      /* ignore */
+async function seed(page: Page, entries: Record<string, unknown>) {
+  await seedBase(page);
+  await page.addInitScript((data) => {
+    for (const [key, value] of Object.entries(data)) {
+      localStorage.setItem(key, JSON.stringify(value));
     }
-  });
+  }, entries);
 }
 
-test("Today renders the primary command area", async ({ page }) => {
+const DRAFT = {
+  version: 1,
+  updatedAt: new Date().toISOString(),
+  title: "אימון בוקר",
+  entries: [
+    {
+      exerciseId: "seed-ex-1",
+      sets: [{ id: "s1", kg: 40, reps: 10, completed: false }],
+    },
+  ],
+};
+
+const WORKOUT = {
+  id: "w1",
+  date: todayISO(),
+  title: "אימון גב",
+  muscleGroups: ["back"],
+  exercises: [],
+};
+
+test("a fresh day shows only nutrition, workout and water", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await seedBase(page);
   await page.goto("/");
-  // Daily progress + the single most-important next action are both present.
-  await expect(page.getByText("התקדמות היום")).toBeVisible();
-  await expect(page.getByText("הפעולה הבאה שלך")).toBeVisible();
-  // The next-action card carries its clarifying "why" subtitle.
-  await expect(page.getByText("כדי להתקדם היום")).toBeVisible();
-  // Compact status overview + quick actions still render.
-  await expect(page.getByRole("heading", { name: "מבט מהיר" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("יובל");
+  await expect(page.locator("main h2")).toHaveText(["תזונה", "אימון", "מים"]);
+  // Exactly one entry point per action.
+  await expect(page.locator('main a[href="/nutrition/add"]')).toHaveCount(1);
+  await expect(page.locator('main a[href^="/workouts"]')).toHaveCount(1);
   await expect(
-    page.getByRole("heading", { name: "פעולות מהירות" }),
-  ).toBeVisible();
-});
-
-test("Quick Glance and Quick Actions read as distinct roles", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await page.goto("/");
-  // Each section carries a short helper that splits "status" from "actions".
-  await expect(page.getByText("סטטוס קצר של היום")).toBeVisible();
-  await expect(page.getByText("פעולות שאפשר לבצע עכשיו")).toBeVisible();
-});
-
-test("a live workout draft leads the command area, above the next action", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await seedWorkoutDraft(page);
-  await page.goto("/");
-  // What is genuinely active should sit above the suggested next action.
-  const active = page.getByText("אימון בתהליך");
-  const nextAction = page.getByText("הפעולה הבאה שלך");
-  await expect(active).toBeVisible();
-  await expect(nextAction).toBeVisible();
-  const activeBox = await active.boundingBox();
-  const nextBox = await nextAction.boundingBox();
-  expect(activeBox && nextBox && activeBox.y < nextBox.y).toBeTruthy();
-});
-
-test("an in-progress workout draft is surfaced high on Today", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await seedWorkoutDraft(page);
-  await page.goto("/");
-  const resume = page.getByRole("link", { name: /המשך אימון/ });
-  await expect(resume).toBeVisible();
-  await expect(page.getByText("אימון בתהליך")).toBeVisible();
-  await expect(page.getByText("אימון בוקר")).toBeVisible();
-});
-
-test("'סיכום היום' is an obvious expandable control, collapsed by default", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await page.goto("/");
-  const toggle = page.getByRole("button", { name: /סיכום היום/ });
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(toggle).toHaveAttribute("aria-controls", "today-summary-panel");
-  // The control carries explicit, non-chevron affordance copy.
-  await expect(toggle.getByText("הצג פירוט תזונה ואימון")).toBeVisible();
-  await expect(toggle.getByText("פתח", { exact: true })).toBeVisible();
-  // The detailed "תזונה היום" card is hidden until the section is expanded.
-  await expect(page.getByText("תזונה היום")).toHaveCount(0);
-
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // Expanded state shows a clear "close" affordance and the panel content.
-  await expect(toggle.getByText("סגור", { exact: true })).toBeVisible();
-  await expect(toggle.getByText("פירוט תזונה ואימון", { exact: true })).toBeVisible();
-  await expect(page.locator("#today-summary-panel")).toBeVisible();
-  await expect(page.getByText("תזונה היום")).toBeVisible();
-});
-
-test("gym card offers check-in when no visit was logged today", async ({
-  page,
-}) => {
-  await seedBase(page);
-  await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "נכנסתי למכון" }),
-  ).toBeVisible();
-  // No "view today's visit" CTA when nothing was logged.
-  await expect(
-    page.getByRole("link", { name: "צפה בביקור היום" }),
+    page.locator('main a[href="/gym"], main a[href="/learn"], main a[href="/progress"]'),
   ).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
-test("gym card promotes 'view today's visit' once a visit is saved today", async ({
+test("nutrition shows consumed and remaining, and links to food logging", async ({
   page,
 }) => {
-  await seedBase(page);
-  await seedCompletedVisitToday(page);
+  await seed(page, {
+    "yfos:settings": { theme: "light", calorieGoal: 2200, proteinGoal: 60 },
+    "yfos:foodLogs": [
+      {
+        id: "f1",
+        date: todayISO(),
+        mealType: "lunch",
+        foodName: "עוף ואורז",
+        calories: 770,
+        protein: 75,
+        carbs: 80,
+        fat: 15,
+      },
+    ],
+  });
   await page.goto("/");
-  // Primary action no longer reads like starting a duplicate visit.
-  await expect(
-    page.getByRole("link", { name: "צפה בביקור היום" }),
-  ).toBeVisible();
+  await expect(page.getByText("770", { exact: true })).toBeVisible();
+  await expect(page.getByText("נותרו 1,430 קל׳")).toBeVisible();
+  await expect(page.getByText("15 ג׳ מעל היעד")).toBeVisible();
+  await expect(page.getByText("80 ג׳", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "הוסף אוכל" }).click();
+  await expect(page).toHaveURL(/\/nutrition\/add$/);
+});
+
+test("workout card starts a new workout when nothing was done", async ({ page }) => {
+  await seedBase(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "התחל אימון" }).click();
+  await expect(page).toHaveURL(/\/workouts\?new=1$/);
+});
+
+test("workout card shows today's completed workout", async ({ page }) => {
+  await seed(page, { "yfos:workouts": [WORKOUT] });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "אימון גב" })).toBeVisible();
+  await expect(page.getByText("הושלם היום")).toBeVisible();
+});
+
+test("an unsaved draft takes priority and can be resumed", async ({ page }) => {
+  await seed(page, {
+    "yfos:workouts": [WORKOUT],
+    "yfos:active-workout-draft:v1": DRAFT,
+  });
+  await page.goto("/");
+  await expect(page.getByText(/אימון בתהליך/)).toBeVisible();
+  await page.getByRole("link", { name: "המשך אימון: אימון בוקר" }).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+});
+
+test("the water card uses the user's own presets", async ({ page }) => {
+  await seed(page, {
+    "yfos:settings": {
+      theme: "light",
+      waterGoalMl: 2000,
+      waterPresets: [{ id: "p1", label: "ספל", amountMl: 300, icon: "cup" }],
+    },
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /הוסף ספל/ }).click();
+  await expect(page.getByText("15%", { exact: true })).toBeVisible();
+});
+
+test("gym attendance history survives and stays reachable", async ({ page }) => {
+  const visits = [
+    {
+      id: "visit-1",
+      startedAt: `${todayISO()}T08:00:00.000Z`,
+      endedAt: `${todayISO()}T09:00:00.000Z`,
+      durationMs: 3_600_000,
+      createdAt: `${todayISO()}T08:00:00.000Z`,
+    },
+  ];
+  await seed(page, { "yfos:gym-visits:v1": visits });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "הוסף אוכל" })).toBeVisible();
+  await page.goto("/gym");
   await expect(page.getByText("כבר נשמר ביקור במכון היום")).toBeVisible();
-  // The bold standalone "נכנסתי למכון" primary is gone; only the quiet
-  // "נכנסתי שוב למכון" re-entry path remains.
-  await expect(
-    page.getByRole("button", { name: "נכנסתי למכון", exact: true }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "נכנסתי שוב למכון" }),
-  ).toBeVisible();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem("yfos:gym-visits:v1")!)),
+  ).toEqual(visits);
 });

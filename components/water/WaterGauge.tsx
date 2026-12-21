@@ -83,21 +83,23 @@ export function WaterGauge({
         {/* Empty vessel tint */}
         <circle cx="50" cy="50" r="47" className="fill-surface-2" />
 
-        {/* Water body — translated to the current level, with a smooth rise. */}
-        <g
-          clipPath={`url(#${clipId})`}
-          style={{
-            transform: `translateY(${levelY}px)`,
-            transition: "transform 800ms cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-        >
-          {/* Back layer — softer, slower, for depth */}
-          <g className="water-wave-slow" opacity={0.55}>
-            <path d={wave} fill={`url(#${gradId})`} />
-          </g>
-          {/* Front layer */}
-          <g className="water-wave">
-            <path d={wave} fill={`url(#${gradId})`} />
+        {/* Water body — translated to the current level, with a smooth rise. The
+            clip sits on an outer, unmoved group so the vessel stays put. */}
+        <g clipPath={`url(#${clipId})`}>
+          <g
+            style={{
+              transform: `translateY(${levelY}px)`,
+              transition: "transform 800ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+          >
+            {/* Back layer — softer, slower, for depth */}
+            <g className="water-wave-slow" opacity={0.55}>
+              <path d={wave} fill={`url(#${gradId})`} />
+            </g>
+            {/* Front layer */}
+            <g className="water-wave">
+              <path d={wave} fill={`url(#${gradId})`} />
+            </g>
           </g>
         </g>
 

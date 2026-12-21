@@ -13,7 +13,7 @@ import {
 } from "@/lib/fitness-store";
 import type { Supplement } from "@/lib/fitness-types";
 import { todayISO } from "@/lib/utils";
-import { Card } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import {
@@ -65,13 +65,15 @@ function SupplementHeroMark() {
 }
 
 /**
- * Compact supplements section for Today (and reusable elsewhere). Shows a
+ * Supplements section for Nutrition and Today. With `compact` (Today) it is a
+ * plain checklist of every active item, and renders nothing until one is
+ * configured. Otherwise it shows a
  * violet completion ring, a "X מתוך Y סומנו" summary, the first few active
  * items with their premium taken-toggles, and a link into the full screen.
  * When nothing is defined yet it shows a delightful, calm empty state.
  * Reads/writes today's logs directly through the store. localStorage-only.
  */
-export function SupplementsCard() {
+export function SupplementsCard({ compact = false }: { compact?: boolean }) {
   const supplements = useSupplements();
   const logs = useSupplementLogs();
   const today = todayISO();
@@ -79,6 +81,42 @@ export function SupplementsCard() {
   const active = activeSupplements(supplements);
   const taken = takenSupplementIds(logs, today);
   const summary = supplementDaySummary(supplements, logs, today);
+
+  if (compact) {
+    if (active.length === 0) return null;
+    return (
+      <Card className="pb-2">
+        <CardHeader
+          icon={<PillIcon className="h-[18px] w-[18px]" />}
+          title="תוספים"
+          accent="var(--accent-supplement)"
+          href="/nutrition/supplements"
+          linkLabel="פתח מעקב תוספים"
+        >
+          <span className="text-[12.5px] font-medium text-muted">
+            {summary.taken} מתוך {summary.active} סומנו
+          </span>
+        </CardHeader>
+        <ul className="mt-2 divide-y divide-border">
+          {active.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 py-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-foreground">
+                  {s.name}
+                </p>
+                <p className="truncate text-[12px] text-muted">{metaLine(s)}</p>
+              </div>
+              <SupplementCheck
+                taken={taken.has(s.id)}
+                name={s.name}
+                onToggle={() => toggleSupplementTaken(s.id, today)}
+              />
+            </li>
+          ))}
+        </ul>
+      </Card>
+    );
+  }
 
   if (active.length === 0) {
     return (

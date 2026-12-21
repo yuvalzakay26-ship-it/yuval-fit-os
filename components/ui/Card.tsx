@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { ChevronIcon } from "./icons";
 
 type CardVariant = "default" | "raised" | "flat";
 
@@ -27,6 +29,40 @@ export function Card({
       {...props}
     >
       {children}
+    </div>
+  );
+}
+
+/** Compact card heading: module icon, title, optional extras, link to the full screen. */
+export function CardHeader({
+  icon,
+  title,
+  accent,
+  href,
+  linkLabel,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  /** CSS colour for the icon, e.g. `var(--accent-water)`. */
+  accent: string;
+  href: string;
+  /** Accessible name of the link, which shows only a chevron. */
+  linkLabel: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span style={{ color: accent }}>{icon}</span>
+      <h2 className="flex-1 text-[15px] font-bold text-foreground">{title}</h2>
+      {children}
+      <Link
+        href={href}
+        aria-label={linkLabel}
+        className="tap -my-2.5 -me-2.5 flex h-10 w-10 items-center justify-center rounded-full text-muted"
+      >
+        <ChevronIcon className="h-4 w-4 rotate-180" />
+      </Link>
     </div>
   );
 }

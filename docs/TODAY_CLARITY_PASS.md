@@ -1,5 +1,7 @@
 # Today — Product Clarity Pass
 
+> **Historical.** Superseded by [`TODAY_DASHBOARD.md`](TODAY_DASHBOARD.md).
+
 ## Part 3 — sharpen the command-area hierarchy
 
 Parts 1–2 fixed the `סיכום היום` duplication and made its toggle obviously

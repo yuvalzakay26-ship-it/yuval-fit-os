@@ -28,7 +28,7 @@ test("a new visitor lands directly on a usable Hebrew RTL dashboard", async ({
 }) => {
   const external = trackExternalRequests(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "פעולות מהירות" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "הוסף אוכל" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "he");
   await page.waitForLoadState("networkidle");
@@ -101,7 +101,7 @@ test("existing local data and leftover auth keys are preserved", async ({ page }
   }, seeded);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "פעולות מהירות" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "הוסף אוכל" })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.goto("/nutrition");
   await page.goto("/settings");

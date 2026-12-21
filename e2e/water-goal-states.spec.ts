@@ -175,15 +175,15 @@ test("over-goal gauge fill stays capped while its label is uncapped", async ({
   await seedWater(page, 6000); // 300%
   await page.goto("/nutrition/water");
   await expect(page.getByText("300%", { exact: true }).first()).toBeVisible();
-  const fill = page.locator("svg g[clip-path]").first();
+  const fill = page.locator("svg g[clip-path] > g").first();
   await expect(fill).toHaveAttribute("style", /translateY\(2px\)/);
 });
 
-test("Today status strip shows the real over-goal water percentage", async ({
+test("Today water card shows the real over-goal water percentage", async ({
   page,
 }) => {
   await seedWater(page, 6000); // 300%
   await page.goto("/");
-  // The four-pillar status strip surfaces the uncapped percentage as text.
+  // The gauge surfaces the uncapped percentage as text.
   await expect(page.getByText("300%", { exact: true }).first()).toBeVisible();
 });

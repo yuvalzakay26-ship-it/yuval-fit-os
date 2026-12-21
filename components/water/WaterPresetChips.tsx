@@ -15,11 +15,14 @@ export function WaterPresetChips({
   presets,
   onAdd,
   columns = 3,
+  compact = false,
   className,
 }: {
   presets: WaterPreset[];
   onAdd: (ml: number) => void;
   columns?: 2 | 3;
+  /** Shorter text-only chips for the dashboard. */
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -38,11 +41,16 @@ export function WaterPresetChips({
             type="button"
             onClick={() => onAdd(preset.amountMl)}
             aria-label={`הוסף ${preset.label}, ${preset.amountMl} מ"ל`}
-            className="tap group flex flex-col items-center gap-1.5 rounded-2xl border border-[color:var(--accent-water-soft)] bg-[color:var(--accent-water-soft)] px-2 py-3 text-[color:var(--accent-water)] hover:border-[color:var(--accent-water)] hover:brightness-[1.02]"
+            className={cn(
+              "tap group flex flex-col items-center border border-[color:var(--accent-water-soft)] bg-[color:var(--accent-water-soft)] px-2 text-[color:var(--accent-water)] hover:border-[color:var(--accent-water)] hover:brightness-[1.02]",
+              compact ? "gap-0.5 rounded-xl py-2" : "gap-1.5 rounded-2xl py-3",
+            )}
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-[color:var(--accent-water)] shadow-soft transition-transform group-active:scale-90">
-              <Icon className="h-[20px] w-[20px]" />
-            </span>
+            {!compact && (
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-[color:var(--accent-water)] shadow-soft transition-transform group-active:scale-90">
+                <Icon className="h-[20px] w-[20px]" />
+              </span>
+            )}
             <span className="max-w-full truncate text-[13px] font-bold leading-tight text-foreground">
               {preset.label}
             </span>

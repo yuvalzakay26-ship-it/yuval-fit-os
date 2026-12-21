@@ -16,9 +16,9 @@ import {
 import { DEFAULT_WATER_GOAL_ML } from "@/lib/fitness-types";
 import { getWaterStatus } from "@/lib/water-status";
 import { cn, formatLiters, todayISO } from "@/lib/utils";
-import { Card } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ChevronIcon, TrashIcon } from "@/components/ui/icons";
+import { ChevronIcon, DropletIcon, TrashIcon } from "@/components/ui/icons";
 import { WaterGauge } from "./WaterGauge";
 import { WaterGoalBanner } from "./WaterGoalBanner";
 import { WaterPresetChips } from "./WaterPresetChips";
@@ -29,7 +29,14 @@ import { waterStatusLine, waterStatusTheme } from "./water-copy";
  * litres-of-goal line, a calm status copy, the quick-add row, and a link into
  * the full water screen. Reads/writes today's log directly through the store.
  */
-export function WaterCard({ title = "מים היום" }: { title?: string }) {
+export function WaterCard({
+  title = "מים היום",
+  compact = false,
+}: {
+  title?: string;
+  /** Flatter, shorter dashboard layout over the same data and actions. */
+  compact?: boolean;
+}) {
   const logs = useWaterLogs();
   const settings = useSettings();
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -55,6 +62,67 @@ export function WaterCard({ title = "מים היום" }: { title?: string }) {
     resetWaterDay(todayISO());
     setConfirmingReset(false);
   };
+
+  // Same confirm + reset path as the water detail screen — clears today's
+  // entries only; goal, presets and settings stay unchanged.
+  const resetDialog = (
+    <ConfirmDialog
+      open={confirmingReset}
+      title="לאפס את שתיית המים של היום?"
+      description="הפעולה תמחק את רישומי המים של היום בלבד. יעד המים והקיצורים יישארו ללא שינוי."
+      confirmLabel="אפס"
+      cancelLabel="ביטול"
+      tone="danger"
+      onConfirm={handleReset}
+      onCancel={() => setConfirmingReset(false)}
+    />
+  );
+
+  if (compact) {
+    return (
+      <Card>
+        <CardHeader
+          icon={<DropletIcon className="h-[18px] w-[18px]" />}
+          title={title}
+          accent="var(--accent-water)"
+          href="/nutrition/water"
+          linkLabel="פתח מעקב מים"
+        >
+          {total > 0 && (
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              aria-label="אפס את שתיית המים של היום"
+              className="tap -my-2.5 h-10 px-2 text-[12.5px] font-medium text-muted hover:text-red-500"
+            >
+              אפס
+            </button>
+          )}
+        </CardHeader>
+        <div className="mt-2 flex items-center gap-3">
+          <WaterGauge value={total} goal={goal} size={56} tintVars={theme.gaugeVars} />
+          <div className="min-w-0">
+            <p className="text-[13px] text-muted">
+              <span className="text-[20px] font-extrabold leading-none tabular-nums text-foreground">
+                {formatLiters(total)}
+              </span>{" "}
+              מתוך {formatLiters(goal)} ליטר
+            </p>
+            {!showBanner && total >= goal && (
+              <p className="mt-0.5 text-[12.5px] text-muted">
+                {waterStatusLine(total, goal)}
+              </p>
+            )}
+          </div>
+        </div>
+        {showBanner && (
+          <WaterGoalBanner totalMl={total} goalMl={goal} compact className="mt-3" />
+        )}
+        <WaterPresetChips presets={presets} onAdd={handleAdd} compact className="mt-3" />
+        {resetDialog}
+      </Card>
+    );
+  }
 
   return (
     <Card className={cn(theme.module, theme.glow, "sheen relative overflow-hidden p-4")}>
@@ -118,18 +186,7 @@ export function WaterCard({ title = "מים היום" }: { title?: string }) {
         className="relative mt-3.5"
       />
 
-      {/* Same confirm + reset path as the water detail screen — clears today's
-          entries only; goal, presets and settings stay unchanged. */}
-      <ConfirmDialog
-        open={confirmingReset}
-        title="לאפס את שתיית המים של היום?"
-        description="הפעולה תמחק את רישומי המים של היום בלבד. יעד המים והקיצורים יישארו ללא שינוי."
-        confirmLabel="אפס"
-        cancelLabel="ביטול"
-        tone="danger"
-        onConfirm={handleReset}
-        onCancel={() => setConfirmingReset(false)}
-      />
+      {resetDialog}
     </Card>
   );
 }

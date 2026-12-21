@@ -1,5 +1,7 @@
 # Today Quick Start & Priority Action (Phase 3.xx)
 
+> **Historical.** Superseded by [`TODAY_DASHBOARD.md`](TODAY_DASHBOARD.md).
+
 Turns the **Today** screen from "here are all your modules" into "here is your
 day, and here is the next thing to do." It adds a deterministic **next-action**
 card and an **optional-aware daily completion** summary on top of the existing

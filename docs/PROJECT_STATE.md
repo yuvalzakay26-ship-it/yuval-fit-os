@@ -1186,7 +1186,7 @@ all **fitness data** lives in the browser under `yfos:*` storage keys.
 
 | Module | Purpose | Key code |
 | --- | --- | --- |
-| Today dashboard | Daily command center: greeting, completion ring, deterministic next-action card, status strip, module cards (workout, macros, water, supplements). Optional-aware (supplements never block the day) | `components/today/TodayView.tsx`, `lib/today.ts`, `docs/TODAY_QUICK_START.md` |
+| Today dashboard | Greeting plus one compact card each for nutrition, workout, water and (when configured) supplements | `components/today/*`, `docs/TODAY_DASHBOARD.md` |
 | System Hub ("מרכז מערכת") | Premium `/more` hub gathering all secondary tools into module-coloured categories (pure navigation) | `components/more/SystemHubView.tsx`, `docs/NAVIGATION_SYSTEM_HUB.md` |
 | Workouts | Log sessions, build from templates, view history; the active session (builder) is a premium muscle-aware "live workout" experience with a clear **"אימון פעיל"** header (+ display-only `מתאמן לפי: {template}` origin line, action helper, `תרגילי האימון` section label, draft-safety copy), an explicit drag-only exercise reorder mode (Pointer-Events drag + keyboard, no data loss) and **collapsible exercise cards** (per-card chevron + `מזער הכל`/`פתח הכל`, visual-only) to tame long sessions. After a save, a calm **non-blocking completion card** (`אימון נשמר בהצלחה` + summary + next actions; recommended-start adds `השלמת את האימון שהומלץ…`) confirms the workout — pure local UI, nothing persisted | `components/workouts/*`, `docs/ACTIVE_WORKOUT_SESSION_UX.md`, `docs/ACTIVE_WORKOUT_UX_POLISH.md`, `docs/WORKOUT_COMPLETION_EXPERIENCE.md`, `docs/ACTIVE_WORKOUT_REORDER.md`, `docs/ACTIVE_WORKOUT_COLLAPSIBLE_CARDS.md` |
 | Exercise Library | 133 exercises, images, instructions, external demo videos | `components/exercises/*`, `lib/seed-exercises.ts` |
@@ -1408,7 +1408,7 @@ Where to look, and in what order. **Start here, then the developer guide.**
   - **`README.md`** (repo root) — external intro; links to the two above.
 
 - **Active product / feature docs** (`docs/`) — current per-feature specs:
-  Today (`TODAY_QUICK_START`, `TODAY_COMMAND_CENTER_POLISH`, `TODAY_CLARITY_PASS`),
+  Today (`TODAY_DASHBOARD`),
   Nutrition (`NUTRITION_SYSTEM_CONTRACT` ← read first, `NUTRITION_IA_RESET`,
   `NUTRITION_CLARITY_PASS`, `NUTRITION_QUICK_REUSE`, `NUTRITION_FAVORITES`,
   `NUTRITION_SAVED_VALUES`, `NUTRITION_PHOTO_ASSIST`, `RECIPE_LIBRARY_V1`),
