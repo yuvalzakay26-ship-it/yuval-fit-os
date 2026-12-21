@@ -1029,3 +1029,6 @@ body:has([data-workout-dock]) {
 body:has([data-workout-dock="expanded"]) {
   --scroll-top-lift: 218px;
 }
+body:has([data-workout-dock="resting"]) {
+  --scroll-top-lift: 144px;
+}

@@ -41,12 +41,17 @@ export function resumeRest(timer: RestTimer, now: number): RestTimer {
   return { seconds, forSet, endsAt: now + restRemaining(timer, now) };
 }
 
-/** Back to the full duration. A paused timer stays paused. */
-export function resetRest(timer: RestTimer, now: number): RestTimer {
-  const { seconds, forSet } = timer;
+/** Lengthen or shorten this rest only. Time already rested stays counted. */
+export function adjustRest(timer: RestTimer, deltaSeconds: number, now: number): RestTimer {
+  const { forSet } = timer;
+  const seconds = Math.min(MAX_REST_SECONDS, Math.max(1, timer.seconds + deltaSeconds));
+  const left = Math.min(
+    seconds * 1000,
+    Math.max(0, restRemaining(timer, now) + deltaSeconds * 1000),
+  );
   return "pausedMs" in timer
-    ? { seconds, forSet, pausedMs: seconds * 1000 }
-    : startRest(seconds, now, forSet);
+    ? { seconds, forSet, pausedMs: left }
+    : { seconds, forSet, endsAt: now + left };
 }
 
 /** Read a stored timer; malformed or already finished ones are dropped. */

@@ -51,6 +51,10 @@ import { DraftRestoreCard } from "./DraftRestoreCard";
 import { WorkoutDock } from "./WorkoutDock";
 import { type SaveStatus, WorkoutHeader } from "./WorkoutHeader";
 
+/** Scroll margins that clear the app header, and the dock at its current height. */
+const SCROLL_CLEAR =
+  "scroll-mt-20 scroll-mb-[calc(var(--bottom-nav-height)+16px+var(--scroll-top-lift,64px))]";
+
 function emptySet(setNumber: number): SetEntry {
   return { setNumber, weightKg: 0, reps: 0, completed: false };
 }
@@ -150,7 +154,7 @@ export function WorkoutBuilder({
   // Opening one card can collapse another above it. After the change, hold the
   // tapped card where it was (`top`), then make sure the card can be seen.
   const cardRefs = useRef(new Map<string, HTMLElement>());
-  const reveal = useRef<{ id: string; top?: number } | null>(null);
+  const reveal = useRef<{ id: string; top?: number; nextSet?: boolean } | null>(null);
   useLayoutEffect(() => {
     const target = reveal.current;
     if (!target) return;
@@ -161,7 +165,8 @@ export function WorkoutBuilder({
       const moved = card.getBoundingClientRect().top - target.top;
       window.scrollBy({ top: moved, behavior: "instant" });
     }
-    card.scrollIntoView({ block: "nearest" });
+    const nextSet = target.nextSet && card.querySelector('button[aria-pressed="false"]');
+    (nextSet || card).scrollIntoView({ block: "nearest" });
   });
 
   const toggleExercise = (entry: WorkoutExerciseEntry) => {
@@ -313,6 +318,8 @@ export function WorkoutBuilder({
     if (restSettings?.autoStart && (set.weightKg > 0 || set.reps > 0)) {
       if (restSettings.sound !== false) unlockRestSound();
       setRest(startRest(clampRestSeconds(restSettings.seconds), Date.now(), setKey));
+      // The countdown makes the bar taller: keep the next set above it.
+      reveal.current = { id: exerciseId, nextSet: true };
     }
     if (next.exerciseId === exerciseId) return;
     setFocusId(next.exerciseId);
@@ -572,8 +579,8 @@ export function WorkoutBuilder({
             data-done={allDone}
             style={workoutIdentity([exercise.muscleGroup]).style}
             className={cn(
-              // Scroll margins clear the app header, and the dock above the nav.
-              "scroll-mb-40 scroll-mt-20 rounded-2xl border bg-surface shadow-soft",
+              SCROLL_CLEAR,
+              "rounded-2xl border bg-surface shadow-soft",
               allDone
                 ? "border-emerald-500/40"
                 : isActive
@@ -683,7 +690,10 @@ export function WorkoutBuilder({
                         min={0}
                         placeholder="0"
                         aria-label={`משקל (ק"ג), סט ${set.setNumber}`}
-                        className="h-11! scroll-mb-40 rounded-xl! px-1! text-center text-[16px]! font-semibold"
+                        className={cn(
+                          SCROLL_CLEAR,
+                          "h-11! rounded-xl! px-1! text-center text-[16px]! font-semibold",
+                        )}
                         value={set.weightKg || ""}
                         onChange={(e) =>
                           updateSet(entry.exerciseId, set.setNumber, {
@@ -697,7 +707,10 @@ export function WorkoutBuilder({
                         min={0}
                         placeholder="0"
                         aria-label={`חזרות, סט ${set.setNumber}`}
-                        className="h-11! scroll-mb-40 rounded-xl! px-1! text-center text-[16px]! font-semibold"
+                        className={cn(
+                          SCROLL_CLEAR,
+                          "h-11! rounded-xl! px-1! text-center text-[16px]! font-semibold",
+                        )}
                         value={set.reps || ""}
                         onChange={(e) =>
                           updateSet(entry.exerciseId, set.setNumber, {
@@ -711,6 +724,7 @@ export function WorkoutBuilder({
                         aria-label="סימון סט כבוצע"
                         aria-pressed={set.completed}
                         className={cn(
+                          SCROLL_CLEAR,
                           "tap flex h-11 w-11 items-center justify-center rounded-xl border",
                           set.completed
                             ? "border-transparent bg-[color:var(--mg)] text-[color:var(--accent-contrast)]"

@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fromActiveWorkoutDraft } from "../lib/active-workout-draft";
 import {
+  adjustRest,
   formatClock,
   pauseRest,
-  resetRest,
   restRemaining,
   restoreRest,
   resumeRest,
@@ -90,6 +90,10 @@ const toggle = (page: Page, i: number) => card(page, i).locator("button[aria-exp
 const check = (page: Page, i: number, setIndex: number) =>
   card(page, i).getByRole("button", { name: "סימון סט כבוצע" }).nth(setIndex);
 const rest = (page: Page) => page.getByRole("timer", { name: "זמן מנוחה" });
+const restBar = (page: Page) => page.getByRole("region", { name: "טיימר מנוחה" });
+const dock = (page: Page) => page.locator("[data-workout-dock]");
+// Controls that just appeared ignore taps for a moment (see useGhostTapGuard).
+const settle = (page: Page) => page.waitForTimeout(450);
 const elapsed = (page: Page) => page.getByRole("timer", { name: "זמן אימון" });
 
 async function expectOpen(page: Page, expected: boolean[]) {
@@ -110,8 +114,10 @@ test("rest timer arithmetic is timestamp based", () => {
   const paused = pauseRest(running, t0 + 30_000);
   expect(restRemaining(paused, t0 + 999_000)).toBe(60_000);
   expect(restRemaining(resumeRest(paused, t0 + 999_000), t0 + 1_009_000)).toBe(50_000);
-  expect(restRemaining(resetRest(running, t0 + 80_000), t0 + 80_000)).toBe(90_000);
-  expect(resetRest(paused, t0)).toEqual({ seconds: 90, pausedMs: 90_000 });
+  // ±15 s changes the total too, so the time already rested stays counted.
+  expect(adjustRest(running, 15, t0 + 30_000)).toEqual({ seconds: 105, endsAt: t0 + 105_000 });
+  expect(adjustRest(paused, -15, t0)).toEqual({ seconds: 75, pausedMs: 45_000 });
+  expect(restRemaining(adjustRest(startRest(600, t0), 15, t0), t0)).toBe(600_000);
   expect(restoreRest(running, t0 + 10_000)).toEqual(running);
   for (const bad of [null, 5, {}, { seconds: 90 }, { seconds: 90, endsAt: t0 - 1 }]) {
     expect(restoreRest(bad, t0)).toBeNull();
@@ -252,10 +258,12 @@ test("reordering keeps every value with its exercise", async ({ page }) => {
 
 /* ------------------------------- Rest timer ------------------------------- */
 
-test("rest: configure, auto-start, pause, resume, reset and skip", async ({ page }) => {
+test("rest: configure, auto-start, pause, resume, adjust and skip", async ({ page }) => {
   await open(page);
   await check(page, 0, 0).click();
   await expect(rest(page)).toHaveCount(0); // Off by default.
+  // Idle: no countdown and no duration anywhere in the bar.
+  await expect(dock(page)).not.toContainText(/\d/);
 
   await button(page, "הגדרות מנוחה").click();
   await button(page, "הוסף 15 שניות").click();
@@ -265,6 +273,9 @@ test("rest: configure, auto-start, pause, resume, reset and skip", async ({ page
   await card(page, 0).getByRole("spinbutton").nth(3).fill("10");
   await check(page, 0, 1).click();
   await expect(rest(page)).toHaveText("1:45");
+  // The settings panel gave way to the countdown.
+  await settle(page);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.clock.runFor("00:15");
   await expect(rest(page)).toHaveText("1:30");
   await button(page, "השהה מנוחה").click();
@@ -273,10 +284,16 @@ test("rest: configure, auto-start, pause, resume, reset and skip", async ({ page
   await button(page, "המשך מנוחה").click();
   await page.clock.runFor("00:30");
   await expect(rest(page)).toHaveText("1:00");
-  await button(page, "אפס מנוחה").click();
-  await expect(rest(page)).toHaveText("1:45");
+  await button(page, "הוסף 15 שניות").click();
+  await expect(rest(page)).toHaveText("1:15");
+  for (let i = 0; i < 4; i++) await button(page, "הפחת 15 שניות").click();
+  await expect(rest(page)).toHaveText("0:15");
+  await expect(button(page, "הפחת 15 שניות")).toBeDisabled();
+  // Only this rest changed, not the preference.
+  expect((await read(page, "yfos:settings")).restTimer.seconds).toBe(105);
   await button(page, "דלג על מנוחה").click();
-  await expect(rest(page)).toHaveCount(0);
+  await expect(restBar(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 
   // Un-marking a set doesn't start a rest.
   await toggle(page, 0).click();
@@ -288,7 +305,7 @@ test("rest: right after backgrounding and reopening, gone once it is over", asyn
   page,
 }) => {
   await open(page);
-  await button(page, "מנוחה 1:30").click();
+  await button(page, "התחל מנוחה").click();
   await page.clock.runFor(1000);
   // Timers don't fire in the background: the clock jumps, then the app returns.
   await page.clock.fastForward("00:29");
@@ -299,8 +316,12 @@ test("rest: right after backgrounding and reopening, gone once it is over", asyn
   await resume(page);
   await expect(rest(page)).toHaveText(/^0:(40|39)$/);
   await page.clock.fastForward("00:45");
-  await expect(rest(page)).toHaveText("0:00");
-  await expect(page.getByText("המנוחה הסתיימה")).toBeAttached();
+  // It says so briefly, then hides itself.
+  await expect(restBar(page)).toContainText("המנוחה הסתיימה");
+  await expect(rest(page)).toHaveCount(0);
+  await expect(button(page, "דלג על מנוחה")).toHaveCount(0);
+  await page.clock.runFor(4500);
+  await expect(restBar(page)).toHaveCount(0);
 
   await page.reload();
   await resume(page);
@@ -382,6 +403,7 @@ test("auto-rest starts only when a filled set is marked, and is undone with it",
   // also after a pause and a reopen.
   await check(page, 0, 2).click();
   await expect(rest(page)).toBeVisible();
+  await settle(page);
   await button(page, "השהה מנוחה").click();
   await page.clock.runFor(1000);
   await page.reload();
@@ -392,7 +414,7 @@ test("auto-rest starts only when a filled set is marked, and is undone with it",
 
   // A rest started by hand isn't tied to any set.
   await page.waitForTimeout(450);
-  await button(page, "מנוחה 0:30").click();
+  await button(page, "התחל מנוחה").click();
   await check(page, 0, 2).click();
   await check(page, 0, 2).click();
   await expect(rest(page)).toBeVisible();
@@ -406,8 +428,8 @@ test("a tap landing on a control that just appeared does nothing", async ({ page
     const find = (text: string) =>
       [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
     find("המשך אימון")!.click();
-    while (!find("מנוחה 0:30")) await new Promise(requestAnimationFrame);
-    find("מנוחה 0:30")!.click();
+    while (!find("התחל מנוחה")) await new Promise(requestAnimationFrame);
+    find("התחל מנוחה")!.click();
     document.querySelector<HTMLElement>('[aria-label="סימון סט כבוצע"]')!.click();
     return true;
   });
@@ -416,7 +438,7 @@ test("a tap landing on a control that just appeared does nothing", async ({ page
   await expect(rest(page)).toHaveCount(0);
   await expect(check(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
   // The same button works once it has been on screen.
-  await button(page, "מנוחה 0:30").click();
+  await button(page, "התחל מנוחה").click();
   await expect(rest(page)).toBeVisible();
 });
 
@@ -439,7 +461,9 @@ test("the end of a rest alerts exactly once", async ({ page }) => {
   await check(page, 0, 1).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([2, 2]);
-  await button(page, "אפס מנוחה").click();
+  await settle(page);
+  await button(page, "התחל מנוחה").click();
+  await settle(page);
   await button(page, "דלג על מנוחה").click();
   await page.clock.runFor("00:40");
   expect(await alerts(page)).toEqual([2, 2]);
@@ -456,9 +480,10 @@ test("a restored rest alerts once; one that ended long ago stays quiet", async (
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([1, 1]);
 
-  await button(page, "אפס מנוחה").click();
+  await settle(page);
+  await button(page, "התחל מנוחה").click();
   await page.clock.fastForward("05:00");
-  await expect(rest(page)).toHaveText("0:00");
+  await expect(rest(page)).toHaveCount(0);
   expect(await alerts(page)).toEqual([1, 1]);
 });
 
@@ -466,11 +491,11 @@ test("sound and vibration can be turned off separately", async ({ page }) => {
   await openWithAlerts(page);
   await button(page, "הגדרות מנוחה").click();
   await page.getByRole("checkbox", { name: "צליל בסיום" }).uncheck();
-  await button(page, "מנוחה 0:30").click();
+  await button(page, "התחל מנוחה").click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([0, 1]);
-  await button(page, "סגור מנוחה").click();
   await button(page, "הגדרות מנוחה").click();
+  await expect(restBar(page)).toHaveCount(0);
   await page.getByRole("checkbox", { name: "צליל בסיום" }).check();
   await page.getByRole("checkbox", { name: "רטט בסיום" }).uncheck();
   expect((await read(page, "yfos:settings")).restTimer).toEqual({
@@ -480,7 +505,7 @@ test("sound and vibration can be turned off separately", async ({ page }) => {
     vibrate: false,
   });
   await page.waitForTimeout(450);
-  await button(page, "מנוחה 0:30").click();
+  await button(page, "התחל מנוחה").click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([1, 1]);
 });
@@ -557,11 +582,10 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
     }, theme);
     await page.reload();
     await resume(page);
-    const dock = page.locator("[data-workout-dock]");
     const nav = page.getByRole("navigation", { name: "ניווט ראשי" });
     const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!;
     const dockAboveNav = async () => {
-      const d = await box(dock);
+      const d = await box(dock(page));
       expect(d.y + d.height).toBeLessThanOrEqual((await box(nav)).y);
     };
     await dockAboveNav();
@@ -576,6 +600,14 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
     await card(page, 0).getByRole("button", { name: /^העתק ביצוע קודם/ }).first().click();
     await check(page, 0, 0).click();
     await expect(rest(page)).toBeVisible();
+    // The next set stays clear of the taller bar, and finishing is still possible.
+    await page.clock.runFor(1000);
+    const nextSet = await box(check(page, 0, 1));
+    expect(nextSet.y + nextSet.height).toBeLessThanOrEqual((await box(dock(page))).y);
+    await dockAboveNav();
+    const bar = await box(restBar(page));
+    const finish = await box(button(page, "סיים ושמור אימון"));
+    expect(bar.y + bar.height).toBeLessThanOrEqual(finish.y);
     await page.screenshot({ path: `qa/screens/smart-rest-${theme}.png` });
 
     await button(page, "מזער הכל").click();
@@ -585,10 +617,10 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
     );
     // At the end of the page the bar rests below the last control.
     const add = await box(button(page, "הוסף עוד תרגיל"));
-    expect(add.y + add.height).toBeLessThanOrEqual((await box(dock)).y);
+    expect(add.y + add.height).toBeLessThanOrEqual((await box(dock(page))).y);
     await dockAboveNav();
     const top = await box(page.getByRole("button", { name: "גלילה למעלה" }));
-    expect(top.y + top.height).toBeLessThanOrEqual((await box(dock)).y);
+    expect(top.y + top.height).toBeLessThanOrEqual((await box(dock(page))).y);
     await page.screenshot({ path: `qa/screens/smart-end-${theme}.png` });
     expect(
       await page.evaluate(
@@ -596,7 +628,10 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
       ),
     ).toBeLessThanOrEqual(1);
     // A running rest survives the reload, so end it before the next theme.
-    await button(page, "דלג על מנוחה").click();
-    await page.clock.runFor(1000);
+    await page.clock.runFor("01:31");
+    await expect(restBar(page)).toContainText("המנוחה הסתיימה");
+    await page.screenshot({ path: `qa/screens/smart-done-${theme}.png` });
+    await page.clock.runFor(5000);
+    await expect(restBar(page)).toHaveCount(0);
   }
 });

@@ -3,7 +3,7 @@
 import { formatClock } from "@/lib/rest-timer";
 import { useNow } from "@/lib/use-now";
 import { Card } from "@/components/ui/Card";
-import { CheckIcon, ClockIcon, PencilIcon } from "@/components/ui/icons";
+import { CheckIcon, PencilIcon } from "@/components/ui/icons";
 
 export type SaveStatus = "none" | "saved" | "waiting" | "failed";
 
@@ -17,9 +17,14 @@ const STATUS_TEXT: Record<Exclude<SaveStatus, "none">, string> = {
 function Elapsed({ since }: { since: number }) {
   const now = useNow(1000);
   return (
-    <span className="flex items-center gap-1" role="timer" aria-label="זמן אימון">
-      <ClockIcon className="h-4 w-4" />
-      {formatClock((now - since) / 1000)}
+    // Named in words: the rest countdown is on the same screen.
+    <span className="flex items-center gap-1">
+      <span aria-hidden="true" className="font-medium">
+        זמן אימון
+      </span>
+      <span role="timer" aria-label="זמן אימון">
+        {formatClock((now - since) / 1000)}
+      </span>
     </span>
   );
 }
@@ -66,7 +71,7 @@ export function WorkoutHeader({
             יציאה
           </button>
         </div>
-        <div className="flex items-center gap-4 text-[13px] font-semibold tabular-nums text-muted">
+        <div className="flex items-center gap-3 whitespace-nowrap text-[13px] font-semibold tabular-nums text-muted">
           <Elapsed since={startedAt} />
           {totalSets > 0 && (
             <span>

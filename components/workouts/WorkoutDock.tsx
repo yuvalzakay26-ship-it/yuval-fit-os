@@ -9,10 +9,10 @@ import {
   MIN_REST_SECONDS,
   REST_STEP_SECONDS,
   type RestTimer,
+  adjustRest,
   clampRestSeconds,
   formatClock,
   pauseRest,
-  resetRest,
   restRemaining,
   resumeRest,
   startRest,
@@ -22,13 +22,14 @@ import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import {
   CheckIcon,
-  ClockIcon,
   PauseIcon,
   PlayIcon,
-  ResetIcon,
   SettingsIcon,
   SkipIcon,
 } from "@/components/ui/icons";
+
+/** How long "rest is over" stays before the timer hides itself. */
+const DONE_MESSAGE_MS = 4000;
 
 function IconButton({
   label,
@@ -47,21 +48,29 @@ function IconButton({
   );
 }
 
-function StartRestButton({ seconds, onStart }: { seconds: number; onStart: () => void }) {
+/** Ignores taps right after it appears: they were aimed at what it replaced. */
+function GuardedButton({
+  onClick,
+  ...props
+}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+  onClick: () => void;
+}) {
   const isGhostTap = useGhostTapGuard();
   return (
     <button
       type="button"
       onClick={() => {
-        if (!isGhostTap()) onStart();
+        if (!isGhostTap()) onClick();
       }}
-      className="tap flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-bold tabular-nums text-foreground"
-    >
-      <ClockIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
-      מנוחה {formatClock(seconds)}
-    </button>
+      {...props}
+    />
   );
 }
+
+const TIMER_BUTTON =
+  "tap flex h-11 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-raised text-[14px] font-bold tabular-nums text-foreground disabled:opacity-40";
+const ROW_BUTTON =
+  "tap flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-bold text-foreground";
 
 function Toggle({
   label,
@@ -85,16 +94,19 @@ function Toggle({
   );
 }
 
-function ActiveRest({
+/** The countdown. When it ends it says so briefly, then closes itself. */
+function RestBar({
   rest,
   sound,
   vibrate,
   onChange,
+  onEnd,
 }: {
   rest: RestTimer;
   sound: boolean;
   vibrate: boolean;
   onChange: (rest: RestTimer | null) => void;
+  onEnd: (endsAt: number) => void;
 }) {
   const now = useNow(250);
   const remaining = restRemaining(rest, now);
@@ -109,56 +121,102 @@ function ActiveRest({
   }, [sound]);
 
   useEffect(() => {
-    if (done && "endsAt" in rest) alertRestEnd(rest.endsAt, { sound, vibrate });
-  }, [done, rest, sound, vibrate]);
+    if (!done || !("endsAt" in rest)) return;
+    alertRestEnd(rest.endsAt, { sound, vibrate });
+    onEnd(rest.endsAt);
+  }, [done, rest, sound, vibrate, onEnd]);
+
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => onChange(null), DONE_MESSAGE_MS);
+    return () => clearTimeout(id);
+  }, [done, onChange]);
 
   return (
-    <>
-      <span
-        role="timer"
-        aria-label="זמן מנוחה"
-        className={cn(
-          "min-w-14 text-center text-[20px] font-extrabold tabular-nums",
-          done
-            ? "text-emerald-600 dark:text-emerald-400"
-            : paused
-              ? "text-muted"
-              : "text-[color:var(--accent-strength)]",
-        )}
-      >
-        {formatClock(Math.ceil(remaining / 1000))}
-      </span>
+    <section
+      aria-label="טיימר מנוחה"
+      className={cn(
+        "animate-fade-in mb-2 rounded-xl p-2",
+        done ? "bg-emerald-500/10" : "bg-[color:var(--accent-strength-soft)]",
+      )}
+    >
       <span className="sr-only" role="status">
         {done ? "המנוחה הסתיימה" : ""}
       </span>
-      {!done && (
-        <IconButton
-          label={paused ? "המשך מנוחה" : "השהה מנוחה"}
-          onClick={() =>
-            onChange((paused ? resumeRest : pauseRest)(rest, Date.now()))
-          }
+      {done ? (
+        <p
+          aria-hidden="true"
+          className="flex h-11 items-center justify-center gap-2 text-[15px] font-bold text-emerald-700 dark:text-emerald-400"
         >
-          {paused ? <PlayIcon className="h-5 w-5" /> : <PauseIcon className="h-5 w-5" />}
-        </IconButton>
+          <CheckIcon className="h-5 w-5" /> המנוחה הסתיימה
+        </p>
+      ) : (
+        <div className="flex h-11 items-center gap-1.5">
+          <div className="me-auto ps-1">
+            <span className="block text-[12px] font-semibold leading-tight text-muted">
+              {paused ? "מנוחה מושהית" : "מנוחה"}
+            </span>
+            <span
+              role="timer"
+              aria-label="זמן מנוחה"
+              className={cn(
+                "block text-[24px] font-extrabold leading-tight tabular-nums",
+                paused ? "text-muted" : "text-[color:var(--accent-strength)]",
+              )}
+            >
+              {formatClock(Math.ceil(remaining / 1000))}
+            </span>
+          </div>
+          <GuardedButton
+            aria-label="הפחת 15 שניות"
+            // Ending the rest is what "skip" is for.
+            disabled={remaining <= REST_STEP_SECONDS * 1000}
+            onClick={() => onChange(adjustRest(rest, -REST_STEP_SECONDS, Date.now()))}
+            className={TIMER_BUTTON}
+          >
+            <span dir="ltr">−{REST_STEP_SECONDS}</span>
+          </GuardedButton>
+          <GuardedButton
+            aria-label={paused ? "המשך מנוחה" : "השהה מנוחה"}
+            onClick={() => onChange((paused ? resumeRest : pauseRest)(rest, Date.now()))}
+            className={TIMER_BUTTON}
+          >
+            {paused ? <PlayIcon className="h-5 w-5" /> : <PauseIcon className="h-5 w-5" />}
+          </GuardedButton>
+          <GuardedButton
+            aria-label="הוסף 15 שניות"
+            disabled={remaining >= MAX_REST_SECONDS * 1000}
+            onClick={() => onChange(adjustRest(rest, REST_STEP_SECONDS, Date.now()))}
+            className={TIMER_BUTTON}
+          >
+            <span dir="ltr">+{REST_STEP_SECONDS}</span>
+          </GuardedButton>
+        </div>
       )}
-      <IconButton
-        label="אפס מנוחה"
-        onClick={() => onChange(resetRest(rest, Date.now()))}
+      <div
+        data-rest-progress
+        aria-hidden="true"
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border"
       >
-        <ResetIcon className="h-5 w-5" />
-      </IconButton>
-      <IconButton
-        label={done ? "סגור מנוחה" : "דלג על מנוחה"}
-        onClick={() => onChange(null)}
-      >
-        {done ? <CheckIcon className="h-5 w-5" /> : <SkipIcon className="h-5 w-5" />}
-      </IconButton>
-    </>
+        <div
+          className={cn(
+            "h-full rounded-full transition-[width] duration-300 ease-linear",
+            done
+              ? "bg-emerald-500"
+              : paused
+                ? "bg-[color:var(--muted)]"
+                : "bg-[color:var(--accent-strength)]",
+          )}
+          style={{ width: `${done ? 100 : (remaining / (rest.seconds * 1000)) * 100}%` }}
+        />
+      </div>
+    </section>
   );
 }
 
 /**
- * Rest timer and finish button, always in reach. Sticky rather than fixed: it
+ * Finish button and rest controls, always in reach; the countdown joins them only
+ * during a rest. Sticky rather than fixed: it
  * takes its own space at the end of the page, so it never covers the last
  * exercise, and it stops above the bottom navigation. The bottom margin offsets
  * the page's own padding (AppShell `pb-32`) so it rests exactly where it sticks.
@@ -178,6 +236,11 @@ export function WorkoutDock({
   const sound = settings.restTimer?.sound !== false;
   const vibrate = settings.restTimer?.vibrate !== false;
   const [configuring, setConfiguring] = useState(false);
+  // The end time of a rest that is over but still showing its message.
+  const [endedAt, setEndedAt] = useState<number | null>(null);
+  const resting = rest !== null && !("endsAt" in rest && rest.endsAt === endedAt);
+  // A rest replaces the settings panel, which must not pop back when it ends.
+  if (rest && configuring) setConfiguring(false);
 
   const save = (patch: Partial<NonNullable<Settings["restTimer"]>>) =>
     updateSettings({
@@ -187,7 +250,7 @@ export function WorkoutDock({
 
   return (
     <div
-      data-workout-dock={configuring && !rest ? "expanded" : "compact"}
+      data-workout-dock={rest ? "resting" : configuring ? "expanded" : "compact"}
       className="sticky bottom-[calc(var(--bottom-nav-height)+8px)] z-20 mb-[calc(var(--bottom-nav-height)+8px-8rem)] rounded-2xl border border-border bg-surface-raised p-2 shadow-float"
     >
       {configuring && !rest && (
@@ -240,28 +303,47 @@ export function WorkoutDock({
         </div>
       )}
 
+      {rest && (
+        <RestBar
+          rest={rest}
+          sound={sound}
+          vibrate={vibrate}
+          onChange={onRestChange}
+          onEnd={setEndedAt}
+        />
+      )}
+
       <div className="flex items-center">
-        {rest ? (
-          <ActiveRest
-            rest={rest}
-            sound={sound}
-            vibrate={vibrate}
-            onChange={onRestChange}
-          />
+        {resting ? (
+          <GuardedButton
+            key="skip"
+            aria-label="דלג על מנוחה"
+            onClick={() => onRestChange(null)}
+            className={ROW_BUTTON}
+          >
+            <SkipIcon className="h-5 w-5 text-muted" />
+            דלג
+          </GuardedButton>
         ) : (
           <>
-            <StartRestButton
-              seconds={seconds}
-              onStart={() => {
-                setConfiguring(false);
+            <GuardedButton
+              key="start"
+              onClick={() => {
                 if (sound) unlockRestSound();
                 onRestChange(startRest(seconds, Date.now()));
               }}
-            />
+              className={ROW_BUTTON}
+            >
+              <PlayIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
+              התחל מנוחה
+            </GuardedButton>
             <IconButton
               label="הגדרות מנוחה"
               aria-expanded={configuring}
-              onClick={() => setConfiguring((v) => !v)}
+              onClick={() => {
+                if (rest) onRestChange(null);
+                setConfiguring((v) => !v);
+              }}
             >
               <SettingsIcon className="h-[18px] w-[18px]" />
             </IconButton>

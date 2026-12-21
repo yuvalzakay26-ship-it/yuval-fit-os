@@ -612,8 +612,5 @@ export const CheckCircleIcon = ({
 
 export const PauseIcon = (p: IconProps) => base(<path d="M9 5v14M15 5v14" />, p);
 
-export const ResetIcon = (p: IconProps) =>
-  base(<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5" />, p);
-
 // Points left: "next" in the RTL interface.
 export const SkipIcon = (p: IconProps) => base(<path d="M18 6l-9 6 9 6zM6 6v12" />, p);
