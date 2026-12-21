@@ -71,6 +71,7 @@ test("nutrition shows consumed and remaining, and links to food logging", async 
   await page.goto("/");
   await expect(page.getByText("770", { exact: true })).toBeVisible();
   await expect(page.getByText("נותרו 1,430 קל׳")).toBeVisible();
+  await expect(page.getByText("75 מתוך 60 ג׳")).toBeVisible();
   await expect(page.getByText("15 ג׳ מעל היעד")).toBeVisible();
   await expect(page.getByText("80 ג׳", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
@@ -80,7 +81,7 @@ test("nutrition shows consumed and remaining, and links to food logging", async 
 test("workout card starts a new workout when nothing was done", async ({ page }) => {
   await seedBase(page);
   await page.goto("/");
-  await page.getByRole("link", { name: "התחל אימון" }).click();
+  await page.getByRole("link", { name: "התחל אימון", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\?new=1$/);
 });
 
@@ -107,12 +108,14 @@ test("the water card uses the user's own presets", async ({ page }) => {
     "yfos:settings": {
       theme: "light",
       waterGoalMl: 2000,
-      waterPresets: [{ id: "p1", label: "ספל", amountMl: 300, icon: "cup" }],
+      waterPresets: [{ id: "p1", label: "ספל", amountMl: 250, icon: "cup" }],
     },
   });
   await page.goto("/");
   await page.getByRole("button", { name: /הוסף ספל/ }).click();
-  await expect(page.getByText("15%", { exact: true })).toBeVisible();
+  // Litres and percentage agree: 0.25 of 2 litres is 12.5%, shown as 13%.
+  await expect(page.getByText("0.25 מתוך 2 ליטר")).toBeVisible();
+  await expect(page.getByText("13%", { exact: true })).toBeVisible();
 });
 
 test("gym attendance history survives and stays reachable", async ({ page }) => {

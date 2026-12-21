@@ -5,7 +5,7 @@ import { seedWater } from "./fixtures";
 // Runs against the :3939 server. We seed today's water log + a clean 2000ml
 // goal in localStorage before load (shared seedWater fixture), then assert the
 // reset action is reachable near the top of the detail screen and on the
-// Today/home card, that it is confirm-gated, and that it clears only today's
+// Nutrition card (not on Today), that it is confirm-gated, and that it clears only today's
 // entries while leaving the goal, presets and settings untouched.
 
 const GOAL_ML = 2000;
@@ -107,23 +107,20 @@ test("reset keeps the water goal and presets intact", async ({ page }) => {
   expect(goal).toBe(GOAL_ML);
 });
 
-// ===== Today/home card =====
+// ===== Compact cards =====
 
-test("Today water card shows the reset action when water > 0", async ({
-  page,
-}) => {
+test("Today water card has no reset action", async ({ page }) => {
   await seedWater(page, 1000);
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "אפס את שתיית המים של היום" }),
-  ).toBeVisible();
+  await expect(page.getByText("50%", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /אפס/ })).toHaveCount(0);
 });
 
-test("Today reset clears today's water and drops the rose caution state", async ({
+test("Nutrition card reset clears today's water and drops the rose caution state", async ({
   page,
 }) => {
   await seedWater(page, 3000); // 150% → caution
-  await page.goto("/");
+  await page.goto("/nutrition");
   await expect(page.locator('[data-water-status="caution"]')).toBeVisible();
   await page
     .getByRole("button", { name: "אפס את שתיית המים של היום" })

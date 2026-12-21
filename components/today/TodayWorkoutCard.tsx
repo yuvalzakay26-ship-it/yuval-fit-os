@@ -59,7 +59,7 @@ export function TodayWorkoutCard() {
         ? `אחרון: ${last.title}, ${formatHebrewDate(last.date)}`
         : "עוד לא תיעדת אימון",
       href: "/workouts?new=1",
-      cta: "התחל",
+      cta: "התחל אימון",
       primary: true,
     };
   }
@@ -77,7 +77,9 @@ export function TodayWorkoutCard() {
       </div>
       <Link
         href={state.href}
-        aria-label={`${state.cta} אימון${state.title === "אימון" ? "" : `: ${state.title}`}`}
+        aria-label={
+          state.title === "אימון" ? state.cta : `${state.cta} אימון: ${state.title}`
+        }
         className={`tap flex h-11 shrink-0 items-center rounded-xl px-4 text-[14px] font-bold ${
           state.primary
             ? "bg-[color:var(--accent-strength)] text-[color:var(--accent-contrast)]"

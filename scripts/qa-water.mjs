@@ -104,7 +104,7 @@ for (const scheme of ["dark", "light"]) {
   /* 4. Quick-add on the detail screen updates the total. */
   await page.getByRole("button", { name: ADD_750, exact: true }).click();
   await page.waitForTimeout(150);
-  check(`[${scheme}] total updates to 1.3 ליטר after +750`, await page.getByText("1.3").first().isVisible());
+  check(`[${scheme}] total updates to 1.25 ליטר after +750`, await page.getByText("1.25").first().isVisible());
 
   /* 5. Custom amount adds a precise entry. */
   await page.getByLabel('כמות מותאמת במ"ל').fill("300");

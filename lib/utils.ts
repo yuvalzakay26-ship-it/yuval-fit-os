@@ -65,11 +65,11 @@ export function formatSetsSummary(
 
 /**
  * Format millilitres as a compact litres string, e.g. 2500 → "2.5", 1000 → "1".
- * One decimal max, trailing ".0" trimmed. Used for water-tracking labels.
+ * Two decimals max, trailing zeros trimmed, so a 250 ml cup reads "0.25" and
+ * agrees with the percentage beside it. Used for water-tracking labels.
  */
 export function formatLiters(ml: number): string {
-  const liters = Math.round((ml / 1000) * 10) / 10;
-  return Number.isInteger(liters) ? String(liters) : liters.toFixed(1);
+  return String(Math.round(ml / 10) / 100);
 }
 
 /** Parse a possibly-empty numeric input, returning undefined when blank. */

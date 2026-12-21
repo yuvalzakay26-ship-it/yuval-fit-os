@@ -22,7 +22,7 @@ function GoalTrack({ value, goal }: { value: number; goal: number }) {
       aria-hidden="true"
     >
       <div
-        className="h-full rounded-full bg-[color:var(--accent-nutrition)] transition-[width] duration-500"
+        className="h-full rounded-full bg-[color:var(--accent-energy)] transition-[width] duration-500"
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -43,12 +43,18 @@ function Macro({
     <div className="min-w-0">
       <p className="text-[12px] text-muted">{label}</p>
       <p className="mt-0.5 text-[16px] font-bold leading-tight tabular-nums text-foreground">
-        {Math.round(value)} <span className="text-[12px] font-medium">ג׳</span>
+        {Math.round(value)}{" "}
+        <span className="text-[12px] font-medium text-muted">
+          {goal ? `מתוך ${Math.round(goal)} ג׳` : "ג׳"}
+        </span>
       </p>
       {goal ? (
-        <p className="mt-0.5 text-[11.5px] leading-tight text-muted">
-          {remainingLabel(value, goal, "ג׳")}
-        </p>
+        <>
+          <GoalTrack value={value} goal={goal} />
+          <p className="mt-1 text-[11.5px] leading-tight text-muted">
+            {remainingLabel(value, goal, "ג׳")}
+          </p>
+        </>
       ) : null}
     </div>
   );
@@ -64,7 +70,7 @@ export function TodayNutritionCard() {
       <CardHeader
         icon={<AppleIcon className="h-[18px] w-[18px]" />}
         title="תזונה"
-        accent="var(--accent-nutrition)"
+        accent="var(--accent-energy)"
         href="/nutrition"
         linkLabel="פתח תזונה"
       />
@@ -87,7 +93,7 @@ export function TodayNutritionCard() {
         <GoalTrack value={totals.calories} goal={calorieGoal} />
       ) : null}
 
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className="mt-3 grid grid-cols-[1.7fr_1fr_1fr] gap-4">
         <Macro label="חלבון" value={totals.protein} goal={proteinGoal} />
         <Macro label="פחמימות" value={totals.carbs} />
         <Macro label="שומן" value={totals.fat} />
@@ -95,7 +101,7 @@ export function TodayNutritionCard() {
 
       <Link
         href="/nutrition/add"
-        className="tap mt-3 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[color:var(--accent-nutrition)] text-[14px] font-bold text-[color:var(--accent-contrast)]"
+        className="tap mt-3 flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[color:var(--accent-energy)] text-[14px] font-bold text-[color:var(--accent-contrast)]"
       >
         <PlusIcon className="h-[18px] w-[18px]" /> הוסף אוכל
       </Link>

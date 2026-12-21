@@ -16,7 +16,7 @@ auth, database, sync, AI, or external APIs. Hebrew RTL, light + dark.
 
 | Surface | What's shown | Component |
 | --- | --- | --- |
-| **Today** (`/`) | "הידרציה" section with the compact card (gauge + litres-of-goal + status + quick-add + "פתח" + a quiet "אפס" reset when intake > 0) | `components/water/WaterCard.tsx` |
+| **Today** (`/`) | compact card (gauge + litres-of-goal + quick-add, no reset) | `components/water/WaterCard.tsx` |
 | **Nutrition** (`/nutrition`) | "מעקב מים" compact card (same component, different title) | `components/water/WaterCard.tsx` |
 | **Water detail** (`/nutrition/water`) | Full screen: header with an "אפס את היום" reset action, hero gauge, a graduated goal-completion / over-goal banner ([`WATER_GOAL_UX_UPGRADE.md`](WATER_GOAL_UX_UPGRADE.md)), preset quick-add, custom amount, "עריכת קיצורים", today's entries, delete, empty/success states | `components/water/WaterTracker.tsx`, `components/water/WaterGoalBanner.tsx` |
 | **Water presets** (`/nutrition/water/presets`) | Edit personal cup/bottle presets (Phase 3.26) | `components/water/WaterPresetsEditor.tsx`, [`WATER_PRESETS.md`](WATER_PRESETS.md) |
@@ -90,7 +90,7 @@ type WaterLog = {
   of both surfaces so the user never has to scroll to find it:
   - **Detail screen** (`WaterTracker`): an "אפס את היום" action in the page header,
     right beside the title — visible without scrolling past today's entries.
-  - **Today/home card** (`WaterCard`): a small, quiet "אפס" button in the card
+  - **Nutrition card** (`WaterCard`, not on Today): a small, quiet "אפס" button in the card
     header (aria-label "אפס את שתיית המים של היום"), shown only when intake > 0 so
     it never competes with the quick-add buttons.
   - Both use the shared `ConfirmDialog` (RTL, danger tone) with the same wording —
@@ -154,5 +154,5 @@ The **reset UX** is covered by `e2e/water-reset.spec.ts` (`npm run test:e2e`):
 the header "אפס את היום" action shows when water is logged (and hides at 0); the
 confirmation dialog opens; cancel keeps entries; confirm clears today's water back
 to 0% and removes the amber/rose over-goal state; the goal and presets stay intact;
-the Today/home card reset clears today's water; and the goal celebration still
+the Nutrition card reset clears today's water; and the goal celebration still
 fires after a reset when re-crossing the goal.
