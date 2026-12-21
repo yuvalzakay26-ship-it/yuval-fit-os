@@ -15,7 +15,6 @@ import {
   pauseRest,
   restRemaining,
   resumeRest,
-  startRest,
 } from "@/lib/rest-timer";
 import { useGhostTapGuard } from "@/lib/use-ghost-tap-guard";
 import { useNow } from "@/lib/use-now";
@@ -30,23 +29,6 @@ import {
 
 /** How long "rest is over" stays before the timer hides itself. */
 const DONE_MESSAGE_MS = 4000;
-
-function IconButton({
-  label,
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-muted hover:text-foreground"
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}
 
 /** Ignores taps right after it appears: they were aimed at what it replaced. */
 function GuardedButton({
@@ -232,7 +214,6 @@ export function WorkoutDock({
 }) {
   const settings = useSettings();
   const seconds = clampRestSeconds(settings.restTimer?.seconds);
-  const autoStart = settings.restTimer?.autoStart === true;
   const sound = settings.restTimer?.sound !== false;
   const vibrate = settings.restTimer?.vibrate !== false;
   const [configuring, setConfiguring] = useState(false);
@@ -245,7 +226,7 @@ export function WorkoutDock({
   const save = (patch: Partial<NonNullable<Settings["restTimer"]>>) =>
     updateSettings({
       ...settings,
-      restTimer: { ...settings.restTimer, seconds, autoStart, ...patch },
+      restTimer: { seconds, sound, vibrate, ...patch },
     });
 
   return (
@@ -281,11 +262,6 @@ export function WorkoutDock({
               </button>
             </div>
           </div>
-          <Toggle
-            label="התחל אוטומטית אחרי כל סט"
-            checked={autoStart}
-            onChange={(value) => save({ autoStart: value })}
-          />
           <div className="flex">
             <Toggle
               label="צליל בסיום"
@@ -325,29 +301,18 @@ export function WorkoutDock({
             דלג
           </GuardedButton>
         ) : (
-          <>
-            <GuardedButton
-              key="start"
-              onClick={() => {
-                if (sound) unlockRestSound();
-                onRestChange(startRest(seconds, Date.now()));
-              }}
-              className={ROW_BUTTON}
-            >
-              <PlayIcon className="h-5 w-5 text-[color:var(--accent-strength)]" />
-              התחל מנוחה
-            </GuardedButton>
-            <IconButton
-              label="הגדרות מנוחה"
-              aria-expanded={configuring}
-              onClick={() => {
-                if (rest) onRestChange(null);
-                setConfiguring((v) => !v);
-              }}
-            >
-              <SettingsIcon className="h-[18px] w-[18px]" />
-            </IconButton>
-          </>
+          <GuardedButton
+            key="settings"
+            aria-label="הגדרות מנוחה"
+            aria-expanded={configuring}
+            onClick={() => {
+              if (rest) onRestChange(null);
+              setConfiguring((v) => !v);
+            }}
+            className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted hover:text-foreground"
+          >
+            <SettingsIcon className="h-[18px] w-[18px]" />
+          </GuardedButton>
         )}
         <button
           type="button"

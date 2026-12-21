@@ -334,12 +334,12 @@ export interface Settings {
    */
   waterPresets?: WaterPreset[];
   /**
-   * Rest between sets (see `lib/rest-timer.ts`). Absent = 90 s, manual start.
+   * Rest between sets (see `lib/rest-timer.ts`). Absent = 90 s. Rest
+   * always starts on its own; an `autoStart` stored by older versions is ignored.
    * The end-of-rest sound and vibration are on unless set to false.
    */
   restTimer?: {
     seconds: number;
-    autoStart: boolean;
     sound?: boolean;
     vibrate?: boolean;
   };

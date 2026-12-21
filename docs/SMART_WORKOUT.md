@@ -27,19 +27,20 @@ Only timestamps are stored, so backgrounding or closing the app doesn't skew any
 - **Rest timer** (`lib/rest-timer.ts`): `rest` in the draft, holding `endsAt` while
   running or `pausedMs` while paused. A rest that ended while the app was closed is
   dropped. There is no notification while the app is in the background.
-- **Rest bar:** the dock shows no time while idle, only "התחל מנוחה", settings and
-  finish. A rest adds a row above them with the countdown, progress, pause and ±15 s
+- **Rest bar:** the dock shows no time while idle, only settings and finish. A rest adds a row above them with the countdown, progress, pause and ±15 s
   (`adjustRest`: this rest only, not the preference). When it ends it says so for 4
   seconds and hides. The next set is scrolled clear of the taller dock.
-- **Automatic start** has one call site, `toggleSet`: a filled set (weight or reps)
-  going from unmarked to marked, with more sets left. Un-marking that set cancels the
+- **Start** is always automatic and has one call site, `toggleSet`: a filled set
+  (weight or reps) going from unmarked to marked, including the last one listed,
+  since sets are often added one at a time. There is no manual start and no setting
+  to turn it off. Un-marking that set cancels the
   rest it started (`rest.forSet`). Taps within 400 ms of the screen or a rest
   control appearing are ignored (`useGhostTapGuard`): a double-tap that opened the
   workout used to land on them.
 - **End alert** (`lib/rest-alert.ts`): a beep and, where supported, vibration, once per
   rest. It is skipped if the app was suspended and the rest ended over 5 seconds ago.
-- **Rest preferences:** `Settings.restTimer` (`seconds`, `autoStart`, `sound`,
-  `vibrate`). Default: 90 seconds, started by hand, sound and vibration on.
+- **Rest preferences:** `Settings.restTimer` (`seconds`, `sound`, `vibrate`).
+  Default: 90 seconds, sound and vibration on. A stored `autoStart` is ignored.
 
 ## Saving
 

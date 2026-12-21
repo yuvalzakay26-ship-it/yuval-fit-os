@@ -258,17 +258,43 @@ test("reordering keeps every value with its exercise", async ({ page }) => {
 
 /* ------------------------------- Rest timer ------------------------------- */
 
-test("rest: configure, auto-start, pause, resume, adjust and skip", async ({ page }) => {
+// Real touch and real passing time: one tap on "done" and nothing else.
+for (const [name, extra] of Object.entries({
+  "no saved preference": {},
+  "legacy automatic rest off": {
+    "yfos:settings": { theme: "light", restTimer: { seconds: 90, autoStart: false } },
+  },
+  "the only set so far": {
+    [DRAFT_KEY]: { ...DRAFT, entries: [{ exerciseId: "squat", sets: [set(1, 0, 0)] }] },
+  },
+})) {
+  test(`rest: one touch on done starts a running countdown (${name})`, async ({ page }) => {
+    await open(page, extra);
+    await expect(restBar(page)).toHaveCount(0);
+    await card(page, 0).getByRole("spinbutton").nth(1).tap();
+    await page.keyboard.type("8");
+    await expect(restBar(page)).toHaveCount(0);
+    await check(page, 0, 0).tap();
+    await expect(rest(page)).toHaveText(/^1:(30|29)$/);
+    await expect(button(page, "השהה מנוחה")).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(rest(page)).toHaveText(/^1:2[4-7]$/);
+  });
+}
+
+test("rest: configure, start, pause, resume, adjust and skip", async ({ page }) => {
   await open(page);
   await check(page, 0, 0).click();
-  await expect(rest(page)).toHaveCount(0); // Off by default.
+  await expect(rest(page)).toHaveCount(0); // An empty set.
   // Idle: no countdown and no duration anywhere in the bar.
   await expect(dock(page)).not.toContainText(/\d/);
 
   await button(page, "הגדרות מנוחה").click();
   await button(page, "הוסף 15 שניות").click();
-  await page.getByRole("checkbox", { name: "התחל אוטומטית אחרי כל סט" }).check();
-  expect((await read(page, "yfos:settings")).restTimer).toEqual({ seconds: 105, autoStart: true });
+  // Automatic rest is not optional, and there is no manual start.
+  await expect(page.getByRole("checkbox", { name: /אוטומטית/ })).toHaveCount(0);
+  await expect(button(page, "התחל מנוחה")).toHaveCount(0);
+  expect((await read(page, "yfos:settings")).restTimer.seconds).toBe(105);
 
   await card(page, 0).getByRole("spinbutton").nth(3).fill("10");
   await check(page, 0, 1).click();
@@ -305,7 +331,8 @@ test("rest: right after backgrounding and reopening, gone once it is over", asyn
   page,
 }) => {
   await open(page);
-  await button(page, "התחל מנוחה").click();
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
   await page.clock.runFor(1000);
   // Timers don't fire in the background: the clock jumps, then the app returns.
   await page.clock.fastForward("00:29");
@@ -363,7 +390,7 @@ async function openWithAlerts(page: Page, prefs: object = {}, extra: object = {}
     });
   });
   await open(page, {
-    "yfos:settings": { theme: "light", restTimer: { seconds: 30, autoStart: true, ...prefs } },
+    "yfos:settings": { theme: "light", restTimer: { seconds: 30, ...prefs } },
     ...extra,
   });
 }
@@ -411,13 +438,6 @@ test("auto-rest starts only when a filled set is marked, and is undone with it",
   await expect(rest(page)).toBeVisible();
   await check(page, 0, 0).click();
   await expect(rest(page)).toHaveCount(0);
-
-  // A rest started by hand isn't tied to any set.
-  await page.waitForTimeout(450);
-  await button(page, "התחל מנוחה").click();
-  await check(page, 0, 2).click();
-  await check(page, 0, 2).click();
-  await expect(rest(page)).toBeVisible();
 });
 
 test("a tap landing on a control that just appeared does nothing", async ({ page }) => {
@@ -428,17 +448,21 @@ test("a tap landing on a control that just appeared does nothing", async ({ page
     const find = (text: string) =>
       [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
     find("המשך אימון")!.click();
-    while (!find("התחל מנוחה")) await new Promise(requestAnimationFrame);
-    find("התחל מנוחה")!.click();
-    document.querySelector<HTMLElement>('[aria-label="סימון סט כבוצע"]')!.click();
+    const get = (label: string) =>
+      document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    while (!get("הגדרות מנוחה")) await new Promise(requestAnimationFrame);
+    get("הגדרות מנוחה")!.click();
+    get("סימון סט כבוצע")!.click();
     return true;
   });
   expect(clicked).toBe(true);
   await page.waitForTimeout(450);
   await expect(rest(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(check(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
   // The same button works once it has been on screen.
-  await button(page, "התחל מנוחה").click();
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
   await expect(rest(page)).toBeVisible();
 });
 
@@ -461,8 +485,8 @@ test("the end of a rest alerts exactly once", async ({ page }) => {
   await check(page, 0, 1).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([2, 2]);
-  await settle(page);
-  await button(page, "התחל מנוחה").click();
+  await card(page, 1).getByRole("spinbutton").nth(1).fill("8");
+  await check(page, 1, 0).click();
   await settle(page);
   await button(page, "דלג על מנוחה").click();
   await page.clock.runFor("00:40");
@@ -480,8 +504,9 @@ test("a restored rest alerts once; one that ended long ago stays quiet", async (
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([1, 1]);
 
-  await settle(page);
-  await button(page, "התחל מנוחה").click();
+  await copyLast(page, 1);
+  await check(page, 0, 1).click();
+  await expect(rest(page)).toBeVisible();
   await page.clock.fastForward("05:00");
   await expect(rest(page)).toHaveCount(0);
   expect(await alerts(page)).toEqual([1, 1]);
@@ -491,21 +516,22 @@ test("sound and vibration can be turned off separately", async ({ page }) => {
   await openWithAlerts(page);
   await button(page, "הגדרות מנוחה").click();
   await page.getByRole("checkbox", { name: "צליל בסיום" }).uncheck();
-  await button(page, "התחל מנוחה").click();
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([0, 1]);
+  await settle(page);
   await button(page, "הגדרות מנוחה").click();
   await expect(restBar(page)).toHaveCount(0);
   await page.getByRole("checkbox", { name: "צליל בסיום" }).check();
   await page.getByRole("checkbox", { name: "רטט בסיום" }).uncheck();
   expect((await read(page, "yfos:settings")).restTimer).toEqual({
     seconds: 30,
-    autoStart: true,
     sound: true,
     vibrate: false,
   });
-  await page.waitForTimeout(450);
-  await button(page, "התחל מנוחה").click();
+  await copyLast(page, 1);
+  await check(page, 0, 1).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([1, 1]);
 });
@@ -577,7 +603,7 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
     await page.evaluate((t) => {
       localStorage.setItem(
         "yfos:settings",
-        JSON.stringify({ theme: t, restTimer: { seconds: 90, autoStart: true } }),
+        JSON.stringify({ theme: t, restTimer: { seconds: 90 } }),
       );
     }, theme);
     await page.reload();

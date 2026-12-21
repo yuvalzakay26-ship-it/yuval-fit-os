@@ -10,7 +10,7 @@ export const REST_STEP_SECONDS = 15;
 /** Running timers have `endsAt`; paused ones have `pausedMs` (time left). */
 export type RestTimer = {
   seconds: number;
-  /** The set whose completion started this rest; absent when started by hand. */
+  /** The set whose completion started this rest; absent on older drafts. */
   forSet?: string;
 } & ({ endsAt: number } | { pausedMs: number });
 

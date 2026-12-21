@@ -304,6 +304,15 @@ export function WorkoutBuilder({
       if (rest?.forSet === setKey) setRest(null);
       return;
     }
+    // The only place a rest starts: always, and already running. An unfilled set
+    // (0 kg × 0 reps, which history ignores too) was not performed. The last set
+    // listed counts as well, because sets are often added one at a time.
+    if (set.weightKg > 0 || set.reps > 0) {
+      if (restSettings?.sound !== false) unlockRestSound();
+      setRest(startRest(clampRestSeconds(restSettings?.seconds), Date.now(), setKey));
+      // The countdown makes the bar taller: keep the next set above it.
+      reveal.current = { id: exerciseId, nextSet: true };
+    }
 
     const unfinished = (e: WorkoutExerciseEntry) =>
       e.exerciseId === exerciseId
@@ -312,16 +321,7 @@ export function WorkoutBuilder({
     const index = entries.findIndex((e) => e.exerciseId === exerciseId);
     // The next unfinished exercise from here, wrapping around to skipped ones.
     const next = [...entries.slice(index), ...entries.slice(0, index)].find(unfinished);
-    if (!next) return; // That was the last set: nothing to rest for.
-    // The only automatic start. An unfilled set (0 kg × 0 reps, which history
-    // ignores too) was not performed, so there is nothing to rest from.
-    if (restSettings?.autoStart && (set.weightKg > 0 || set.reps > 0)) {
-      if (restSettings.sound !== false) unlockRestSound();
-      setRest(startRest(clampRestSeconds(restSettings.seconds), Date.now(), setKey));
-      // The countdown makes the bar taller: keep the next set above it.
-      reveal.current = { id: exerciseId, nextSet: true };
-    }
-    if (next.exerciseId === exerciseId) return;
+    if (!next || next.exerciseId === exerciseId) return;
     setFocusId(next.exerciseId);
     if (manual.get(next.exerciseId) === false) {
       setManual((prev) => new Map(prev).set(next.exerciseId, true));
