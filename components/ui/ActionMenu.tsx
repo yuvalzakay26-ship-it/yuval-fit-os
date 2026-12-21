@@ -2,20 +2,21 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { TrashIcon } from "@/components/ui/icons";
+import { RefreshIcon, TrashIcon } from "@/components/ui/icons";
 
 /** Room to leave below the menu: the bottom navigation and the workout dock. */
 const BOTTOM_CLEARANCE = 240;
 
 /**
- * A button that opens a one-action menu, so destructive actions take a second,
- * deliberate tap. Opens upwards near the bottom of the screen; Escape or a tap
+ * A button that opens a small menu, so destructive actions take a second, deliberate
+ * tap. `replace` adds an action above the destructive one. Opens upwards near the bottom of the screen; Escape or a tap
  * elsewhere closes it.
  */
 export function ActionMenu({
   label,
   actionLabel,
   onAction,
+  replace,
   align = "end",
   className,
   children,
@@ -24,6 +25,7 @@ export function ActionMenu({
   label: string;
   actionLabel: string;
   onAction: () => void;
+  replace?: { label: string; onAction: () => void };
   /** Which edge of the trigger the menu lines up with. */
   align?: "start" | "end";
   className?: string;
@@ -32,16 +34,22 @@ export function ActionMenu({
   const [open, setOpen] = useState<"up" | "down" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const item = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
     if (!open) return;
-    item.current?.focus({ preventScroll: true });
+    menu.current?.querySelector("button")?.focus({ preventScroll: true });
     const onPointerDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(null);
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const items = [...(menu.current?.querySelectorAll("button") ?? [])];
+        items.find((el) => el !== document.activeElement)?.focus({ preventScroll: true });
+        return;
+      }
       if (e.key !== "Escape" && e.key !== "Tab") return;
       setOpen(null);
       trigger.current?.focus({ preventScroll: true });
@@ -76,6 +84,7 @@ export function ActionMenu({
       </button>
       {open && (
         <div
+          ref={menu}
           id={menuId}
           role="menu"
           aria-label={label}
@@ -85,15 +94,28 @@ export function ActionMenu({
             open === "up" ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >
+          {replace && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(null);
+                replace.onAction();
+              }}
+              className="tap flex h-11 w-full items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[14px] font-semibold text-foreground outline-none hover:bg-surface-2 focus-visible:bg-surface-2"
+            >
+              <RefreshIcon className="h-4 w-4" />
+              {replace.label}
+            </button>
+          )}
           <button
-            ref={item}
             type="button"
             role="menuitem"
             onClick={() => {
               setOpen(null);
               onAction();
             }}
-            className="tap flex h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[14px] font-semibold text-red-600 outline-none hover:bg-red-500/10 focus-visible:bg-red-500/10 dark:text-red-400"
+            className="tap flex h-11 w-full items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[14px] font-semibold text-red-600 outline-none hover:bg-red-500/10 focus-visible:bg-red-500/10 dark:text-red-400"
           >
             <TrashIcon className="h-4 w-4" />
             {actionLabel}

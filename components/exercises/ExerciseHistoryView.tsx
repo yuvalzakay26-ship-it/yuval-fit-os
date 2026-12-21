@@ -11,8 +11,9 @@ import {
   type ExerciseSession,
   type HistoryRange,
 } from "@/lib/exercise-history";
-import { useWorkouts } from "@/lib/fitness-store";
-import { getExerciseById, MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
+import { useIsClient } from "@/lib/active-workout-draft";
+import { restoreCustomExercise, useExercise, useWorkouts } from "@/lib/fitness-store";
+import { MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
 import { cn, formatHebrewDate, formatSet } from "@/lib/utils";
 import { setMetrics } from "@/lib/workout-metrics";
 import { muscleGroupColor } from "@/lib/workout-theme";
@@ -21,6 +22,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, SectionHeader } from "@/components/ui/PageHeader";
 import { ChartIcon, ChevronIcon } from "@/components/ui/icons";
 import { ExerciseImage } from "./ExerciseImage";
+import { ExerciseNote } from "./ExerciseNote";
 import { WeightChart } from "./WeightChart";
 
 const RANGES: Array<{ value: HistoryRange; label: string }> = [
@@ -105,7 +107,9 @@ export function ExerciseHistoryView({ exerciseId }: { exerciseId: string }) {
   const [range, setRange] = useState<HistoryRange>("3m");
   const [shown, setShown] = useState(PAGE);
 
-  const exercise = getExerciseById(exerciseId);
+  const exercise = useExercise(exerciseId);
+  // Personal exercises are only known in the browser: don't flash their raw id.
+  const isClient = useIsClient();
   const color = exercise
     ? muscleGroupColor(exercise.muscleGroup)
     : { accent: "var(--accent-strength)", soft: "var(--accent-strength-soft)" };
@@ -139,7 +143,7 @@ export function ExerciseHistoryView({ exerciseId }: { exerciseId: string }) {
         )}
         <div className="min-w-0">
           <h1 className="break-words text-[23px] font-extrabold leading-tight tracking-tight text-foreground">
-            {exercise?.nameHe ?? exerciseId}
+            {exercise?.nameHe ?? (isClient ? exerciseId : "")}
           </h1>
           <p className="mt-1 text-[13px] text-muted">
             היסטוריית ביצועים
@@ -147,6 +151,16 @@ export function ExerciseHistoryView({ exerciseId }: { exerciseId: string }) {
           </p>
         </div>
       </div>
+
+      {exercise?.archived && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2 py-1.5 pe-1.5 ps-3.5">
+          <p className="text-[13px] text-muted">התרגיל הוסר מהספרייה.</p>
+          <Button variant="secondary" onClick={() => restoreCustomExercise(exerciseId)}>
+            החזרה לספרייה
+          </Button>
+        </div>
+      )}
+      {exercise && <ExerciseNote exerciseId={exerciseId} name={exercise.nameHe} />}
 
       {!last ? (
         <EmptyState

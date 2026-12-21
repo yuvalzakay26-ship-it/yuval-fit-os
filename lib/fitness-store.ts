@@ -5,11 +5,13 @@
 // without setState-in-effect, and stays SSR-safe (server snapshots are stable
 // constants, the client snapshot swaps in after hydration).
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import {
   DEFAULT_SETTINGS,
   DEFAULT_WATER_GOAL_ML,
   DEFAULT_WATER_PRESETS,
+  type CustomExercise,
+  type Exercise,
   type FavoriteFood,
   type FoodLog,
   type SavedFoodValue,
@@ -25,6 +27,8 @@ import {
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
+import { customToExercise } from "./exercise-library";
+import { SEED_EXERCISES, setCustomExerciseSource } from "./seed-exercises";
 import * as storage from "./storage";
 import { EMPTY_WEEKLY_PLAN, WEEKDAYS } from "./weekly-plan";
 import { clearAllGymData } from "./gym-attendance";
@@ -58,6 +62,8 @@ const EMPTY_FAVORITES: Record<string, FavoriteFood> = {};
 const EMPTY_WATER_LOGS: WaterLog[] = [];
 const EMPTY_SUPPLEMENTS: Supplement[] = [];
 const EMPTY_SUPPLEMENT_LOGS: SupplementLog[] = [];
+const EMPTY_EXERCISES: Exercise[] = [];
+const EMPTY_NOTES: Record<string, string> = {};
 
 let workoutsCache: WorkoutSession[] | null = null;
 let foodLogsCache: FoodLog[] | null = null;
@@ -69,6 +75,8 @@ let favoritesCache: Record<string, FavoriteFood> | null = null;
 let waterLogsCache: WaterLog[] | null = null;
 let supplementsCache: Supplement[] | null = null;
 let supplementLogsCache: SupplementLog[] | null = null;
+let customExercisesCache: Exercise[] | null = null;
+let exerciseNotesCache: Record<string, string> | null = null;
 
 const listeners = new Set<() => void>();
 
@@ -87,6 +95,8 @@ function invalidate(): void {
   waterLogsCache = null;
   supplementsCache = null;
   supplementLogsCache = null;
+  customExercisesCache = null;
+  exerciseNotesCache = null;
 }
 
 function subscribe(callback: () => void): () => void {
@@ -155,7 +165,41 @@ function supplementLogsSnapshot(): SupplementLog[] {
   return supplementLogsCache;
 }
 
+function customExercisesSnapshot(): Exercise[] {
+  if (!customExercisesCache) {
+    customExercisesCache = storage.getCustomExercises().map(customToExercise);
+  }
+  return customExercisesCache;
+}
+setCustomExerciseSource(customExercisesSnapshot);
+
+function exerciseNotesSnapshot(): Record<string, string> {
+  if (!exerciseNotesCache) exerciseNotesCache = storage.getExerciseNotes();
+  return exerciseNotesCache;
+}
+
 /* -------------------------------- Hooks -------------------------------- */
+
+function useCustomExercises(): Exercise[] {
+  return useSyncExternalStore(subscribe, customExercisesSnapshot, () => EMPTY_EXERCISES);
+}
+
+/** What can be picked: the user's own exercises, then the built-in library. */
+export function useExerciseLibrary(): Exercise[] {
+  const custom = useCustomExercises();
+  return useMemo(() => [...custom.filter((e) => !e.archived), ...SEED_EXERCISES], [custom]);
+}
+
+/** Like `getExerciseById`, but safe while hydrating and updated on changes. */
+export function useExercise(id: string): Exercise | undefined {
+  const custom = useCustomExercises();
+  return SEED_EXERCISES.find((e) => e.id === id) ?? custom.find((e) => e.id === id);
+}
+
+/** Exercise id → personal note. */
+export function useExerciseNotes(): Record<string, string> {
+  return useSyncExternalStore(subscribe, exerciseNotesSnapshot, () => EMPTY_NOTES);
+}
 
 export function useWorkouts(): WorkoutSession[] {
   return useSyncExternalStore(subscribe, workoutsSnapshot, () => EMPTY_WORKOUTS);
@@ -231,6 +275,44 @@ export function addWorkout(session: WorkoutSession): void {
 export function updateWorkout(id: string, edit: WorkoutEdit): boolean {
   const saved = storage.updateWorkout(id, edit);
   workoutsCache = storage.getWorkouts();
+  notify();
+  return saved;
+}
+
+/** Create or edit a personal exercise. False when it could not be stored. */
+export function saveCustomExercise(
+  exercise: Omit<CustomExercise, "createdAt" | "archivedAt">,
+): boolean {
+  const before = storage.getCustomExercises().find((e) => e.id === exercise.id);
+  const saved = storage.saveCustomExercise({
+    ...exercise,
+    createdAt: before?.createdAt ?? new Date().toISOString(),
+  });
+  customExercisesCache = null;
+  notify();
+  return saved;
+}
+
+/** Remove from the library; saved workouts and templates that use it keep it. */
+export function removeCustomExercise(id: string): void {
+  storage.removeCustomExercise(id);
+  customExercisesCache = null;
+  exerciseNotesCache = null;
+  notify();
+}
+
+/** Put a removed personal exercise back in the library. */
+export function restoreCustomExercise(id: string): void {
+  const exercise = storage.getCustomExercises().find((e) => e.id === id);
+  if (exercise) storage.saveCustomExercise({ ...exercise, archivedAt: undefined });
+  customExercisesCache = null;
+  notify();
+}
+
+/** Save a personal note; an empty one is removed. False when it wasn't stored. */
+export function saveExerciseNote(exerciseId: string, note: string): boolean {
+  const saved = storage.saveExerciseNote(exerciseId, note);
+  exerciseNotesCache = null;
   notify();
   return saved;
 }

@@ -12,17 +12,31 @@ import type { ExercisePerformance } from "@/lib/analytics";
 import { formatHebrewDate, formatSetsSummary } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { ChartIcon, ChevronIcon, ExpandIcon, TrophyIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import {
+  ChartIcon,
+  ChevronIcon,
+  ExpandIcon,
+  PencilIcon,
+  TrashIcon,
+  TrophyIcon,
+} from "@/components/ui/icons";
 import { ExerciseImage } from "./ExerciseImage";
 import { ExerciseImageViewer } from "./ExerciseImageViewer";
+import { ExerciseNote } from "./ExerciseNote";
 import { ExerciseVideoButton } from "./ExerciseVideoButton";
 
 export function ExerciseCard({
   exercise,
   performance,
+  onEdit,
+  onRemove,
 }: {
   exercise: Exercise;
   performance?: ExercisePerformance | null;
+  /** Personal exercises only. */
+  onEdit?: () => void;
+  onRemove?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -35,6 +49,7 @@ export function ExerciseCard({
         aria-expanded={open}
       >
         <ExerciseImage
+          key={exercise.imagePath}
           imagePath={exercise.imagePath}
           alt={exercise.nameHe}
           muscleGroup={exercise.muscleGroup}
@@ -50,7 +65,9 @@ export function ExerciseCard({
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge tone="accent">{MUSCLE_GROUP_LABELS[exercise.muscleGroup]}</Badge>
             <Badge tone="muted">{EQUIPMENT_LABELS[exercise.equipment]}</Badge>
-            <Badge tone="muted">{DIFFICULTY_LABELS[exercise.difficulty]}</Badge>
+            <Badge tone="muted">
+              {exercise.custom ? "אישי" : DIFFICULTY_LABELS[exercise.difficulty]}
+            </Badge>
           </div>
         </div>
         <ChevronIcon
@@ -127,9 +144,13 @@ export function ExerciseCard({
             <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 text-faint" />
           </Link>
 
-          <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-faint">
-            הוראות ביצוע
-          </p>
+          <ExerciseNote exerciseId={exercise.id} name={exercise.nameHe} className="mb-3.5" />
+
+          {exercise.instructions.length > 0 && (
+            <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-faint">
+              הוראות ביצוע
+            </p>
+          )}
           <ol className="space-y-2">
             {exercise.instructions.map((step, i) => (
               <li key={i} className="flex gap-2.5 text-[13.5px] leading-relaxed text-muted">
@@ -151,6 +172,21 @@ export function ExerciseCard({
           {exercise.notes && (
             <div className="mt-2.5 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[12.5px] italic leading-relaxed text-muted">
               💡 {exercise.notes}
+            </div>
+          )}
+
+          {onEdit && onRemove && (
+            <div className="mt-3.5 flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={onEdit}>
+                <PencilIcon className="h-4 w-4" /> עריכה
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-red-600 dark:text-red-400"
+                onClick={onRemove}
+              >
+                <TrashIcon className="h-4 w-4" /> הסרה
+              </Button>
             </div>
           )}
         </div>

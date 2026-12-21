@@ -4,6 +4,7 @@
 import {
   DEFAULT_SETTINGS,
   DEFAULT_WATER_PRESETS,
+  type CustomExercise,
   type FavoriteFood,
   type FoodLog,
   type SavedFoodValue,
@@ -21,6 +22,8 @@ import {
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
+import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
+import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
 import { muscleGroupsForExercises } from "./seed-exercises";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
 import { createId } from "./utils";
@@ -32,6 +35,8 @@ const KEYS = {
   settings: "yfos:settings",
   workoutTemplates: "yfos:workout-templates:v1",
   weeklyPlan: "yfos:weekly-plan:v1",
+  customExercises: "yfos:custom-exercises:v1",
+  exerciseNotes: "yfos:exercise-notes:v1",
   savedFoodValues: "yfos:saved-food-values:v1",
   favoriteFoods: "yfos:favorite-foods:v1",
   waterLogs: "yfos:water-logs:v1",
@@ -131,6 +136,63 @@ export function deleteWorkout(id: string): WorkoutSession[] {
   );
   writeJSON(KEYS.workouts, remaining);
   return getWorkouts();
+}
+
+/* ------------------------- Personal exercises ----------------------- */
+
+/** Photos must not crowd out workouts, which share the browser's few MB. */
+const MAX_CUSTOM_EXERCISE_CHARS = 1_000_000;
+
+/** Every personal exercise, including removed ones that are still referenced. */
+export function getCustomExercises(): CustomExercise[] {
+  return sanitizeCustomExercises(readJSON<unknown>(KEYS.customExercises, null));
+}
+
+/** Create or update one. False, changing nothing, when there is no room for it. */
+export function saveCustomExercise(exercise: CustomExercise): boolean {
+  const before = getCustomExercises();
+  const after = before.some((e) => e.id === exercise.id)
+    ? before.map((e) => (e.id === exercise.id ? exercise : e))
+    : [...before, exercise];
+  const size = JSON.stringify(after).length;
+  if (size > MAX_CUSTOM_EXERCISE_CHARS && size > JSON.stringify(before).length) return false;
+  return writeJSON(KEYS.customExercises, after);
+}
+
+/**
+ * Take a personal exercise out of the library. While a workout, a template or the
+ * active workout names it, it is only archived so they keep its details.
+ */
+export function removeCustomExercise(id: string): void {
+  const referenced =
+    isBrowser() &&
+    [KEYS.workouts, KEYS.workoutTemplates, ACTIVE_WORKOUT_DRAFT_KEY].some((key) =>
+      window.localStorage.getItem(key)?.includes(JSON.stringify(id)),
+    );
+  const archivedAt = new Date().toISOString();
+  writeJSON(
+    KEYS.customExercises,
+    getCustomExercises().flatMap((e) =>
+      e.id !== id ? [e] : referenced ? [{ ...e, archivedAt }] : [],
+    ),
+  );
+  if (!referenced) saveExerciseNote(id, "");
+}
+
+/* -------------------------- Exercise notes -------------------------- */
+
+/** Exercise id → personal note, for built-in and personal exercises alike. */
+export function getExerciseNotes(): Record<string, string> {
+  return sanitizeExerciseNotes(readJSON<unknown>(KEYS.exerciseNotes, null));
+}
+
+/** An empty note removes it. Returns whether it was stored. */
+export function saveExerciseNote(exerciseId: string, note: string): boolean {
+  const notes = getExerciseNotes();
+  if (note.trim()) notes[exerciseId] = note;
+  else if (exerciseId in notes) delete notes[exerciseId];
+  else return true;
+  return writeJSON(KEYS.exerciseNotes, notes);
 }
 
 /* ------------------------- Workout templates ------------------------ */

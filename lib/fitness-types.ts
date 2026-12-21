@@ -68,6 +68,23 @@ export interface Exercise {
   video?: ExerciseVideo;
   instructions: string[];
   notes?: string;
+  /** A personal exercise (see `CustomExercise`). */
+  custom?: boolean;
+  /** Removed from the library, but still named by saved workouts or templates. */
+  archived?: boolean;
+}
+
+/** A personal exercise as stored. Its notes are its entry in the exercise notes. */
+export interface CustomExercise {
+  id: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  secondaryMuscles: MuscleGroup[];
+  equipment: Equipment;
+  /** Small `data:image/…` URL (see `lib/exercise-photo.ts`). */
+  image?: string;
+  createdAt: string;
+  archivedAt?: string;
 }
 
 export interface SetEntry {
@@ -348,6 +365,8 @@ export interface Settings {
     sound?: boolean;
     vibrate?: boolean;
   };
+  /** Keep the screen on during a workout, where supported. Absent = off. */
+  keepScreenAwake?: boolean;
 }
 
 /** Default daily water goal (ml). A neutral starting point, not medical advice. */

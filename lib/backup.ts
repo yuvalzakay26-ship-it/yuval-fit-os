@@ -24,6 +24,7 @@ import { STORAGE_KEYS } from "./storage";
 import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
+import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
 import { toISODate } from "./utils";
 import { sanitizeWeeklyPlan } from "./weekly-plan";
 
@@ -62,6 +63,16 @@ export const BACKUP_MODULES: BackupModule[] = [
     field: "weeklyPlan",
     storageKey: STORAGE_KEYS.weeklyPlan,
     label: "תוכנית שבועית",
+  },
+  {
+    field: "customExercises",
+    storageKey: STORAGE_KEYS.customExercises,
+    label: "תרגילים אישיים",
+  },
+  {
+    field: "exerciseNotes",
+    storageKey: STORAGE_KEYS.exerciseNotes,
+    label: "הערות לתרגילים",
   },
   { field: "nutritionLogs", storageKey: STORAGE_KEYS.foodLogs, label: "רשומות תזונה" },
   {
@@ -265,6 +276,8 @@ export interface BackupPreview {
   /** True when the personal training profile is part of the backup. */
   personalProfileIncluded: boolean;
   weeklyPlanIncluded: boolean;
+  customExercises: number;
+  exerciseNotes: number;
   /** True when no module carries any user data — a friendly "empty backup" hint. */
   isEmpty: boolean;
 }
@@ -299,8 +312,14 @@ export function previewBackup(backup: Backup): BackupPreview {
   const personalProfileIncluded = isObject(d.personalProfile);
   const weeklyPlanIncluded =
     Object.keys(sanitizeWeeklyPlan(d.weeklyPlan).days).length > 0;
+  // Removed ones travel along too, but aren't in the library.
+  const allCustom = sanitizeCustomExercises(d.customExercises);
+  const customExercises = allCustom.filter((e) => !e.archivedAt).length;
+  const exerciseNotes = Object.keys(sanitizeExerciseNotes(d.exerciseNotes)).length;
   const isEmpty =
-    workouts +
+    allCustom.length +
+      exerciseNotes +
+      workouts +
       workoutTemplates +
       nutritionEntries +
       waterDays +
@@ -332,6 +351,8 @@ export function previewBackup(backup: Backup): BackupPreview {
     activeGymVisitIncluded,
     personalProfileIncluded,
     weeklyPlanIncluded,
+    customExercises,
+    exerciseNotes,
     isEmpty,
   };
 }
@@ -345,11 +366,15 @@ export type RestoreResult = { ok: true } | { ok: false; error: "write-failed" };
  * *includes* (the field is present in `data`): a non-null value is written, a
  * `null` clears the key. Modules absent from the backup are left untouched, as
  * are all excluded gate/meta keys. Writes are attempted only after validation,
- * so a rejected backup never mutates anything.
+ * so a rejected backup never mutates anything. If the device runs out of room midway,
+ * everything is put back as it was.
  */
 export function restoreBackup(backup: Backup): RestoreResult {
   if (!isBrowser()) return { ok: false, error: "write-failed" };
   const data = backup.data ?? {};
+  const before = BACKUP_MODULES.map(
+    ({ storageKey }) => [storageKey, window.localStorage.getItem(storageKey)] as const,
+  );
   try {
     for (const mod of BACKUP_MODULES) {
       if (!Object.prototype.hasOwnProperty.call(data, mod.field)) continue;
@@ -361,6 +386,11 @@ export function restoreBackup(backup: Backup): RestoreResult {
       }
     }
   } catch {
+    // Free the space first, so the old values are sure to fit again.
+    for (const [key] of before) window.localStorage.removeItem(key);
+    for (const [key, raw] of before) {
+      if (raw !== null) window.localStorage.setItem(key, raw);
+    }
     return { ok: false, error: "write-failed" };
   }
   updateBackupMeta({

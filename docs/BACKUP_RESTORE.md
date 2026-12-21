@@ -64,6 +64,8 @@ each friendly field to a real storage key imported from `lib/storage.ts` /
 | `workouts` | `yfos:workouts` |
 | `workoutTemplates` | `yfos:workout-templates:v1` |
 | `weeklyPlan` | `yfos:weekly-plan:v1` ([`WEEKLY_PLAN.md`](WEEKLY_PLAN.md)) |
+| `customExercises` | `yfos:custom-exercises:v1` ([`EXERCISE_MANAGEMENT.md`](EXERCISE_MANAGEMENT.md)), photos included |
+| `exerciseNotes` | `yfos:exercise-notes:v1` |
 | `nutritionLogs` | `yfos:foodLogs` |
 | `savedFoodValues` | `yfos:saved-food-values:v1` |
 | `favoriteFoods` | `yfos:favorite-foods:v1` |
@@ -111,7 +113,8 @@ reveals a read-only textarea to copy manually.
 
 For each module the backup *includes*: a value overwrites the key, `null` clears
 it. Modules absent from the backup are left untouched, as are all excluded
-gate/meta keys. This is a full "replace existing Fit OS data" — documented to the
+gate/meta keys. If the device runs out of room midway, everything is put back as it
+was. This is a full "replace existing Fit OS data" — documented to the
 user — not a silent merge.
 
 Module values are stored and restored **opaquely** (the whole parsed value per

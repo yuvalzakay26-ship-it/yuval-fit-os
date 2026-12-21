@@ -326,6 +326,14 @@ export function BackupView() {
                 />
                 <PreviewRow label="אימונים" value={pending.preview.workouts} />
                 <PreviewRow
+                  label="תרגילים אישיים"
+                  value={pending.preview.customExercises}
+                />
+                <PreviewRow
+                  label="הערות לתרגילים"
+                  value={pending.preview.exerciseNotes}
+                />
+                <PreviewRow
                   label="רשומות תזונה"
                   value={pending.preview.nutritionEntries}
                 />

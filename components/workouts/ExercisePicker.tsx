@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Exercise, MuscleGroup } from "@/lib/fitness-types";
+import type { Exercise } from "@/lib/fitness-types";
+import { type LibraryFilter, libraryFilters, matchesFilter } from "@/lib/exercise-library";
+import { useExerciseLibrary } from "@/lib/fitness-store";
 import {
   EQUIPMENT_LABELS,
   MUSCLE_GROUP_LABELS,
-  SEED_EXERCISES,
-  getExerciseById,
 } from "@/lib/seed-exercises";
 import { cn } from "@/lib/utils";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
@@ -19,23 +19,8 @@ import {
   PlusIcon,
   SearchIcon,
 } from "@/components/ui/icons";
+import { CustomExerciseForm } from "@/components/exercises/CustomExerciseForm";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
-
-type Filter = MuscleGroup | "all";
-
-// Counts derive from the data so chip labels stay correct as the library grows
-// — never hardcoded. Mirrors the approach in ExerciseLibrary.
-const GROUP_COUNTS = SEED_EXERCISES.reduce<Record<string, number>>((acc, e) => {
-  acc[e.muscleGroup] = (acc[e.muscleGroup] ?? 0) + 1;
-  return acc;
-}, {});
-
-const FILTERS: Array<{ value: Filter; label: string; count: number }> = [
-  { value: "all", label: "הכל", count: SEED_EXERCISES.length },
-  ...([...new Set(SEED_EXERCISES.map((e) => e.muscleGroup))] as MuscleGroup[]).map(
-    (m) => ({ value: m, label: MUSCLE_GROUP_LABELS[m], count: GROUP_COUNTS[m] }),
-  ),
-];
 
 function matchesQuery(exercise: Exercise, q: string): boolean {
   if (!q) return true;
@@ -64,12 +49,16 @@ function matchesQuery(exercise: Exercise, q: string): boolean {
  * no-duplicate behavior exactly (an exercise can be in the draft at most once);
  * removal stays where it always was — the trash button on each builder row.
  * Users can add several exercises in one visit, then tap "סיום" to return.
+ *
+ * With `replacing` it picks a single stand-in instead: suggestions come first and the
+ * caller closes the picker from `onAdd`.
  */
 export function ExercisePicker({
   onClose,
   onAdd,
   selectedIds,
   recentIds = [],
+  replacing,
 }: {
   onClose: () => void;
   onAdd: (exerciseId: string) => void;
@@ -77,8 +66,12 @@ export function ExercisePicker({
   selectedIds: Set<string>;
   /** Recently-performed exercise ids, derived from history (newest first). */
   recentIds?: string[];
+  replacing?: { exercise: Exercise; completedSets: number; suggestions: Exercise[] };
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const library = useExerciseLibrary();
+  const filters = useMemo(() => libraryFilters(library), [library]);
+  const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<LibraryFilter>("all");
   const [query, setQuery] = useState("");
 
   // The picker is mounted only while open (see WorkoutBuilder), so every open
@@ -100,24 +93,22 @@ export function ExercisePicker({
 
   const results = useMemo(
     () =>
-      SEED_EXERCISES.filter(
-        (e) =>
-          (filter === "all" || e.muscleGroup === filter) &&
-          matchesQuery(e, normalizedQuery),
-      ),
-    [filter, normalizedQuery],
+      library.filter((e) => matchesFilter(e, filter) && matchesQuery(e, normalizedQuery)),
+    [library, filter, normalizedQuery],
   );
 
   // "Recently used" only makes sense on the unfiltered, unsearched browse view.
   // Exclude exercises already in the draft so the rail stays actionable.
-  const recents = useMemo(() => {
+  const suggestions = replacing?.suggestions;
+  const rail = useMemo(() => {
     if (filter !== "all" || normalizedQuery) return [];
+    if (suggestions) return suggestions;
     return recentIds
       .filter((id) => !selectedIds.has(id))
-      .map(getExerciseById)
+      .map((id) => library.find((e) => e.id === id))
       .filter((e): e is Exercise => Boolean(e))
       .slice(0, 6);
-  }, [filter, normalizedQuery, recentIds, selectedIds]);
+  }, [filter, normalizedQuery, suggestions, recentIds, selectedIds, library]);
 
   const addedCount = selectedIds.size;
 
@@ -125,7 +116,7 @@ export function ExercisePicker({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="בחירת תרגיל"
+      aria-label={replacing ? "החלפת תרגיל" : "בחירת תרגיל"}
       // Pinned below the global app header (top offset) and down to the bottom
       // edge — so the real sticky header stays visible and usable while the
       // picker still owns the full content area (covering page + bottom nav, as
@@ -149,11 +140,19 @@ export function ExercisePicker({
             </button>
             <div className="min-w-0 flex-1">
               <h2 className="text-[19px] font-extrabold leading-tight text-foreground">
-                בחר תרגיל
+                {replacing ? `במקום ${replacing.exercise.nameHe}` : "בחר תרגיל"}
               </h2>
-              <p className="truncate text-[12.5px] text-muted">
-                חפש או דפדף לפי קבוצת שריר — ולחץ כדי להוסיף לאימון.
-              </p>
+              {!replacing ? (
+                <p className="truncate text-[12.5px] text-muted">
+                  חפש או דפדף לפי קבוצת שריר — ולחץ כדי להוסיף לאימון.
+                </p>
+              ) : (
+                <p className="text-[12.5px] leading-snug text-muted">
+                  {replacing.completedSets === 0
+                    ? "התרגיל שתבחר יחליף אותו באימון הזה בלבד."
+                    : `${replacing.completedSets === 1 ? "הסט שכבר ביצעת יישאר" : `${replacing.completedSets} הסטים שכבר ביצעת יישארו`} בתרגיל המקורי. התרגיל שתבחר יקבל את הסטים שנותרו.`}
+                </p>
+              )}
             </div>
           </div>
 
@@ -170,7 +169,7 @@ export function ExercisePicker({
         </div>
 
         <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <button
               key={f.value}
               type="button"
@@ -204,19 +203,31 @@ export function ExercisePicker({
           paddingBottom: "calc(7rem + env(safe-area-inset-bottom))",
         }}
       >
-        {recents.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="tap mb-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border-strong text-[13.5px] font-bold text-foreground"
+        >
+          <PlusIcon className="h-4 w-4 text-[color:var(--accent-strength)]" /> תרגיל אישי חדש
+        </button>
+
+        {rail.length > 0 && (
           <section className="mb-5">
             <p className="mb-2.5 text-[12px] font-bold uppercase tracking-wide text-faint">
-              בשימוש לאחרונה
+              {replacing ? "חלופות מומלצות" : "בשימוש לאחרונה"}
             </p>
             <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
-              {recents.map((exercise) => (
+              {rail.map((exercise) => (
                 <button
                   key={exercise.id}
                   type="button"
                   onClick={() => onAdd(exercise.id)}
                   className="tap group flex w-[120px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-right shadow-soft hover:border-border-strong"
-                  aria-label={`הוספת ${exercise.nameHe} לאימון`}
+                  aria-label={
+                    replacing
+                      ? `החלפה בתרגיל ${exercise.nameHe}`
+                      : `הוספת ${exercise.nameHe} לאימון`
+                  }
                 >
                   <ExerciseImage
                     imagePath={exercise.imagePath}
@@ -227,9 +238,18 @@ export function ExercisePicker({
                     className="aspect-square w-full rounded-none"
                   />
                   <div className="flex items-center gap-1 p-2.5">
-                    <PlusIcon className="h-3.5 w-3.5 shrink-0 text-[color:var(--accent-strength)]" />
-                    <span className="truncate text-[12.5px] font-bold text-foreground">
-                      {exercise.nameHe}
+                    {!replacing && (
+                      <PlusIcon className="h-3.5 w-3.5 shrink-0 text-[color:var(--accent-strength)]" />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12.5px] font-bold text-foreground">
+                        {exercise.nameHe}
+                      </span>
+                      {replacing && (
+                        <span className="block text-[11.5px] text-muted">
+                          {EQUIPMENT_LABELS[exercise.equipment]}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </button>
@@ -263,6 +283,7 @@ export function ExercisePicker({
                   key={exercise.id}
                   exercise={exercise}
                   added={selectedIds.has(exercise.id)}
+                  replacing={Boolean(replacing)}
                   onAdd={() => onAdd(exercise.id)}
                 />
               ))}
@@ -281,11 +302,21 @@ export function ExercisePicker({
           onClick={onClose}
           className="tap strength-gradient shadow-glow-strength flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold text-[color:var(--accent-contrast)]"
         >
-          {addedCount > 0
+          {replacing
+            ? "ביטול"
+            : addedCount > 0
             ? `סיום · ${addedCount} תרגילים באימון`
             : "סיום"}
         </button>
       </div>
+
+      {creating && (
+        <CustomExerciseForm
+          exercise={null}
+          onClose={() => setCreating(false)}
+          onSaved={onAdd}
+        />
+      )}
     </div>,
     document.body,
   );
@@ -294,10 +325,12 @@ export function ExercisePicker({
 function PickerCard({
   exercise,
   added,
+  replacing,
   onAdd,
 }: {
   exercise: Exercise;
   added: boolean;
+  replacing: boolean;
   onAdd: () => void;
 }) {
   return (
@@ -309,7 +342,11 @@ function PickerCard({
         if (!added) onAdd();
       }}
       aria-label={
-        added ? `${exercise.nameHe} כבר באימון` : `הוספת ${exercise.nameHe} לאימון`
+        added
+          ? `${exercise.nameHe} כבר באימון`
+          : replacing
+            ? `החלפה בתרגיל ${exercise.nameHe}`
+            : `הוספת ${exercise.nameHe} לאימון`
       }
       aria-pressed={added}
       className={cn(
@@ -375,12 +412,12 @@ function PickerCard({
           {added ? (
             <>
               <CheckIcon className="h-3.5 w-3.5" />
-              נוסף לאימון
+              {replacing ? "כבר באימון" : "נוסף לאימון"}
             </>
           ) : (
             <>
-              <PlusIcon className="h-3.5 w-3.5" />
-              הוסף לאימון
+              {!replacing && <PlusIcon className="h-3.5 w-3.5" />}
+              {replacing ? "בחר" : "הוסף לאימון"}
             </>
           )}
         </span>

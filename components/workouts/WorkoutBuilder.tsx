@@ -13,8 +13,9 @@ import {
   getExerciseById,
   muscleGroupsForExercises,
 } from "@/lib/seed-exercises";
-import { addWorkout, useSettings, useWorkouts } from "@/lib/fitness-store";
-import { lastPerformance } from "@/lib/analytics";
+import { addWorkout, useExerciseLibrary, useSettings, useWorkouts } from "@/lib/fitness-store";
+import { lastFilledSets, lastPerformance } from "@/lib/analytics";
+import { replaceExercise, suggestAlternatives } from "@/lib/exercise-library";
 import { unlockRestSound } from "@/lib/rest-alert";
 import { type RestTimer, clampRestSeconds, startRest } from "@/lib/rest-timer";
 import { useGhostTapGuard } from "@/lib/use-ghost-tap-guard";
@@ -47,6 +48,7 @@ import {
   PlusIcon,
 } from "@/components/ui/icons";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { ExerciseNote } from "@/components/exercises/ExerciseNote";
 import { ExercisePreview } from "@/components/exercises/ExercisePreview";
 import { ExercisePicker } from "./ExercisePicker";
 import { DraftRestoreCard } from "./DraftRestoreCard";
@@ -149,6 +151,10 @@ export function WorkoutBuilder({
     setRest(null);
   };
   const [pickerOpen, setPickerOpen] = useState(false);
+  const library = useExerciseLibrary();
+  const [replacingId, setReplacingId] = useState<string | null>(null);
+  const replacingEntry = entries.find((e) => e.exerciseId === replacingId);
+  const replacingExercise = replacingEntry && getExerciseById(replacingEntry.exerciseId);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const closePreview = useCallback(() => setPreviewId(null), []);
   const previewExercise = previewId ? getExerciseById(previewId) : undefined;
@@ -266,6 +272,21 @@ export function WorkoutBuilder({
       next.delete(exerciseId);
       return next;
     });
+  };
+
+  const replaceWith = (exerciseId: string) => {
+    if (!replacingId || usedIds.has(exerciseId)) return;
+    const previous = lastFilledSets(workouts, exerciseId);
+    setEntries((prev) => replaceExercise(prev, replacingId, exerciseId, previous));
+    // The original, if it stays with its completed sets, is done: let it collapse.
+    setManual((prev) => {
+      const next = new Map(prev);
+      next.delete(replacingId);
+      return next;
+    });
+    setFocusId(exerciseId);
+    reveal.current = { id: exerciseId };
+    setReplacingId(null);
   };
 
   // Reorder by array position. The whole entry object travels with the move, so
@@ -686,6 +707,15 @@ export function WorkoutBuilder({
                   label={`אפשרויות לתרגיל ${exercise.nameHe}`}
                   actionLabel="הסרת תרגיל"
                   onAction={() => removeExercise(entry.exerciseId)}
+                  replace={
+                    // With every set done there is nothing left to do elsewhere.
+                    allDone
+                      ? undefined
+                      : {
+                          label: "החלפת תרגיל",
+                          onAction: () => setReplacingId(entry.exerciseId),
+                        }
+                  }
                   className="tap flex h-11 w-9 items-center justify-center rounded-xl text-muted hover:text-foreground"
                 >
                   <MoreIcon className="h-5 w-5" />
@@ -695,7 +725,8 @@ export function WorkoutBuilder({
 
             {open && (
               <div className="px-2.5 pb-2.5">
-                <p className="mb-2.5 px-1 text-[12.5px] text-muted">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+                <p className="px-1 text-[12.5px] text-muted">
                   {previous ? (
                     <>
                       אימון קודם:{" "}
@@ -707,6 +738,8 @@ export function WorkoutBuilder({
                     "אין עדיין ביצוע קודם לתרגיל הזה"
                   )}
                 </p>
+                <ExerciseNote exerciseId={entry.exerciseId} name={exercise.nameHe} />
+                </div>
                 <div
                   aria-hidden="true"
                   className={cn(
@@ -852,6 +885,19 @@ export function WorkoutBuilder({
           onAdd={addExercise}
           selectedIds={usedIds}
           recentIds={recentIds}
+        />
+      )}
+
+      {replacingEntry && replacingExercise && (
+        <ExercisePicker
+          onClose={() => setReplacingId(null)}
+          onAdd={replaceWith}
+          selectedIds={usedIds}
+          replacing={{
+            exercise: replacingExercise,
+            completedSets: replacingEntry.sets.filter((s) => s.completed).length,
+            suggestions: suggestAlternatives(replacingExercise, library, usedIds),
+          }}
         />
       )}
 

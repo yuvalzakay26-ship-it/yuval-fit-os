@@ -1,47 +1,43 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { MuscleGroup } from "@/lib/fitness-types";
-import { MUSCLE_GROUP_LABELS, SEED_EXERCISES } from "@/lib/seed-exercises";
+import type { Exercise } from "@/lib/fitness-types";
+import { type LibraryFilter, libraryFilters, matchesFilter } from "@/lib/exercise-library";
 import { lastPerformance } from "@/lib/analytics";
-import { useWorkouts } from "@/lib/fitness-store";
+import { removeCustomExercise, useExerciseLibrary, useWorkouts } from "@/lib/fitness-store";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PlusIcon } from "@/components/ui/icons";
+import { CustomExerciseForm } from "./CustomExerciseForm";
 import { ExerciseCard } from "./ExerciseCard";
 
-// Exercise count per primary muscle group, derived from the data so the chip
-// labels stay correct as the library grows (no hardcoded numbers).
-const GROUP_COUNTS = SEED_EXERCISES.reduce<Record<string, number>>((acc, e) => {
-  acc[e.muscleGroup] = (acc[e.muscleGroup] ?? 0) + 1;
-  return acc;
-}, {});
-
-const FILTERS: Array<{ value: MuscleGroup | "all"; label: string; count: number }> = [
-  { value: "all", label: "הכל", count: SEED_EXERCISES.length },
-  ...(
-    [...new Set(SEED_EXERCISES.map((e) => e.muscleGroup))] as MuscleGroup[]
-  ).map((m) => ({ value: m, label: MUSCLE_GROUP_LABELS[m], count: GROUP_COUNTS[m] })),
-];
-
 export function ExerciseLibrary() {
-  const [filter, setFilter] = useState<MuscleGroup | "all">("all");
   const workouts = useWorkouts();
-
+  const library = useExerciseLibrary();
+  const [picked, setPicked] = useState<LibraryFilter>("all");
+  const filters = useMemo(() => libraryFilters(library), [library]);
+  // The personal filter goes away with the last personal exercise.
+  const filter = filters.some((f) => f.value === picked) ? picked : "all";
   const exercises = useMemo(
-    () =>
-      filter === "all"
-        ? SEED_EXERCISES
-        : SEED_EXERCISES.filter((e) => e.muscleGroup === filter),
-    [filter],
+    () => library.filter((e) => matchesFilter(e, filter)),
+    [library, filter],
   );
+  const [editing, setEditing] = useState<Exercise | "new" | null>(null);
+  const [removing, setRemoving] = useState<Exercise | null>(null);
 
   return (
     <div>
+      <Button variant="secondary" className="mb-4 w-full" onClick={() => setEditing("new")}>
+        <PlusIcon className="h-4 w-4" /> תרגיל אישי חדש
+      </Button>
+
       {/* Horizontally scrollable filter chips. */}
       <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.value}
-            onClick={() => setFilter(f.value)}
+            onClick={() => setPicked(f.value)}
             className={cn(
               "tap shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold",
               filter === f.value
@@ -71,9 +67,30 @@ export function ExerciseLibrary() {
             key={exercise.id}
             exercise={exercise}
             performance={lastPerformance(workouts, exercise.id)}
+            onEdit={exercise.custom ? () => setEditing(exercise) : undefined}
+            onRemove={exercise.custom ? () => setRemoving(exercise) : undefined}
           />
         ))}
       </div>
+
+      {editing && (
+        <CustomExerciseForm
+          exercise={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      <ConfirmDialog
+        open={removing !== null}
+        title={`להסיר את ${removing?.nameHe ?? ""}?`}
+        description="התרגיל יוסר מהספרייה. אימונים ותבניות שכבר כוללים אותו יישארו כמו שהם."
+        confirmLabel="הסרה"
+        tone="danger"
+        onConfirm={() => {
+          if (removing) removeCustomExercise(removing.id);
+          setRemoving(null);
+        }}
+        onCancel={() => setRemoving(null)}
+      />
     </div>
   );
 }

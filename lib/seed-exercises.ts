@@ -3183,8 +3183,19 @@ export const DIFFICULTY_LABELS: Record<Exercise["difficulty"], string> = {
   advanced: "מומחה",
 };
 
+// Personal exercises come from the store, which registers itself here so that every
+// lookup by id knows them without passing the list around.
+let customExercises: () => Exercise[] = () => [];
+export function setCustomExerciseSource(source: () => Exercise[]): void {
+  customExercises = source;
+}
+
+/** A built-in or personal exercise, including personal ones that were removed. */
 export function getExerciseById(id: string): Exercise | undefined {
-  return SEED_EXERCISES.find((exercise) => exercise.id === id);
+  return (
+    SEED_EXERCISES.find((exercise) => exercise.id === id) ??
+    customExercises().find((exercise) => exercise.id === id)
+  );
 }
 
 /** Unique primary muscle groups for a list of exercise ids, in order. */

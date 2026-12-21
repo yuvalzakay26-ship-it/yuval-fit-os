@@ -4,11 +4,10 @@ import { useState } from "react";
 import type { WorkoutTemplate } from "@/lib/fitness-types";
 import {
   MUSCLE_GROUP_LABELS,
-  SEED_EXERCISES,
   getExerciseById,
   muscleGroupsForExercises,
 } from "@/lib/seed-exercises";
-import { saveTemplate } from "@/lib/fitness-store";
+import { saveTemplate, useExerciseLibrary } from "@/lib/fitness-store";
 import { createId } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -31,7 +30,7 @@ export function TemplateEditor({
   );
   const [pickerValue, setPickerValue] = useState("");
 
-  const available = SEED_EXERCISES.filter((e) => !exerciseIds.includes(e.id));
+  const available = useExerciseLibrary().filter((e) => !exerciseIds.includes(e.id));
   const muscleGroups = muscleGroupsForExercises(exerciseIds);
   const canSave = title.trim().length > 0 && exerciseIds.length > 0;
 

@@ -36,6 +36,10 @@ last opened, else the first unfinished one. Completing an exercise moves to the 
 unfinished one, wrapping back to skipped ones. A card opened or closed by hand stays
 that way, except that moving on to a card opens it. None of this is stored.
 
+## Replacing an exercise, notes, screen
+
+See [`EXERCISE_MANAGEMENT.md`](EXERCISE_MANAGEMENT.md).
+
 ## Time
 
 Only timestamps are stored, so backgrounding or closing the app doesn't skew anything.
@@ -72,7 +76,8 @@ The stored `WorkoutSession` shape is unchanged.
 
 ## Backup
 
-No new modules or keys: `startedAt` and `rest` travel with the draft, `restTimer` with
+Exercise notes and personal exercises have their own modules
+([`EXERCISE_MANAGEMENT.md`](EXERCISE_MANAGEMENT.md)). Otherwise no new keys: `startedAt` and `rest` travel with the draft, `restTimer` with
 settings. All are optional, so older backups and drafts still load.
 
 Checks: `e2e/smart-workout.spec.ts`. The browser scripts

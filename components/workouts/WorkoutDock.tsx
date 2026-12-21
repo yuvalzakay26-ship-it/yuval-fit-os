@@ -18,6 +18,7 @@ import {
 } from "@/lib/rest-timer";
 import { useGhostTapGuard } from "@/lib/use-ghost-tap-guard";
 import { useNow } from "@/lib/use-now";
+import { canWakeLock, useWakeLock } from "@/lib/use-wake-lock";
 import { cn } from "@/lib/utils";
 import {
   CheckIcon,
@@ -56,10 +57,12 @@ const QUIET = "bg-surface-raised text-foreground";
 function Toggle({
   label,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -68,8 +71,9 @@ function Toggle({
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="me-3 h-5 w-5 accent-[color:var(--accent-strength)]"
+        className="me-3 h-5 w-5 accent-[color:var(--accent-strength)] disabled:opacity-40 dark:[color-scheme:dark]"
       />
     </label>
   );
@@ -229,6 +233,10 @@ export function WorkoutDock({
   const seconds = clampRestSeconds(settings.restTimer?.seconds);
   const sound = settings.restTimer?.sound !== false;
   const vibrate = settings.restTimer?.vibrate !== false;
+  // The dock is on screen exactly while a workout with exercises is open.
+  const wakeSupported = canWakeLock();
+  const keepAwake = wakeSupported && settings.keepScreenAwake === true;
+  const wakeRefused = useWakeLock(keepAwake);
   const [configuring, setConfiguring] = useState(false);
   // The end time of a rest that is over but still showing its message.
   const [endedAt, setEndedAt] = useState<number | null>(null);
@@ -289,6 +297,19 @@ export function WorkoutDock({
               />
             )}
           </div>
+          <Toggle
+            label="השארת המסך דלוק באימון"
+            checked={keepAwake}
+            disabled={!wakeSupported}
+            onChange={(value) => updateSettings({ ...settings, keepScreenAwake: value })}
+          />
+          {(!wakeSupported || wakeRefused) && (
+            <p role="status" className="text-[12px] leading-snug text-muted">
+              {wakeSupported
+                ? "המכשיר לא אפשר זאת כרגע, למשל בגלל מצב חיסכון בסוללה."
+                : "לא נתמך בדפדפן הזה. אפשר להאריך את זמן כיבוי המסך בהגדרות המכשיר."}
+            </p>
+          )}
         </div>
       )}
 
@@ -306,7 +327,7 @@ export function WorkoutDock({
       <div className="flex items-center gap-1">
         {!resting && (
           <GuardedButton
-            aria-label="הגדרות מנוחה"
+            aria-label="הגדרות אימון"
             aria-expanded={configuring}
             onClick={() => {
               if (rest) onRestChange(null);

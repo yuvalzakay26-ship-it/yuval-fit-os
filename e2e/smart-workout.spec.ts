@@ -435,7 +435,7 @@ test("rest: configure, start, pause, resume, adjust and skip", async ({ page }) 
   // Idle: no countdown and no duration anywhere in the bar.
   await expect(dock(page)).not.toContainText(/\d/);
 
-  await button(page, "הגדרות מנוחה").click();
+  await button(page, "הגדרות אימון").click();
   await button(page, "הוסף 15 שניות").click();
   // Automatic rest is not optional, and there is no manual start.
   await expect(page.getByRole("checkbox", { name: /אוטומטית/ })).toHaveCount(0);
@@ -597,8 +597,8 @@ test("a tap landing on a control that just appeared does nothing", async ({ page
     find("המשך אימון")!.click();
     const get = (label: string) =>
       document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
-    while (!get("הגדרות מנוחה")) await new Promise(requestAnimationFrame);
-    get("הגדרות מנוחה")!.click();
+    while (!get("הגדרות אימון")) await new Promise(requestAnimationFrame);
+    get("הגדרות אימון")!.click();
     get("סימון סט כבוצע")!.click();
     return true;
   });
@@ -661,14 +661,14 @@ test("a restored rest alerts once; one that ended long ago stays quiet", async (
 
 test("sound and vibration can be turned off separately", async ({ page }) => {
   await openWithAlerts(page);
-  await button(page, "הגדרות מנוחה").click();
+  await button(page, "הגדרות אימון").click();
   await page.getByRole("checkbox", { name: "צליל בסיום" }).uncheck();
   await copyLast(page, 0);
   await check(page, 0, 0).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([0, 1]);
   await settle(page);
-  await button(page, "הגדרות מנוחה").click();
+  await button(page, "הגדרות אימון").click();
   await expect(restBar(page)).toHaveCount(0);
   await page.getByRole("checkbox", { name: "צליל בסיום" }).check();
   await page.getByRole("checkbox", { name: "רטט בסיום" }).uncheck();
@@ -763,10 +763,10 @@ test("360px in both themes: the bar clears the navigation and the content", asyn
     };
     await dockAboveNav();
     await page.screenshot({ path: `qa/screens/smart-idle-${theme}.png` });
-    await button(page, "הגדרות מנוחה").click();
+    await button(page, "הגדרות אימון").click();
     await dockAboveNav();
     await page.screenshot({ path: `qa/screens/smart-config-${theme}.png` });
-    await button(page, "הגדרות מנוחה").click();
+    await button(page, "הגדרות אימון").click();
 
     const done = await check(page, 0, 0).getAttribute("aria-pressed");
     if (done === "true") await check(page, 0, 0).click();
