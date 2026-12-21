@@ -86,7 +86,7 @@ const read = (page: Page, key: string) =>
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 // Cards by position: 0 = lat-pulldown, 1 = bench-press, 2 = squat.
 const card = (page: Page, i: number) => page.locator("section[data-done]").nth(i);
-const toggle = (page: Page, i: number) => card(page, i).locator("button[aria-expanded]");
+const toggle = (page: Page, i: number) => card(page, i).locator("button[aria-expanded]:not([aria-haspopup])");
 const check = (page: Page, i: number, setIndex: number) =>
   card(page, i).getByRole("button", { name: "סימון סט כבוצע" }).nth(setIndex);
 const rest = (page: Page) => page.getByRole("timer", { name: "זמן מנוחה" });
@@ -198,14 +198,86 @@ test("previous values show per set and copy without completing it", async ({ pag
   await expect(
     card(page, 1).getByRole("button", { name: /^העתק ביצוע קודם/ }),
   ).toHaveAccessibleName('העתק ביצוע קודם לסט 2: 60 ק"ג, 8 חזרות');
-  // Never done before: no column at all.
+  await expect(card(page, 1).getByText("אין ביצוע קודם", { exact: true })).toHaveCount(1);
+  await expect(card(page, 1).getByText("יום ראשון, 20 בדצמבר")).toBeVisible();
+  // Never done before: the column stays, with a dash per set.
   await toggle(page, 2).click();
-  await expect(card(page, 2).getByText("העתק")).toHaveCount(0);
+  await expect(card(page, 2).getByText("קודם", { exact: true })).toBeVisible();
+  await expect(card(page, 2).getByText("–", { exact: true })).toHaveCount(2);
+  await expect(card(page, 2).getByRole("button", { name: /^העתק/ })).toHaveCount(0);
 
   await card(page, 2).getByRole("button", { name: "הוספת סט" }).click();
   await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(6);
-  await card(page, 2).getByRole("button", { name: "הסרת סט" }).first().click();
+  // Removing takes a second tap, in a menu that closes without doing anything.
+  await card(page, 2).getByRole("button", { name: "אפשרויות לסט 1" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(6);
+  await card(page, 2).getByRole("button", { name: "אפשרויות לסט 1" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "qa/screens/smart-menu.png" });
+  await page.getByRole("menuitem", { name: "הסרת סט 1" }).click();
   await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(4);
+  await card(page, 2).getByRole("button", { name: /^אפשרויות לתרגיל/ }).click();
+  await page.getByRole("menuitem", { name: "הסרת תרגיל" }).click();
+  await expect(page.locator("section[data-done]")).toHaveCount(2);
+});
+
+test("decimals can be typed, and a copy replaces them", async ({ page }) => {
+  await open(page);
+  const weight = card(page, 0).getByRole("spinbutton").first();
+  await weight.click();
+  await page.keyboard.type("0.5");
+  await expect(weight).toHaveValue("0.5");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("42.5");
+  await expect(weight).toHaveValue("42.5");
+  await copyLast(page, 0);
+  await expect(weight).toHaveValue("40");
+});
+
+test("exercise preview: closing it leaves the workout as it was", async ({ page }) => {
+  await open(page);
+  await card(page, 0).getByRole("spinbutton").nth(2).fill("55");
+  await copyLast(page, 0);
+  await check(page, 0, 0).click();
+  await expect(rest(page)).toHaveText("1:30");
+  await toggle(page, 2).click();
+  await page.waitForTimeout(500);
+  const scroll = () => page.evaluate(() => window.scrollY);
+  const before = await scroll();
+  expect(before).toBeGreaterThan(0);
+
+  const thumbnail = card(page, 2).getByRole("button", { name: /^תמונה והוראות/ });
+  const dialog = page.getByRole("dialog");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      theme === "dark",
+    );
+    await thumbnail.click();
+    await expect(dialog.getByRole("img")).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "הוראות ביצוע" })).toBeVisible();
+    await expect(dialog.getByRole("listitem").first()).toBeVisible();
+    await expect
+      .poll(() =>
+        dialog.getByRole("img").evaluate((img) => (img as HTMLImageElement).naturalWidth),
+      )
+      .toBeGreaterThan(300);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `qa/screens/smart-preview-${theme}.png` });
+    if (theme === "light") {
+      await page.clock.runFor("00:20");
+      await dialog.getByRole("button", { name: "סגור תמונה" }).click();
+    } else await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(await scroll()).toBe(before);
+  }
+  await expect(rest(page)).toHaveText(/^1:(10|0\d)$/);
+  await expectOpen(page, [false, false, true]);
+  await toggle(page, 0).click();
+  await expect(card(page, 0).getByRole("spinbutton").nth(2)).toHaveValue("55");
+  await expect(check(page, 0, 0)).toHaveAttribute("aria-pressed", "true");
 });
 
 /* ------------------------------- Navigation ------------------------------- */
@@ -320,6 +392,7 @@ test("rest: configure, start, pause, resume, adjust and skip", async ({ page }) 
   await button(page, "דלג על מנוחה").click();
   await expect(restBar(page)).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await settle(page);
 
   // Un-marking a set doesn't start a rest.
   await toggle(page, 0).click();

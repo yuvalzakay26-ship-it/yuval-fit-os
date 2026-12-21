@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
   MuscleGroup,
@@ -36,16 +36,19 @@ import {
   toActiveWorkoutDraft,
   useIsClient,
 } from "@/lib/active-workout-draft";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Field";
 import {
   CheckIcon,
   ChevronDownIcon,
+  ExpandIcon,
   GripIcon,
+  MoreIcon,
   PlusIcon,
-  TrashIcon,
 } from "@/components/ui/icons";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
+import { ExercisePreview } from "@/components/exercises/ExercisePreview";
 import { ExercisePicker } from "./ExercisePicker";
 import { DraftRestoreCard } from "./DraftRestoreCard";
 import { WorkoutDock } from "./WorkoutDock";
@@ -54,6 +57,52 @@ import { type SaveStatus, WorkoutHeader } from "./WorkoutHeader";
 /** Scroll margins that clear the app header, and the dock at its current height. */
 const SCROLL_CLEAR =
   "scroll-mt-20 scroll-mb-[calc(var(--bottom-nav-height)+16px+var(--scroll-top-lift,64px))]";
+
+/** Set, previous, kg, reps, completed. */
+const SET_COLUMNS =
+  "grid grid-cols-[2.25rem_4.25rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-1.5";
+
+/** A set tap this soon after "skip" is the second half of a double-tap on it. */
+const REST_SKIP_GUARD_MS = 400;
+
+/** A weight or reps field. Keeps the typed text ("0.", "42.50") while editing. */
+function SetInput({
+  value,
+  onValueChange,
+  completed,
+  ...props
+}: {
+  value: number;
+  onValueChange: (value: number) => void;
+  completed: boolean;
+  inputMode: "decimal" | "numeric";
+  "aria-label": string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  // Text that no longer matches (a copied value) gives way to the real number.
+  const typed = text !== null && (Number(text) || 0) === value ? text : null;
+  return (
+    <Input
+      {...props}
+      type="number"
+      min={0}
+      step="any"
+      placeholder="0"
+      value={typed ?? (value || "")}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => setText(null)}
+      onChange={(e) => {
+        setText(e.target.value);
+        onValueChange(Math.max(0, Number(e.target.value) || 0));
+      }}
+      className={cn(
+        SCROLL_CLEAR,
+        "h-11! rounded-xl! px-1! text-center text-[17px]! font-bold tabular-nums [appearance:textfield] placeholder:font-medium [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+        completed && "border-transparent! bg-transparent!",
+      )}
+    />
+  );
+}
 
 function emptySet(setNumber: number): SetEntry {
   return { setNumber, weightKg: 0, reps: 0, completed: false };
@@ -131,7 +180,16 @@ export function WorkoutBuilder({
   const [rest, setRest] = useState<RestTimer | null>(initial?.rest ?? null);
   const restSettings = useSettings().restTimer;
   const isGhostTap = useGhostTapGuard();
+  // Skipping closes the rest bar and uncovers the sets behind it.
+  const restSkippedAt = useRef(-Infinity);
+  const skipRest = () => {
+    restSkippedAt.current = performance.now();
+    setRest(null);
+  };
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const closePreview = useCallback(() => setPreviewId(null), []);
+  const previewExercise = previewId ? getExerciseById(previewId) : undefined;
   // Reorder mode is a deliberate, explicit state (not always-on dragging) so
   // normal scrolling and set-input interactions never fight a drag gesture on
   // mobile. Entered via the "סדר תרגילים" pill, exited via "סיום סידור".
@@ -297,6 +355,7 @@ export function WorkoutBuilder({
   const toggleSet = (exerciseId: string, set: SetEntry) => {
     // A double-tap on the button that opened the workout must not mark a set.
     if (isGhostTap()) return;
+    if (performance.now() - restSkippedAt.current < REST_SKIP_GUARD_MS) return;
     const setKey = `${exerciseId}:${set.setNumber}`;
     updateSet(exerciseId, set.setNumber, { completed: !set.completed });
     if (set.completed) {
@@ -564,9 +623,6 @@ export function WorkoutBuilder({
         const allDone = !isUnfinished(entry);
         const isActive = entry.exerciseId === activeId;
         const open = isOpen(entry.exerciseId);
-        const columns = previous
-          ? "grid-cols-[1.25rem_3.75rem_1fr_1fr_2.75rem_1.75rem]"
-          : "grid-cols-[1.25rem_1fr_1fr_2.75rem_1.75rem]";
 
         return (
           <section
@@ -588,85 +644,126 @@ export function WorkoutBuilder({
                   : "border-border",
             )}
           >
-            <button
-              type="button"
-              onClick={() => toggleExercise(entry)}
-              aria-expanded={open}
-              aria-label={`${open ? "הסתר" : "הצג"} סטים: ${exercise.nameHe}, ${doneSets} מתוך ${entry.sets.length} בוצעו`}
-              className="tap flex w-full items-center gap-3 p-3 text-start"
-            >
-              <ExerciseImage
-                imagePath={exercise.imagePath}
-                alt=""
-                muscleGroup={exercise.muscleGroup}
-                imageKey={exercise.imageKey}
-                sizes="44px"
-                className="h-11 w-11 shrink-0"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold leading-tight text-foreground">
-                  {exercise.nameHe}
+            <div className="flex items-center gap-1 p-2.5">
+              <button
+                type="button"
+                onClick={() => setPreviewId(entry.exerciseId)}
+                aria-label={`תמונה והוראות: ${exercise.nameHe}`}
+                aria-haspopup="dialog"
+                className="tap relative shrink-0 rounded-2xl"
+              >
+                <ExerciseImage
+                  imagePath={exercise.imagePath}
+                  alt=""
+                  muscleGroup={exercise.muscleGroup}
+                  imageKey={exercise.imageKey}
+                  sizes="56px"
+                  className="h-14 w-14"
+                />
+                <span className="absolute bottom-1 end-1 flex h-5 w-5 items-center justify-center rounded-lg bg-black/60 text-white">
+                  <ExpandIcon className="h-3 w-3" />
                 </span>
-                <span className="mt-0.5 block text-[12.5px] tabular-nums text-muted">
-                  <span className="font-semibold text-[color:var(--mg)]">
-                    {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleExercise(entry)}
+                aria-expanded={open}
+                aria-label={`${open ? "הסתר" : "הצג"} סטים: ${exercise.nameHe}, ${doneSets} מתוך ${entry.sets.length} בוצעו`}
+                className="tap flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-xl ps-2 pe-1 text-start"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-bold leading-tight text-foreground">
+                    {exercise.nameHe}
                   </span>
-                  {" · "}
-                  {doneSets}/{entry.sets.length} סטים
+                  <span className="mt-1 block text-[12.5px] tabular-nums text-muted">
+                    <span className="font-semibold text-[color:var(--mg)]">
+                      {MUSCLE_GROUP_LABELS[exercise.muscleGroup]}
+                    </span>
+                    {" · "}
+                    {doneSets}/{entry.sets.length} סטים
+                  </span>
                 </span>
-              </span>
-              {allDone && (
-                <span className="flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-emerald-600 dark:text-emerald-400">
-                  <CheckIcon className="h-4 w-4" /> הושלם
-                </span>
-              )}
-              <ChevronDownIcon
-                className={cn(
-                  "h-[18px] w-[18px] shrink-0 text-faint transition-transform",
-                  open && "rotate-180",
+                {allDone && (
+                  <span className="flex shrink-0 items-center gap-1 text-[12.5px] font-bold text-emerald-700 dark:text-emerald-400">
+                    <CheckIcon className="h-4 w-4" /> הושלם
+                  </span>
                 )}
-              />
-            </button>
+                <ChevronDownIcon
+                  className={cn(
+                    "h-[18px] w-[18px] shrink-0 text-muted transition-transform",
+                    open && "rotate-180",
+                  )}
+                />
+              </button>
+              {open && (
+                <ActionMenu
+                  label={`אפשרויות לתרגיל ${exercise.nameHe}`}
+                  actionLabel="הסרת תרגיל"
+                  onAction={() => removeExercise(entry.exerciseId)}
+                  className="tap flex h-11 w-9 items-center justify-center rounded-xl text-muted hover:text-foreground"
+                >
+                  <MoreIcon className="h-5 w-5" />
+                </ActionMenu>
+              )}
+            </div>
 
             {open && (
-              <div className="px-3 pb-3">
-                {previous && (
-                  <p className="mb-2 text-[12px] text-muted">
-                    ביצוע קודם: {formatHebrewDate(previous.date)}
-                  </p>
-                )}
+              <div className="px-2.5 pb-2.5">
+                <p className="mb-2.5 px-1 text-[12.5px] text-muted">
+                  {previous ? (
+                    <>
+                      אימון קודם:{" "}
+                      <span className="font-semibold text-foreground">
+                        {formatHebrewDate(previous.date)}
+                      </span>
+                    </>
+                  ) : (
+                    "אין עדיין ביצוע קודם לתרגיל הזה"
+                  )}
+                </p>
                 <div
                   aria-hidden="true"
                   className={cn(
-                    "grid items-center gap-1.5 text-center text-[11.5px] font-semibold text-muted",
-                    columns,
+                    SET_COLUMNS,
+                    "px-1 pb-1 text-center text-[12px] font-semibold text-muted",
                   )}
                 >
                   <span>סט</span>
-                  {previous && <span>העתק</span>}
+                  <span>קודם</span>
                   <span>ק&quot;ג</span>
                   <span>חזרות</span>
                   <span>בוצע</span>
-                  <span />
                 </div>
 
-                {entry.sets.map((set) => {
-                  // Matched by set number: a skipped set leaves a gap, not a shift.
-                  const last = previous?.sets.find((s) => s.setNumber === set.setNumber);
-                  return (
-                    <div
-                      key={set.setNumber}
-                      className={cn(
-                        "mt-1 grid items-center gap-1.5 rounded-xl py-0.5",
-                        columns,
-                        set.completed && "bg-[color:var(--mg-soft)]",
-                      )}
-                    >
-                      <span className="text-center text-[13px] font-bold tabular-nums text-muted">
-                        {set.setNumber}
-                      </span>
-                      {previous &&
-                        (last ? (
+                <div className="space-y-1">
+                  {entry.sets.map((set) => {
+                    // Matched by set number: a skipped set leaves a gap, not a shift.
+                    const last = previous?.sets.find((s) => s.setNumber === set.setNumber);
+                    return (
+                      <div
+                        key={set.setNumber}
+                        className={cn(
+                          SET_COLUMNS,
+                          "rounded-2xl p-1 transition-colors",
+                          set.completed && "bg-emerald-500/12",
+                        )}
+                      >
+                        <ActionMenu
+                          label={`אפשרויות לסט ${set.setNumber}`}
+                          actionLabel={`הסרת סט ${set.setNumber}`}
+                          onAction={() => removeSet(entry.exerciseId, set.setNumber)}
+                          align="start"
+                          className={cn(
+                            "tap flex h-11 w-full items-center justify-center gap-0.5 rounded-xl text-[15px] font-bold tabular-nums",
+                            set.completed
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-foreground",
+                          )}
+                        >
+                          {set.setNumber}
+                          <ChevronDownIcon className="h-3 w-3 opacity-60" />
+                        </ActionMenu>
+                        {last ? (
                           <button
                             type="button"
                             disabled={set.completed}
@@ -677,90 +774,61 @@ export function WorkoutBuilder({
                               })
                             }
                             aria-label={`העתק ביצוע קודם לסט ${set.setNumber}: ${last.weightKg} ק"ג, ${last.reps} חזרות`}
-                            className="tap h-11 rounded-xl border border-dashed border-border-strong text-[12.5px] font-bold tabular-nums text-[color:var(--mg)] disabled:border-transparent disabled:text-muted"
+                            className="tap h-11 rounded-xl bg-[color:var(--accent-strength-soft)] text-[13px] font-bold tabular-nums text-[color:var(--accent-strength)] disabled:bg-transparent disabled:font-semibold disabled:text-muted"
                           >
                             <span dir="ltr">{formatSetsSummary([last])}</span>
                           </button>
                         ) : (
-                          <span className="text-center text-muted">–</span>
-                        ))}
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        placeholder="0"
-                        aria-label={`משקל (ק"ג), סט ${set.setNumber}`}
-                        className={cn(
-                          SCROLL_CLEAR,
-                          "h-11! rounded-xl! px-1! text-center text-[16px]! font-semibold",
+                          <span className="text-center text-[15px] text-muted">
+                            <span aria-hidden="true">–</span>
+                            <span className="sr-only">אין ביצוע קודם</span>
+                          </span>
                         )}
-                        value={set.weightKg || ""}
-                        onChange={(e) =>
-                          updateSet(entry.exerciseId, set.setNumber, {
-                            weightKg: Number(e.target.value) || 0,
-                          })
-                        }
-                      />
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        placeholder="0"
-                        aria-label={`חזרות, סט ${set.setNumber}`}
-                        className={cn(
-                          SCROLL_CLEAR,
-                          "h-11! rounded-xl! px-1! text-center text-[16px]! font-semibold",
-                        )}
-                        value={set.reps || ""}
-                        onChange={(e) =>
-                          updateSet(entry.exerciseId, set.setNumber, {
-                            reps: Number(e.target.value) || 0,
-                          })
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleSet(entry.exerciseId, set)}
-                        aria-label="סימון סט כבוצע"
-                        aria-pressed={set.completed}
-                        className={cn(
-                          SCROLL_CLEAR,
-                          "tap flex h-11 w-11 items-center justify-center rounded-xl border",
-                          set.completed
-                            ? "border-transparent bg-[color:var(--mg)] text-[color:var(--accent-contrast)]"
-                            : "border-border-strong bg-surface text-muted",
-                        )}
-                      >
-                        <CheckIcon className="h-5 w-5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSet(entry.exerciseId, set.setNumber)}
-                        className="tap flex h-11 w-full items-center justify-center rounded-lg text-faint hover:text-red-500"
-                        aria-label="הסרת סט"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                    </div>
-                  );
-                })}
-
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => addSet(entry.exerciseId)}
-                    className="tap flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-surface-2 text-[13.5px] font-bold text-foreground"
-                  >
-                    <PlusIcon className="h-4 w-4" /> הוספת סט
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeExercise(entry.exerciseId)}
-                    className="tap flex h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-red-500"
-                  >
-                    <TrashIcon className="h-4 w-4" /> הסרת תרגיל
-                  </button>
+                        <SetInput
+                          inputMode="decimal"
+                          aria-label={`משקל (ק"ג), סט ${set.setNumber}`}
+                          completed={set.completed}
+                          value={set.weightKg}
+                          onValueChange={(weightKg) =>
+                            updateSet(entry.exerciseId, set.setNumber, { weightKg })
+                          }
+                        />
+                        <SetInput
+                          inputMode="numeric"
+                          aria-label={`חזרות, סט ${set.setNumber}`}
+                          completed={set.completed}
+                          value={set.reps}
+                          onValueChange={(reps) =>
+                            updateSet(entry.exerciseId, set.setNumber, { reps })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => toggleSet(entry.exerciseId, set)}
+                          aria-label="סימון סט כבוצע"
+                          aria-pressed={set.completed}
+                          className={cn(
+                            SCROLL_CLEAR,
+                            "tap flex h-11 w-11 items-center justify-center rounded-xl border",
+                            set.completed
+                              ? "border-transparent bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950"
+                              : "border-border-strong bg-surface text-muted",
+                          )}
+                        >
+                          <CheckIcon className="h-5 w-5" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => addSet(entry.exerciseId)}
+                  className="tap mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-surface-2 text-[14px] font-bold text-foreground"
+                >
+                  <PlusIcon className="h-4 w-4" /> הוספת סט
+                </button>
               </div>
             )}
           </section>
@@ -780,7 +848,16 @@ export function WorkoutBuilder({
       )}
 
       {canSave && (
-        <WorkoutDock rest={rest} onRestChange={setRest} onFinish={handleFinish} />
+        <WorkoutDock
+          rest={rest}
+          onRestChange={setRest}
+          onSkipRest={skipRest}
+          onFinish={handleFinish}
+        />
+      )}
+
+      {previewExercise && (
+        <ExercisePreview exercise={previewExercise} onClose={closePreview} />
       )}
 
       {pickerOpen && (

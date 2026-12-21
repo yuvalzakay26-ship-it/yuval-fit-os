@@ -614,3 +614,7 @@ export const PauseIcon = (p: IconProps) => base(<path d="M9 5v14M15 5v14" />, p)
 
 // Points left: "next" in the RTL interface.
 export const SkipIcon = (p: IconProps) => base(<path d="M18 6l-9 6 9 6zM6 6v12" />, p);
+
+// Three dots — opens a contextual menu.
+export const MoreIcon = (p: IconProps) =>
+  base(<path strokeWidth={2.6} d="M5 12h.01M12 12h.01M19 12h.01" />, p);

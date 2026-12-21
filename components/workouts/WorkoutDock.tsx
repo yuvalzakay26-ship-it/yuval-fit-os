@@ -50,9 +50,8 @@ function GuardedButton({
 }
 
 const TIMER_BUTTON =
-  "tap flex h-11 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-raised text-[14px] font-bold tabular-nums text-foreground disabled:opacity-40";
-const ROW_BUTTON =
-  "tap flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-bold text-foreground";
+  "tap flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[14px] font-bold tabular-nums disabled:opacity-40";
+const QUIET = "bg-surface-raised text-foreground";
 
 function Toggle({
   label,
@@ -82,12 +81,14 @@ function RestBar({
   sound,
   vibrate,
   onChange,
+  onSkip,
   onEnd,
 }: {
   rest: RestTimer;
   sound: boolean;
   vibrate: boolean;
   onChange: (rest: RestTimer | null) => void;
+  onSkip: () => void;
   onEnd: (endsAt: number) => void;
 }) {
   const now = useNow(250);
@@ -118,7 +119,7 @@ function RestBar({
     <section
       aria-label="טיימר מנוחה"
       className={cn(
-        "animate-fade-in mb-2 rounded-xl p-2",
+        "animate-fade-in mb-2 overflow-hidden rounded-xl",
         done ? "bg-emerald-500/10" : "bg-[color:var(--accent-strength-soft)]",
       )}
     >
@@ -128,21 +129,21 @@ function RestBar({
       {done ? (
         <p
           aria-hidden="true"
-          className="flex h-11 items-center justify-center gap-2 text-[15px] font-bold text-emerald-700 dark:text-emerald-400"
+          className="flex h-14 items-center justify-center gap-2 text-[15px] font-bold text-emerald-700 dark:text-emerald-400"
         >
           <CheckIcon className="h-5 w-5" /> המנוחה הסתיימה
         </p>
       ) : (
-        <div className="flex h-11 items-center gap-1.5">
-          <div className="me-auto ps-1">
-            <span className="block text-[12px] font-semibold leading-tight text-muted">
+        <div className="flex h-14 items-center gap-1.5 px-1.5">
+          <div className="me-auto ps-1.5">
+            <span className="block whitespace-nowrap text-[11.5px] font-semibold leading-none text-muted">
               {paused ? "מנוחה מושהית" : "מנוחה"}
             </span>
             <span
               role="timer"
               aria-label="זמן מנוחה"
               className={cn(
-                "block text-[24px] font-extrabold leading-tight tabular-nums",
+                "mt-0.5 block text-[28px] font-extrabold leading-none tabular-nums",
                 paused ? "text-muted" : "text-[color:var(--accent-strength)]",
               )}
             >
@@ -154,14 +155,17 @@ function RestBar({
             // Ending the rest is what "skip" is for.
             disabled={remaining <= REST_STEP_SECONDS * 1000}
             onClick={() => onChange(adjustRest(rest, -REST_STEP_SECONDS, Date.now()))}
-            className={TIMER_BUTTON}
+            className={cn(TIMER_BUTTON, QUIET)}
           >
             <span dir="ltr">−{REST_STEP_SECONDS}</span>
           </GuardedButton>
           <GuardedButton
             aria-label={paused ? "המשך מנוחה" : "השהה מנוחה"}
             onClick={() => onChange((paused ? resumeRest : pauseRest)(rest, Date.now()))}
-            className={TIMER_BUTTON}
+            className={cn(
+              TIMER_BUTTON,
+              "bg-[color:var(--accent-strength)] text-[color:var(--accent-contrast)]",
+            )}
           >
             {paused ? <PlayIcon className="h-5 w-5" /> : <PauseIcon className="h-5 w-5" />}
           </GuardedButton>
@@ -169,20 +173,27 @@ function RestBar({
             aria-label="הוסף 15 שניות"
             disabled={remaining >= MAX_REST_SECONDS * 1000}
             onClick={() => onChange(adjustRest(rest, REST_STEP_SECONDS, Date.now()))}
-            className={TIMER_BUTTON}
+            className={cn(TIMER_BUTTON, QUIET)}
           >
             <span dir="ltr">+{REST_STEP_SECONDS}</span>
+          </GuardedButton>
+          <GuardedButton
+            aria-label="דלג על מנוחה"
+            onClick={onSkip}
+            className={cn(TIMER_BUTTON, QUIET)}
+          >
+            <SkipIcon className="h-5 w-5" />
           </GuardedButton>
         </div>
       )}
       <div
         data-rest-progress
         aria-hidden="true"
-        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border"
+        className="h-1 bg-border"
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-300 ease-linear",
+            "h-full rounded-e-full transition-[width] duration-300 ease-linear",
             done
               ? "bg-emerald-500"
               : paused
@@ -206,10 +217,12 @@ function RestBar({
 export function WorkoutDock({
   rest,
   onRestChange,
+  onSkipRest,
   onFinish,
 }: {
   rest: RestTimer | null;
   onRestChange: (rest: RestTimer | null) => void;
+  onSkipRest: () => void;
   onFinish: () => void;
 }) {
   const settings = useSettings();
@@ -285,24 +298,14 @@ export function WorkoutDock({
           sound={sound}
           vibrate={vibrate}
           onChange={onRestChange}
+          onSkip={onSkipRest}
           onEnd={setEndedAt}
         />
       )}
 
-      <div className="flex items-center">
-        {resting ? (
+      <div className="flex items-center gap-1">
+        {!resting && (
           <GuardedButton
-            key="skip"
-            aria-label="דלג על מנוחה"
-            onClick={() => onRestChange(null)}
-            className={ROW_BUTTON}
-          >
-            <SkipIcon className="h-5 w-5 text-muted" />
-            דלג
-          </GuardedButton>
-        ) : (
-          <GuardedButton
-            key="settings"
             aria-label="הגדרות מנוחה"
             aria-expanded={configuring}
             onClick={() => {
@@ -318,7 +321,13 @@ export function WorkoutDock({
           type="button"
           onClick={onFinish}
           aria-label="סיים ושמור אימון"
-          className="tap ms-auto h-11 shrink-0 rounded-xl bg-[color:var(--accent-strength)] px-4 text-[14px] font-bold text-[color:var(--accent-contrast)]"
+          className={cn(
+            "tap h-11 flex-1 rounded-xl px-4 text-[14px] font-bold",
+            // During a rest the countdown leads.
+            resting
+              ? "bg-surface-2 text-foreground"
+              : "bg-[color:var(--accent-strength)] text-[color:var(--accent-contrast)]",
+          )}
         >
           סיים ושמור
         </button>

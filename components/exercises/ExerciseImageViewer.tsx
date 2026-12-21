@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import type { ExerciseVideo } from "@/lib/fitness-types";
@@ -12,6 +12,7 @@ import { ExerciseVideoButton } from "./ExerciseVideoButton";
 // crops with object-cover), this shows the complete image with object-contain.
 // Closes on the X button, a backdrop tap, or Escape; locks background scroll
 // while open. Rendered in a portal above the bottom nav (z-50 > nav's z-40).
+// `children` adds a scrollable details panel below the image.
 export function ExerciseImageViewer({
   imagePath,
   title,
@@ -19,15 +20,21 @@ export function ExerciseImageViewer({
   video,
   open,
   onClose,
+  fallback,
+  children,
 }: {
-  imagePath: string;
+  imagePath?: string;
   title: string;
   subtitle?: string;
   video?: ExerciseVideo;
   open: boolean;
   onClose: () => void;
+  /** Shown when there is no image or it fails to load. */
+  fallback?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [errored, setErrored] = useState(false);
 
   // Background scroll lock goes through the shared counter-based hook (active
   // only while open); this effect wires Escape-to-close and initial focus.
@@ -38,11 +45,20 @@ export function ExerciseImageViewer({
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKeyDown);
-    closeRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open, onClose]);
+
+  // Focus goes back to whatever opened the viewer, without moving the page.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement;
+    closeRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -78,7 +94,7 @@ export function ExerciseImageViewer({
             ref={closeRef}
             onClick={onClose}
             aria-label="סגור תמונה"
-            className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="tap flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
           >
             <XIcon className="h-5 w-5" />
           </button>
@@ -91,15 +107,29 @@ export function ExerciseImageViewer({
           indistinguishable from the backdrop. */}
       <div className="relative min-h-0 flex-1 px-3 pb-6">
         <div className="animate-zoom-in relative h-full w-full overflow-hidden rounded-3xl">
-          <Image
-            src={imagePath}
-            alt={title}
-            fill
-            sizes="100vw"
-            className="object-contain"
-          />
+          {imagePath && !errored ? (
+            <Image
+              src={imagePath}
+              alt={title}
+              fill
+              sizes="100vw"
+              className="object-contain"
+              onError={() => setErrored(true)}
+            />
+          ) : (
+            fallback
+          )}
         </div>
       </div>
+
+      {children && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="mx-auto max-h-[45%] w-full max-w-md shrink-0 overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-4"
+        >
+          {children}
+        </div>
+      )}
     </div>,
     document.body,
   );

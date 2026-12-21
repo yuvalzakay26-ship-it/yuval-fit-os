@@ -6,9 +6,18 @@ layouts in the older `ACTIVE_WORKOUT_*` docs. Reordering is unchanged.
 
 ## Sets
 
-The "העתק" column shows the previous performance (`lastPerformance`) of the set with
-the same number. Tapping it fills weight and reps and never marks the set as done.
-It is disabled on completed sets, and the column is absent for a first-time exercise.
+Five fixed columns: set, previous, kg, reps, done. "קודם" shows the last performance
+(`lastPerformance`, matched by exercise id) of the set with the same number, or a dash.
+Tapping it fills weight and reps and never marks the set as done. It is disabled on
+completed sets. The session date is above the table. Completed sets are always green,
+whatever the muscle group. Removing a set (tap its number) or an exercise ("⋯") goes
+through `ActionMenu`, so it takes two taps.
+
+## Exercise preview
+
+The thumbnail opens `ExercisePreview`: the full image with muscles, instructions and
+video link. It is an overlay over the mounted builder, so the timer, values and scroll
+position are untouched.
 
 ## Exercise navigation
 
@@ -27,8 +36,9 @@ Only timestamps are stored, so backgrounding or closing the app doesn't skew any
 - **Rest timer** (`lib/rest-timer.ts`): `rest` in the draft, holding `endsAt` while
   running or `pausedMs` while paused. A rest that ended while the app was closed is
   dropped. There is no notification while the app is in the background.
-- **Rest bar:** the dock shows no time while idle, only settings and finish. A rest adds a row above them with the countdown, progress, pause and ±15 s
-  (`adjustRest`: this rest only, not the preference). When it ends it says so for 4
+- **Rest bar:** the dock shows no time while idle, only settings and finish. A rest adds a
+  row above finish with the countdown, progress, pause, skip and ±15 s (`adjustRest`:
+  this rest only, not the preference). When it ends it says so for 4
   seconds and hides. The next set is scrolled clear of the taller dock.
 - **Start** is always automatic and has one call site, `toggleSet`: a filled set
   (weight or reps) going from unmarked to marked, including the last one listed,
@@ -36,7 +46,8 @@ Only timestamps are stored, so backgrounding or closing the app doesn't skew any
   to turn it off. Un-marking that set cancels the
   rest it started (`rest.forSet`). Taps within 400 ms of the screen or a rest
   control appearing are ignored (`useGhostTapGuard`): a double-tap that opened the
-  workout used to land on them.
+  workout used to land on them. Set marks are also ignored for 400 ms after
+  "skip", which uncovers the sets behind the bar, but never after a rest ends by itself.
 - **End alert** (`lib/rest-alert.ts`): a beep and, where supported, vibration, once per
   rest. It is skipped if the app was suspended and the rest ended over 5 seconds ago.
 - **Rest preferences:** `Settings.restTimer` (`seconds`, `sound`, `vibrate`).
