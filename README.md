@@ -1,7 +1,8 @@
 # Yuval Fit OS
 
-A clean, mobile-first personal fitness operating system for tracking workouts,
-exercises, sets/reps/weights, nutrition, macros, water and supplements. Built as
+A personal, mobile-first fitness operating system — publicly accessible with **no
+sign-in** — for tracking workouts, exercises, sets/reps/weights, nutrition, macros,
+water and supplements. All data stays in the visitor's own browser. Built as
 a PWA-style web app that can later become a native app via Capacitor.
 
 > **New here?** Start with **[docs/PROJECT_STATE.md](docs/PROJECT_STATE.md)** (what
@@ -13,7 +14,9 @@ a PWA-style web app that can later become a native app via Capacitor.
 
 - Next.js (App Router) + TypeScript
 - Tailwind CSS v4
-- Client-side `localStorage` for persistence (no backend, no auth)
+- Client-side `localStorage` for all fitness data (no cloud sync)
+- No authentication and no backend data store; Supabase is inactive. See
+  [docs/PUBLIC_ACCESS.md](docs/PUBLIC_ACCESS.md)
 - RTL Hebrew UI, English code/naming
 
 ## Screens
@@ -24,15 +27,11 @@ a PWA-style web app that can later become a native app via Capacitor.
 The bottom navigation keeps five daily tabs — **Today, Workouts, Nutrition,
 Progress, More** — and the **More** tab opens the System Hub (`/more`, מרכז
 מערכת), a premium hub that gathers all secondary tools (Exercises, Food Library,
-Water, Supplements, Learn, Settings, Backup, Lock) into module-coloured
+Water, Supplements, Learn, Settings, Backup) into module-coloured
 categories. See [docs/NAVIGATION_SYSTEM_HUB.md](docs/NAVIGATION_SYSTEM_HUB.md).
 
-Three gates wrap the app, in order: a per-session `Private Access` notice
-(informational only), an `Admin Access Code` gate (a **client-side** code gate —
-not real auth, no backend, no tracking; see
-[docs/ADMIN_ACCESS_GATE.md](docs/ADMIN_ACCESS_GATE.md)), and a first-visit
-`Welcome` screen. See [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md) for the full
-module + route map.
+The app opens directly on the dashboard — no login or access gate. See
+[docs/PUBLIC_ACCESS.md](docs/PUBLIC_ACCESS.md) and [docs/PROJECT_STATE.md](docs/PROJECT_STATE.md).
 
 The Learn screen (`/learn`, מרכז ידע) holds short card-based educational
 articles and a daily protein goal calculator (g/kg/day). It is reachable from

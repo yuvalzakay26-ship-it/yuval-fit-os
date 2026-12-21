@@ -13,20 +13,14 @@ import {
 } from "@/components/ui/icons";
 
 /**
- * App-level welcome gate. Renders the app and, until the welcome screen has been
- * seen, a premium full-screen intro overlay on top of it.
- *
- * The app shell is always mounted underneath so entering is instant (no remount)
- * and existing functionality / PWA / service-worker behaviour is untouched. The
- * overlay is server-rendered and hidden before first paint for returning users
- * via the `.welcome-seen` class set by WELCOME_INIT_SCRIPT.
+ * App-level welcome screen. Renders the app and, only when the intro was
+ * re-opened from Settings, a full-screen overlay on top of it. It is not an
+ * access gate: a new visitor lands directly on the dashboard (lib/welcome.ts).
  */
 export function WelcomeGate({ children }: { children: React.ReactNode }) {
   const seen = useWelcomeSeen();
   const pathname = usePathname();
-  // The public info pages (privacy / terms / AI disclaimer) are readable before
-  // login, so the first-visit intro must not cover them for a brand-new visitor.
-  // See lib/public-paths.ts — every other route keeps the intro as before.
+  // Never cover the info pages (lib/public-paths.ts).
   const isPublic = isPublicInfoPath(pathname);
   return (
     <>

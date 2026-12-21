@@ -20,32 +20,26 @@ npm run test:e2e   # Playwright e2e (first run: npx playwright install chromium)
 
 **Nutrition Photo Assist** (Phase 3.xx) adds an optional server-side vision
 feature for photo-first logging. It is **server-only** and **off by default**:
-set `NUTRITION_AI_API_KEY` (or `ANTHROPIC_API_KEY`) to enable it — never a
-`NEXT_PUBLIC_*` var. With no key the `סרוק צלחת` card stays **visible** in a calm
+it turns on only with **both** `NUTRITION_AI_ENABLED=1` and `NUTRITION_AI_API_KEY`
+(or `ANTHROPIC_API_KEY`) — never a `NEXT_PUBLIC_*` var — and even then a
+POST without a verified owner token is rejected (`lib/server/owner-auth.ts`; the
+public app never sends one). With no key the `סרוק צלחת` card stays **visible** in a calm
 "coming soon" (`בקרוב`) state but is fully inert (no upload, no analyze call), and
 manual/recent logging works normally; outside production it shows a small dev/admin
 helper line noting no AI key is wired yet. Because `/nutrition` is `force-dynamic`,
 adding a key later flips the card to active with no rebuild. For local UI work
 without a real key, set `NUTRITION_AI_MOCK=1` to get a deterministic mock draft (no
-network). `npm run test:e2e` builds once then runs two production servers from that
-build: **:3939** (`NUTRITION_AI_MOCK=1`) for the active card and **:3940** (no AI
-env) for the disabled card — `e2e/nutrition-photo.spec.ts` +
-`e2e/nutrition-photo-disabled.spec.ts`, wired in `playwright.config.ts`. The gate
-bypass (`NEXT_PUBLIC_BETA_DISABLE_GATE=1`) is baked at build time by
-`scripts/e2e.mjs` because `next start` inlines `NEXT_PUBLIC_*` vars. See
+network). `npm run test:e2e` builds once then runs three production servers from that
+build: **:3939** (`NUTRITION_AI_MOCK=1`) for the active card and **:3940** (a dummy key
+but no `NUTRITION_AI_ENABLED`) for the disabled card + direct-API rejection — `e2e/nutrition-photo.spec.ts` +
+`e2e/nutrition-photo-disabled.spec.ts`, wired in `playwright.config.ts`. **:3941** (switch on + dummy key) runs
+`e2e/public-access.spec.ts`. See
 [`NUTRITION_PHOTO_ASSIST.md`](NUTRITION_PHOTO_ASSIST.md).
 
 Requirements: Node 20+. The app's **fitness data** is client-only — nothing to
-configure for it. The **beta access system** (Phase 3.xx) adds Supabase Auth: it
-reads `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public anon
-key only — never the service-role key). The app **builds and runs with no env
-vars** — missing config fails closed in production and shows a dev setup screen
-locally. For local work without Supabase, set `NEXT_PUBLIC_BETA_DISABLE_GATE=1`
-(testing-only) to open the app. Unapproved users can self-serve via the **access
-request** flow (`בקש גישה` on the denied screen → `beta_access_requests` queue →
-admin approves in `/admin/beta`); the queue never grants access on its own —
-`beta_allowed_users` stays the source of truth. See
-[`BETA_ACCESS_SYSTEM.md`](BETA_ACCESS_SYSTEM.md) and `.env.local.example`.
+configure for it. The app is **public, with no authentication** and no cloud sync,
+and needs **no env vars**. See [`PUBLIC_ACCESS.md`](PUBLIC_ACCESS.md) and
+`.env.local.example`.
 
 > ⚠️ **This is not a stock Next.js.** APIs/conventions may differ from what you
 > remember. Before writing framework code, read the relevant guide under
@@ -56,12 +50,7 @@ admin approves in `/admin/beta`); the queue never grants access on its own —
 ```
 app/                    route segments (one folder per screen) + layout, manifest
 components/
-  access/               BetaAuthGate/BetaAccessDenied/BetaAccountSection (Supabase
-                        beta gate) + BetaWelcomeNotice (friendly beta greeting) +
-                        legacy PrivateAccessNotice & AdminAccessCodeGate (kept as
-                        references, NOT in the gate chain)
-  admin/                BetaAdminView (the /admin/beta panel — admin-only, RLS-guarded)
-  welcome/              WelcomeGate
+  welcome/              WelcomeGate (intro screen, opened from Settings)
   layout/               AppShell, Header, BottomNav, ScrollToTop, nav-items
   today/ workouts/ exercises/ nutrition/ water/ supplements/ progress/ settings/
   ui/                   primitives (Card, Button, Field, Badge, icons, ProgressRing…)
@@ -75,13 +64,9 @@ lib/
   today.ts              Today daily-completion + deterministic next-action (pure)
   progress-insights.ts  Progress weekly hero / insight cards / 7-day activity / PRs (pure)
   backup.ts             Local JSON backup/restore: build/validate/preview/restore + meta (mostly pure)
-  welcome.ts            welcome gate state + init script
-  beta-welcome.ts       beta welcome notice state + init script
-  private-access.ts     legacy private-access gate state (unused in chain)
-  admin-access.ts       legacy admin access-code gate state (dev fallback, unused in chain)
-  supabase/client.ts    browser Supabase client + isSupabaseConfigured() (anon key only)
-  beta-access.ts        beta auth/session hooks + approved-email + admin checks + admin CRUD
-                        + access-request queue (submit/list/approve/reject)
+  welcome.ts            welcome screen state
+  supabase/client.ts    INACTIVE Supabase client (not imported anywhere)
+  server/owner-auth.ts  SERVER-ONLY fail-closed lock on the disabled AI route
   seed-exercises.ts     133-exercise library + Hebrew labels
   seed-templates.ts     starter workout templates
   food-library.ts       static food catalogue
@@ -108,7 +93,7 @@ docs/                   feature docs + this guide + PROJECT_STATE.md
   4. Documenting the key in [`PROJECT_STATE.md` §4](PROJECT_STATE.md) and wiring a
      reset path (it is cleared automatically by `resetAll` if it is in `KEYS`).
 - **Ephemeral / single-slot state can own its own module** (outside `STORAGE_KEYS`)
-  when it is not "saved data" — e.g. the gates (`lib/welcome.ts`) and the
+  when it is not "saved data" — e.g. the welcome flag (`lib/welcome.ts`) and the
   active-workout **draft** (`lib/active-workout-draft.ts`, key
   `yfos:active-workout-draft:v1`). The draft is a recoverable in-progress slot,
   deliberately separate from workout history (`yfos:workouts`); it auto-saves on
@@ -133,23 +118,16 @@ docs/                   feature docs + this guide + PROJECT_STATE.md
 - **Never read `localStorage` during render without the `isBrowser()` guard** and a
   stable server snapshot — this is what keeps hydration clean.
 
-## 4. Gate / welcome behavior
+## 4. Entry / welcome behavior
 
-The gates wrap the app in `app/layout.tsx`, highest z-index seen first
-(`BetaAuthGate → BetaWelcomeNotice → WelcomeGate → AppShell`):
+There is no access gate. `app/layout.tsx` nests `WelcomeGate → AppShell`, and a new
+visitor lands directly on the dashboard. See [`PUBLIC_ACCESS.md`](PUBLIC_ACCESS.md).
 
-- **Beta Auth Gate** — the REAL access boundary (Supabase login + approved-email
-  gate, or a local guest session). See `docs/BETA_ACCESS_SYSTEM.md`.
-- **Beta Welcome Notice** — `localStorage` key `yfos:beta-welcome-seen:v1`. A
-  warm one-time "welcome to the beta" greeting shown only AFTER the access gate
-  lets a user (approved or guest) in. Informational only (no password/auth);
-  fails open. Replaced the old `PrivateAccessNotice` (kept in the repo as a
-  reference, no longer mounted). See `docs/BETA_WELCOME_NOTICE.md`.
-- **Welcome screen** — `localStorage` key `yfos:welcome-seen:v1`. Shown once, then
-  re-showable from Settings. Fails open.
+- **Welcome screen** — `localStorage` key `yfos:welcome-seen:v1`. Shown only when
+  re-opened from Settings (`"0"`); missing or `"1"` means hidden. Fails open.
+- **Profile prompt** — optional, once per session, never on the dashboard.
 
-Each exposes a pre-paint init script injected in `<head>` that toggles a class on
-`<html>` so returning users never flash the overlay.
+Both use "hidden" as their SSR snapshot, so neither can flash on load.
 
 ## 5. Theme
 
@@ -185,8 +163,6 @@ Useful entry points:
 | `qa/qa.mjs` | Broad mobile sweep: overflow, bottom-nav clearance, real flows, light+dark shots |
 | `qa/check360.mjs` | 360px-width pass across routes |
 | `qa/console-check.mjs` | Asserts no console errors across routes |
-| `qa/beta-welcome-check.mjs` | Beta Welcome Notice: granted user sees it once, copy/contact/WhatsApp, persistence, reset, non-granted never sees it |
-| `qa/admin-access-check.mjs` | Admin access-code gate: wrong/correct code, persistence, Settings lock |
 | `qa/welcome-check.mjs` | Welcome screen + persistence + reset |
 | `qa/today-dashboard-check.mjs` | Today dashboard: completion ratio (`0/3` empty, `3/4` rich), next-action card, optional supplements, 360/390 + dark |
 | `scripts/qa-today-command-center.mjs` | Today **command-center polish**: fresh user is short/non-repetitive (water is the only Next Action, no duplicate full water card, no dominating supplements empty state), active-workout draft `אימון בתהליך` resume card and a **live gym visit** both sit above the `מבט מהיר` strip (live gym suppresses the idle `נוכחות במכון` section), engaged-user water+supplements cards return, quick actions navigate; 360/390 × light/dark, no overflow/console errors (`:3100`) |
@@ -212,32 +188,22 @@ Useful entry points:
 | `scripts/qa-gym-check-in.mjs` | Gym check-in/out (`:3334`): empty state, check-in + live timer + reload persistence, check-out (saves visit, clears active, worded duration + entry/exit labels + no-linked-workout copy), confirm-gated delete of open/saved visits, long-open forgot warning (no auto-close), prominent Today card (idle status + live `אתה במכון עכשיו`) → `/gym` history, **same-day re-entry guard** (confirm; cancel does nothing; confirm → 2nd visit), **active-visit guard** (no check-in while open), **workout linking** (same-day workout snapshotted; history intact), **old-data compat** (no `workouts` field → no-linked copy, no crash), Progress gym stats, backup export+restore of `gymVisits`/`activeGymVisit` without altering workouts, 360/390 + light/dark, no console errors |
 | `scripts/qa-backup-restore.mjs` | Backup & Restore: export JSON shape + gate/admin exclusions + `lastExportedAt`, invalid/wrong-app/unsupported-version rejection, counts preview + confirm gate, full seed→clear→restore (data reappears, admin/gate untouched), Settings + System Hub `/backup` links, friendly empty state, 360/390 overflow, light+dark, no console errors (`:3333`) |
 
-### Seeding the gates in QA
+### Seeding overlays in QA
 
-QA runs against a server built with `NEXT_PUBLIC_BETA_DISABLE_GATE=1` (the
-documented testing seam) so the **Beta Auth Gate** is bypassed and app screens
-are reachable without a live Supabase project. In that mode the **Beta Welcome
-Notice** greets only when a local guest session is seeded, so feature-test
-scripts reach app screens unobstructed. Scripts should still pre-seed the
-welcome flag before asserting inner UI, via an init script:
+Nothing has to be bypassed to reach a screen. On non-dashboard routes the optional
+profile prompt can cover the page when no profile exists, so pre-dismiss it:
 
 ```js
 await page.addInitScript(() => {
   try {
-    localStorage.setItem("yfos:welcome-seen:v1", "1");
-    localStorage.setItem("yfos:admin-access-granted:v1", "1");
-    // (legacy no-op, harmless to leave in older scripts:)
-    // sessionStorage.setItem("yfos:private-access-notice-accepted:session", "1");
+    sessionStorage.setItem("yfos:profile-onboarding-dismissed-session:v1", "1");
   } catch {}
 });
 ```
 
-`qa/nutrition-helpers.mjs` (`seedAndResetNutrition`) already seeds the welcome
-flag and is the reference pattern. Reuse the exact key strings — they are the
-contract from `lib/welcome.ts` / `lib/admin-access.ts`. The dedicated
-`qa/beta-welcome-check.mjs` deliberately leaves `yfos:beta-welcome-seen:v1`
-**clean** and seeds a guest session so it can exercise the notice itself; the
-dedicated `qa/admin-access-check.mjs` likewise does NOT seed the admin key.
+`e2e/fixtures.ts` (`seedWelcomeSeen`) does this. Older `qa/` and `scripts/qa-*`
+scripts predate it and may need the line added; the retired gate keys they set are
+harmless no-ops.
 
 **Seed date-keyed data with the LOCAL ISO date, not UTC.** Water logs and
 supplement-logs are keyed/filtered by `lib/utils` `toISODate` (local
@@ -263,9 +229,9 @@ the same way the app does — this was the long-standing `today-dashboard-check`
    See [`NAVIGATION_SYSTEM_HUB.md`](NAVIGATION_SYSTEM_HUB.md).
 6. **Reset & docs** — wire a reset path, document the new key in
    `PROJECT_STATE.md §4`, and add a feature doc under `docs/`.
-7. **Respect the boundaries** in `PROJECT_STATE.md §8` — no backend/auth/AI, no
-   medical advice, no inferred nutrition, no supplement recommendations.
-8. **QA** — add a Playwright check that seeds the gates (§6) and asserts no
+7. **Respect the boundaries** in `PROJECT_STATE.md §8` — no new backend/auth/AI or
+   cloud sync without an explicit phase, no medical advice, no inferred nutrition, no supplement recommendations.
+8. **QA** — add a Playwright check that seeds the overlays (§6) and asserts no
    console errors and no horizontal overflow at phone widths.
 
 ## 8. Conventions

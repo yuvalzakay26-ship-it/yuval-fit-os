@@ -2,7 +2,6 @@ import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { RouteTransition } from "./RouteTransition";
 import { ScrollToTop } from "./ScrollToTop";
-import { GuestModeBanner } from "@/components/access/GuestModeBanner";
 import { WaterGoalCelebrationOverlay } from "@/components/water/WaterGoalCelebrationOverlay";
 import { SupplementTakenCelebrationOverlay } from "@/components/supplements/SupplementTakenCelebrationOverlay";
 import { ProteinGoalCelebrationOverlay } from "@/components/nutrition/ProteinGoalCelebrationOverlay";
@@ -16,7 +15,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Header />
-      <GuestModeBanner />
       <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6">
         <RouteTransition>{children}</RouteTransition>
       </main>

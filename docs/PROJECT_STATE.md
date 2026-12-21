@@ -4,7 +4,21 @@
 > must not be broken. **New agents should read this first**, then
 > [`DEVELOPER_GUIDE.md`](DEVELOPER_GUIDE.md) for how to run, test and extend it.
 >
-> Last reviewed: **Personal Profile V5 — Premium visual onboarding** (an
+> **CURRENT SCOPE — Public access, no authentication (2026-12-21).** Fit OS remains
+> a personal project, but the app is **publicly accessible without sign-in for
+> now** and opens directly on the dashboard. This supersedes the Phase 1
+> "owner-only" direction (built locally, never shipped). Removed: every sign-in /
+> password-recovery / access gate, plus Google OAuth, guest mode, beta welcome,
+> access requests, `/admin/beta`, the legacy access code and the public
+> phone/WhatsApp contact. Supabase auth and cloud sync are **inactive** (the app
+> makes no Supabase request); the AI nutrition endpoint is **disabled** and rejects
+> anonymous requests even if switched on. The service worker never caches `/api/*`
+> or authorized requests (`yfos-cache-v2`). Fitness data, storage keys, backup and
+> RTL/PWA behaviour are unchanged. See [`PUBLIC_ACCESS.md`](PUBLIC_ACCESS.md).
+> **Entries below this note are history**; where they mention beta/guest/admin/
+> Google they describe removed behaviour.
+>
+> Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the
 > beta-welcome order, or the workout recommendation). The wizard is now a premium
@@ -473,7 +487,7 @@
 > → [`TODAY_COMMAND_CENTER_POLISH.md`](TODAY_COMMAND_CENTER_POLISH.md) +
 > [`TODAY_CLARITY_PASS.md`](TODAY_CLARITY_PASS.md)), and the deprecated
 > [`PRIVATE_ACCESS_NOTICE.md`](archive/PRIVATE_ACCESS_NOTICE.md) (removed from the
-> gate chain → [`BETA_WELCOME_NOTICE.md`](BETA_WELCOME_NOTICE.md)). Each moved doc
+> gate chain → [`BETA_WELCOME_NOTICE.md`](archive/BETA_WELCOME_NOTICE.md)). Each moved doc
 > got a short "archived / historical" header and its internal links were fixed for
 > the new depth; the one inbound link (`BETA_WELCOME_NOTICE.md`) was repointed.
 > A new [`archive/README.md`](archive/README.md) explains that **`PROJECT_STATE.md`
@@ -645,7 +659,7 @@
 > nothing) + updated `e2e/profile-onboarding.spec.ts` (session keys, beta-open
 > ordering, fresh-session re-show). See
 > [`PERSONAL_PROFILE_V1.md`](PERSONAL_PROFILE_V1.md) ("V3 — Entry flow") and
-> [`BETA_WELCOME_NOTICE.md`](BETA_WELCOME_NOTICE.md).)
+> [`BETA_WELCOME_NOTICE.md`](archive/BETA_WELCOME_NOTICE.md).)
 > Prior: Phase 4.1 (**Personal Profile Onboarding V2**: makes the personal
 > training profile an active first-entry experience instead of only a passive page,
 > and expands it additively. (1) **Optional one-time onboarding prompt**
@@ -863,7 +877,7 @@
 > browser uses only the public anon key; no service-role key. **No fitness data
 > moved to the cloud** — only request/access metadata lives in Supabase. Rerun the
 > SQL to upgrade existing installs (`create table if not exists` + safe
-> `drop/create policy`). See [`BETA_ACCESS_SYSTEM.md`](BETA_ACCESS_SYSTEM.md).)
+> `drop/create policy`). See [`BETA_ACCESS_SYSTEM.md`](archive/BETA_ACCESS_SYSTEM.md).)
 > Prior: Phase 3.xx (**Today Product Clarity Pass — Part 3**: a hierarchy
 > pass on the Today command area, presentation/copy only. (1) **What is live now
 > leads** — an active gym visit and/or in-progress workout draft are reordered
@@ -959,9 +973,9 @@
 > `yfos:beta-welcome-seen:v1`) shown once AFTER the real access gate lets a user
 > (approved or guest) in. Access is now controlled by login + approved emails, so
 > the onboarding message welcomes testers and shares Yuval's contact
-> (053-333-9341 / wa.me/972533339341) instead of warning about sharing links. No
+> (<removed phone> / wa.me/<removed phone>) instead of warning about sharing links. No
 > auth/security/database/user-data schema changed. See
-> [`BETA_WELCOME_NOTICE.md`](BETA_WELCOME_NOTICE.md).)
+> [`BETA_WELCOME_NOTICE.md`](archive/BETA_WELCOME_NOTICE.md).)
 > Prior: Phase 3.xx (**Beta Access System**: real access control. A new
 > Supabase-Auth gate (`components/access/BetaAuthGate.tsx`, z-108) is now the REAL
 > beta boundary — a user must sign in (Google / email magic link) **and** be on the
@@ -975,11 +989,11 @@
 > — missing config fails **closed** in production (and shows a dev setup screen
 > with a continue button locally); `NEXT_PUBLIC_BETA_DISABLE_GATE=1` is a
 > testing-only seam. Sign-out (Settings) offers keep-or-clear local data. The
-> legacy client-side admin code gate (`yuvalzakay123`) was removed from the
+> legacy client-side admin code gate (`<removed access code>`) was removed from the
 > production chain (files kept as a dev fallback). **No fitness data moved to the
 > cloud** — workouts/nutrition/water/supplements/gym/backup all stay
 > localStorage-only; no schema/storage/route/nav regressions. Added dependency:
-> `@supabase/supabase-js`. See [`BETA_ACCESS_SYSTEM.md`](BETA_ACCESS_SYSTEM.md).)
+> `@supabase/supabase-js`. See [`BETA_ACCESS_SYSTEM.md`](archive/BETA_ACCESS_SYSTEM.md).)
 > Prior: Phase 3.xx (Today **command-center polish**: a UI/UX hierarchy +
 > compactness pass that de-duplicates Today's CTAs and sharpens the top-down
 > order. A new **active-state slot** sits directly under the Next Action card: a
@@ -1149,15 +1163,19 @@
 
 ## 1. What it is
 
-A personal, mobile-first fitness operating system for one user (Hebrew RTL UI,
-English code). It tracks workouts, exercises, nutrition, water and supplements,
-plus a small knowledge center. It is a Next.js (App Router) PWA with **no
-backend** — all data lives in the browser under `yfos:*` storage keys.
+A personal, publicly accessible (no sign-in), mobile-first fitness operating system
+(Hebrew RTL UI, English code). It tracks workouts, exercises, nutrition, water
+and supplements, plus a small knowledge center. It is a Next.js (App Router) PWA;
+all **fitness data** lives in the browser under `yfos:*` storage keys.
 
 - **UI language:** Hebrew, right-to-left (`<html lang="he" dir="rtl">`).
 - **Code language:** English (types, functions, comments).
-- **Persistence:** `localStorage` + one `sessionStorage` key. No server, no auth,
-  no database, no cloud sync, no AI, no external runtime APIs.
+- **Persistence:** fitness data in `localStorage` (+ `sessionStorage` UI flags).
+  **No cloud sync** of fitness data.
+- **Auth:** none — the app is public. Supabase is inactive. See
+  [`PUBLIC_ACCESS.md`](PUBLIC_ACCESS.md).
+- **Server:** one route, `/api/nutrition/analyze-photo` — AI photo assist,
+  **disabled**; anonymous requests are rejected even if it is switched on.
 - **Theme:** light / dark only (the old "system" mode was removed in Phase 3.xx
   — the user has full control), applied pre-paint to avoid flashes. See
   [`SETTINGS_CONTROL_CENTER.md`](SETTINGS_CONTROL_CENTER.md).
@@ -1185,10 +1203,7 @@ backend** — all data lives in the browser under `yfos:*` storage keys.
 | Settings | Premium "control center": appearance (light/dark only), daily goals, water shortcuts, data & storage (incl. a Backup & Restore card), access & privacy, separated sensitive actions, system info | `components/settings/SettingsView.tsx`, `docs/SETTINGS_CONTROL_CENTER.md` |
 | Backup & Restore | Local JSON export/import of all Fit OS data: Blob download (+ copy/paste fallback), validated import with counts preview + confirm, last-backup status. No backend/auth/cloud/encryption | `components/backup/BackupView.tsx`, `lib/backup.ts`, `docs/BACKUP_RESTORE.md` |
 | Learn (Knowledge Center) | Card-based Hebrew articles + protein calculator | `app/learn/*`, `lib/knowledge-content.ts`, `lib/protein.ts` |
-| Welcome screen | First-visit intro (gate) | `components/welcome/WelcomeGate.tsx`, `lib/welcome.ts` |
-| Beta Welcome Notice | Per-session friendly beta greeting after the access gate — shown on every app entry, before the profile prompt (gate) | `components/access/BetaWelcomeNotice.tsx`, `lib/beta-welcome.ts`, `docs/BETA_WELCOME_NOTICE.md` |
-| Private Access Notice | _Removed from the active flow_ — superseded by the Beta Welcome Notice; files kept only as a reference | `components/access/PrivateAccessNotice.tsx`, `lib/private-access.ts` |
-| Admin Access Code Gate | Client-side access-code gate (not real auth) | `components/access/AdminAccessCodeGate.tsx`, `lib/admin-access.ts`, `docs/ADMIN_ACCESS_GATE.md` |
+| Welcome screen | Intro screen, opened from Settings only | `components/welcome/WelcomeGate.tsx`, `lib/welcome.ts` |
 | PWA | Installable app shell + service worker | `app/manifest.ts`, `components/ServiceWorkerRegister.tsx`, `public/sw.js` |
 
 ## 3. Main routes
@@ -1250,11 +1265,8 @@ existing user data is bound to them. See §5 for reset behavior.
 
 | Key | Type | Purpose | Owner |
 | --- | --- | --- | --- |
-| `yfos:welcome-seen:v1` | localStorage | First-visit welcome screen seen flag (`"1"`) | `lib/welcome.ts` |
-| `yfos:beta-welcome-seen-session:v1` | **sessionStorage** | Beta welcome notice seen **this session** (`"1"`) — V3 per-session gate; greets on every app entry after the access gate | `lib/beta-welcome.ts` |
-| `yfos:beta-welcome-seen:v1` | localStorage | _Legacy_ permanent beta-welcome flag — retained, **no longer read** (superseded by the session key above in V3) | `lib/beta-welcome.ts` |
-| `yfos:private-access-notice-accepted:session` | **sessionStorage** | _Defunct_ — old private-access notice flag, no longer read (notice removed from the flow) | `lib/private-access.ts` |
-| `yfos:admin-access-granted:v1` | localStorage | Admin access-code gate unlocked on this device (`"1"`) | `lib/admin-access.ts` |
+| `yfos:welcome-seen:v1` | localStorage | Welcome screen flag: `"0"` = re-opened from Settings; `"1"` or missing = hidden | `lib/welcome.ts` |
+| `yfos:beta-welcome-seen-session:v1`, `yfos:beta-welcome-seen:v1`, `yfos:private-access-notice-accepted:session`, `yfos:admin-access-granted:v1`, `yuval-fit-os:guest-session:v1` | — | _Retired_ — no longer read or written, never deleted (may linger on old devices; harmless). Same for old Supabase `sb-*` session keys | — |
 | `yfos:active-workout-draft:v1` | localStorage | **Single** in-progress active-workout draft (auto-saved). NOT history — separate from `yfos:workouts`; cleared on final save / explicit discard | `lib/active-workout-draft.ts` |
 | `yfos:gym-visits:v1` | localStorage | Gym **attendance** history (`GymVisit[]`). Separate from `yfos:workouts` — being at the gym, not training. Each visit may carry an optional, additive `workouts?` display-only snapshot (no format/version change). Included in backups; cleared by `resetAll` | `lib/gym-attendance.ts` |
 | `yfos:active-gym-visit:v1` | localStorage | **Single** open gym visit (`startedAt` only; the timer is derived). Closed into history on check-out, removed on discard. Included in backups; cleared by `resetAll` | `lib/gym-attendance.ts` |
@@ -1269,25 +1281,21 @@ existing user data is bound to them. See §5 for reset behavior.
 > saved workout. See [`ACTIVE_WORKOUT_DRAFT_AUTOSAVE.md`](ACTIVE_WORKOUT_DRAFT_AUTOSAVE.md).
 >
 > The theme has **no separate key** — it is a field inside `yfos:settings`. The
-> pre-paint `THEME_INIT_SCRIPT` reads `yfos:settings` directly. The three gates
-> use pre-paint init scripts that toggle `.welcome-seen` /
-> `.beta-welcome-seen` / `.admin-access-granted` on `<html>` so returning
-> users never see a flash.
+> pre-paint `THEME_INIT_SCRIPT` reads `yfos:settings` directly. The welcome
+> screen needs none: it is hidden in the server HTML.
 
 ## 5. Reset behavior
 
 | Action (Settings) | What it clears | What it preserves |
 | --- | --- | --- |
-| **Reset all data** (`resetAll`) | All 9 `STORAGE_KEYS` data keys, incl. `yfos:settings` (theme returns to the default `light`), **plus** the gym keys (`yfos:gym-visits:v1`, `yfos:active-gym-visit:v1`) via `clearAllGymData()` **and** the personal profile (`yfos:personal-profile:v1`) via `clearPersonalProfile()` | All gate flags (`welcome-seen`, `beta-welcome-seen`, `admin-access`) — gates are not "data" |
+| **Reset all data** (`resetAll`) | All 9 `STORAGE_KEYS` data keys, incl. `yfos:settings` (theme returns to the default `light`), **plus** the gym keys (`yfos:gym-visits:v1`, `yfos:active-gym-visit:v1`) via `clearAllGymData()` **and** the personal profile (`yfos:personal-profile:v1`) via `clearPersonalProfile()` | The `welcome-seen` flag — it is not "data" |
 | Reset personal profile (`clearPersonalProfile`) | `yfos:personal-profile:v1` only | All other modules |
 | Reset saved food values | `yfos:saved-food-values:v1` only | Food logs, favorites |
 | Reset favorite foods | `yfos:favorite-foods:v1` only | Food logs, saved values |
 | Reset supplements | `yfos:supplements:v1` (deleting a supplement also drops its logs) | Other modules |
 | Reset supplement log | `yfos:supplement-logs:v1` only | The supplement catalogue |
 | Reset water day | One date inside `yfos:water-logs:v1` | All other days |
-| Show welcome again (`resetWelcome`) | `yfos:welcome-seen:v1` only | All real data |
-| Show beta notice again (`resetBetaWelcome`) | `yfos:beta-welcome-seen-session:v1` only (session flag) | All real data |
-| Lock system — "נעל מערכת" (`resetAdminAccess`) | `yfos:admin-access-granted:v1` only — re-shows the access-code gate | All real data |
+| Show welcome again (`resetWelcome`) | Nothing — sets `yfos:welcome-seen:v1` to `"0"` | All real data |
 
 `resetAll` deliberately does **not** clear the gate flags, and the gate resets
 deliberately do **not** touch user data. Keep these concerns separate.
@@ -1321,18 +1329,15 @@ deliberately do **not** touch user data. Keep these concerns separate.
   deterministic next-action logic; `lib/progress-insights.ts` adds the Progress
   weekly hero / insight cards / 7-day activity / personal records. Both are
   deterministic, no AI, no advice.
-- **Gates (`lib/welcome.ts`, `lib/beta-welcome.ts`, `lib/admin-access.ts`)**
-  mirror that same `useSyncExternalStore` shape and expose pre-paint init
-  scripts. The admin gate fails **closed** (storage hiccup keeps it up); the
-  other two fail open.
+- **Welcome (`lib/welcome.ts`)** is hidden in the server HTML and fails open. There
+  is no auth layer; `lib/server/owner-auth.ts` only locks the disabled AI route.
 - **Theme (`components/ThemeProvider.tsx`)** supports only `light`/`dark` and
   toggles `.dark` on `<html>`; the saved value lives in settings. A legacy
   `theme: "system"` (or any unknown value) is sanitized to `light` on read
   (`sanitizeTheme` in `lib/storage.ts`) — never crashing, never re-persisting
   `system`, and matching the pre-paint `THEME_INIT_SCRIPT` so there is no flash.
-- The `<head>` init scripts (theme + welcome + beta-welcome) run before paint to
-  prevent flashes; `RootLayout` nests
-  `BetaAuthGate → BetaWelcomeNotice → WelcomeGate → AppShell`.
+- The `<head>` theme init script runs before paint to prevent flashes;
+  `RootLayout` nests `WelcomeGate → AppShell`.
 
 ## 8. Product boundaries — what must NOT be broken
 
@@ -1344,14 +1349,14 @@ deliberately do **not** touch user data. Keep these concerns separate.
   external databases. Saved values and favorites never auto-fill macros.
 - **Exercise videos are external demonstrations** (YouTube links, never embedded
   or hosted) — not medical or physical-therapy advice.
-- **The Private Access Notice is informational only** — not authentication, no
-  password, no backend check, no tracking. Fails open if storage is unavailable.
-- **The Admin Access Code Gate is a client-side code gate** — not real auth, no
-  backend check, no device detection, no tracking. The code lives in the bundle
-  and is not a secret. Fails closed if storage is unavailable. See
-  `docs/ADMIN_ACCESS_GATE.md`.
-- **The Welcome screen is a first-visit intro** — not a gate that protects data.
-- **No backend / auth / database / cloud sync / AI / external APIs** currently.
+- **Personal project, public access.** No accounts, registration, admin UI or
+  multi-user features, and never a public API or shared store holding personal
+  data. Re-adding authentication needs an explicit decision (`PUBLIC_ACCESS.md`).
+- **No secrets or personal contact details in the codebase** (the
+  GitHub repository is public, and its older history predates this rule).
+- **The Welcome screen is an optional intro** — never a gate, never shown on open.
+- **No cloud sync of fitness data** and no new backend/AI/external APIs without an
+  explicit phase. The AI photo endpoint stays **disabled** unless explicitly approved.
 - Storage keys, exercise ids, exercise images, food data/images and supplement
   safety copy are stable contracts — do not change them in breaking ways.
 
@@ -1413,11 +1418,11 @@ Where to look, and in what order. **Start here, then the developer guide.**
   `PROTEIN_GOAL_CELEBRATION`, Workouts (`WORKOUTS_CLARITY_PASS`,
   `ACTIVE_WORKOUT_*`), `GYM_CHECK_IN`, `PROGRESS_INSIGHTS_UPGRADE`,
   `PERSONAL_PROFILE_V1`, `NAVIGATION_SYSTEM_HUB`, `SETTINGS_CONTROL_CENTER`,
-  `BETA_WELCOME_NOTICE`, `PWA`, `UI_POLISH_PHASE_3_21_1`.
+  `PWA`, `UI_POLISH_PHASE_3_21_1`.
 
 - **Technical / contract docs** — must stay accurate; some are referenced by code:
-  `BACKUP_RESTORE` (export/import contract), `BETA_ACCESS_SYSTEM` (Supabase + RLS),
-  `PRIVACY_TERMS_AI_DISCLAIMER` (legal pages), `ADMIN_ACCESS_GATE` (legacy gate),
+  `BACKUP_RESTORE` (export/import contract), `PUBLIC_ACCESS` (no auth, where data lives — read first for access),
+  `PRIVACY_TERMS_AI_DISCLAIMER` (legal pages),
   `EXERCISE_VIDEO_LINKS` (+ `EXERCISE_VIDEO_LINKS_AUDIT`),
   `EXERCISE_MEDIA_IMPORT` & `FOOD_MEDIA_IMPORT` (one-time import processes —
   still pointed at by `.gitignore` / `lib/food-library.ts`), `PHONE_INSTALL_QA`.

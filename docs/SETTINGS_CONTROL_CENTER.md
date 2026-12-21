@@ -83,7 +83,7 @@ The access screens are reminders that the system is private and for authorized
 use only. The copy must **not** claim device detection, tracking, monitoring,
 identity awareness, or real backend security. Allowed framing: client-side
 access gate, local access code, private notice, authorized use only, data stays
-on this device. See `docs/ADMIN_ACCESS_GATE.md`.
+on this device. See `docs/archive/ADMIN_ACCESS_GATE.md`.
 
 ## QA
 

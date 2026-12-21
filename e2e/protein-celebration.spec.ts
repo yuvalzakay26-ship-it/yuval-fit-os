@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen, todayISO } from "./fixtures";
 
 // QA for the app-wide "protein goal reached" celebration
-// (docs/PROTEIN_GOAL_CELEBRATION.md). Runs against the :3939 server, where the
-// beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed a
+// (docs/PROTEIN_GOAL_CELEBRATION.md). Runs against the :3939 server. We seed a
 // configured protein goal + some of today's food logs into localStorage before
 // load, then drive the real add paths (manual add form + the journal's
 // "הוסף שוב") and assert the one-shot overlay.

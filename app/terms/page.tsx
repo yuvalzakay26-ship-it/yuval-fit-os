@@ -7,12 +7,12 @@ import {
 } from "@/components/legal/InfoSection";
 
 export const metadata = {
-  title: "תנאי שימוש ובטא · Fit OS",
+  title: "תנאי שימוש · Fit OS",
 };
 
 /**
- * /terms — "תנאי שימוש ובטא". A calm, plain-language note about what Fit OS is
- * today: a personal tracking tool in beta. It sets expectations (bugs, change,
+ * /terms — "תנאי שימוש". A calm, plain-language note about what Fit OS is
+ * today: a personal project, open without an account. It sets expectations (bugs, change,
  * keep backups) and is explicit that the app is not medical / nutrition /
  * fitness advice. No aggressive legal language, no behaviour changes.
  */
@@ -20,7 +20,7 @@ export default function TermsPage() {
   return (
     <div className="pb-4">
       <PageHeader
-        title="תנאי שימוש ובטא"
+        title="תנאי שימוש"
         subtitle="כמה דברים חשובים לדעת על השימוש במערכת"
       />
 
@@ -30,9 +30,9 @@ export default function TermsPage() {
           השימוש. הוא אינו מהווה ייעוץ משפטי.
         </PlainLanguageNote>
 
-        <InfoSection title="המערכת נמצאת בבטא">
+        <InfoSection title="המערכת בפיתוח מתמשך">
           <p>
-            Fit OS היא כרגע מוצר בבטא ובפיתוח מתמשך. אנחנו משתדלים שהכל יעבוד טוב,
+            Fit OS היא מערכת אישית בפיתוח מתמשך. אנחנו משתדלים שהכל יעבוד טוב,
             אבל ייתכנו באגים, תקלות, תכונות חסרות, אובדן נתונים או חישובים לא
             מדויקים.
           </p>
@@ -71,11 +71,10 @@ export default function TermsPage() {
           </p>
         </InfoSection>
 
-        <InfoSection title="גישה לבטא">
+        <InfoSection title="גישה למערכת">
           <p>
-            הגישה לבטא ניתנת לפי אישור. הגישה יכולה להתקבל, להיחסם או להישלל על ידי
-            מנהל המערכת. אנחנו משתדלים לנהל את זה בהוגנות, אך אין התחייבות לזמינות
-            רציפה של הגישה בשלב הבטא.
+            Fit OS היא פרויקט אישי שפתוח כרגע לשימוש ללא הרשמה או התחברות. אין
+            התחייבות לזמינות רציפה של המערכת, ואופן הגישה עשוי להשתנות בעתיד.
           </p>
         </InfoSection>
 

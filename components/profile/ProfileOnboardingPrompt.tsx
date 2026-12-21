@@ -4,9 +4,7 @@ import { useId } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { isPublicInfoPath } from "@/lib/public-paths";
-import { useAppAccessGranted } from "@/lib/app-access";
 import { useWelcomeSeen } from "@/lib/welcome";
-import { useBetaWelcomeSeen } from "@/lib/beta-welcome";
 import {
   dismissProfileOnboarding,
   useProfileOnboardingDismissed,
@@ -21,47 +19,36 @@ import { SparkIcon, TargetIcon } from "@/components/ui/icons";
 const PROFILE_PATH = "/training-profile";
 
 /**
- * Optional profile onboarding prompt (Personal Profile Onboarding V2) — the
- * SECOND step of every app entry, shown right after the beta welcome.
+ * Optional profile onboarding prompt — a calm invitation to fill the short
+ * personal training profile. It is NOT a gate and NEVER blocks the app: the user
+ * can start (→ /training-profile) or choose "לא עכשיו", and either choice steps
+ * it aside for the rest of the session.
  *
- * A calm invitation to fill the short personal training profile so the app can
- * later tailor the experience. It is NOT a gate and NEVER blocks the app: the user
- * can start, choose "not now", or simply ignore it — and can always fill or edit
- * the profile later from More / Workouts.
- *
- * It appears ONLY when ALL of the following hold, so it never stacks on top of
- * another modal and never shows before access is resolved:
- *   • the user has truly passed the access boundary (useAppAccessGranted) — never
- *     while auth/approval is loading and never for a denied/blocked user;
- *   • the first-visit welcome screen AND the beta welcome notice are both done for
- *     this session (so the beta welcome is always seen FIRST and the two prompts
- *     never show at once — when the beta welcome is open this renders null);
+ * It appears ONLY when ALL of the following hold:
+ *   • the route is not the dashboard (the app always opens directly on it), a
+ *     public info page, or the profile page itself;
+ *   • the welcome screen is not open (so the two never stack);
  *   • no personal profile exists yet;
- *   • the prompt has not been dismissed THIS SESSION (sessionStorage flag — a
- *     future entry can show it again while no profile exists);
- *   • the route is not a public info page (privacy / terms / AI disclaimer) and
- *     not the profile page itself.
+ *   • the prompt has not been dismissed THIS SESSION (sessionStorage flag).
  *
- * All gating hooks are SSR-safe (server / first-hydration snapshots are
- * false/null), so the server renders nothing and the prompt only appears after
- * the client resolves state — no flash, no hydration mismatch.
+ * SSR-safe: the server / first-hydration "dismissed" snapshot is true, so the
+ * server renders nothing and the prompt appears only once the client resolves
+ * state — no flash, no hydration mismatch.
  */
 export function ProfileOnboardingPrompt() {
-  const granted = useAppAccessGranted();
   const welcomeSeen = useWelcomeSeen();
-  const betaWelcomeSeen = useBetaWelcomeSeen();
   const dismissed = useProfileOnboardingDismissed();
   const profile = usePersonalProfile();
   const pathname = usePathname();
 
   const hasProfile = profile !== null && !isProfileEmpty(profile);
   const onExcludedRoute =
-    isPublicInfoPath(pathname) || pathname === PROFILE_PATH;
+    pathname === "/" ||
+    isPublicInfoPath(pathname) ||
+    pathname === PROFILE_PATH;
 
   const show =
-    granted &&
     welcomeSeen &&
-    betaWelcomeSeen &&
     !dismissed &&
     !hasProfile &&
     !onExcludedRoute;
@@ -76,7 +63,7 @@ function PromptScreen() {
   const descId = useId();
 
   // Lock background scroll while the prompt is up (shared counter-based lock so
-  // the handoff from the beta welcome notice never leaves the body wedged).
+  // a handoff between overlays never leaves the body wedged).
   useBodyScrollLock();
 
   // Both actions remember the choice for this session so the prompt steps aside;

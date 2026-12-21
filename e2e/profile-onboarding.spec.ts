@@ -1,28 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
-import { seedGranted, seedGrantedEntered } from "./fixtures";
+import { seedEntered } from "./fixtures";
 
-// QA for Personal Profile Onboarding V2 — the optional profile prompt that is now
-// the SECOND step of every app entry, shown right after the beta welcome
-// (docs/PERSONAL_PROFILE_V1.md, V2 section). Runs against the :3939 server (beta
-// gate bypassed via NEXT_PUBLIC_BETA_DISABLE_GATE=1). Under that seam the "access
-// granted" signal is the local guest session, so we seed it alongside the welcome
-// flag to put the app in the post-gate state where the prompt is allowed to
-// appear. The prompt is never a gate: it never blocks the app, appears only after
-// the beta welcome is done for the session, never alongside it, and never on
-// public info pages.
+// QA for the optional profile prompt (docs/PERSONAL_PROFILE_V1.md). The prompt is
+// never a gate: it never covers the dashboard or the public info pages, and is
+// dismissible per session.
 
 const PROMPT_TITLE = "נכיר אותך כדי להתאים את החוויה?";
 // Dismissal is now SESSION-level (sessionStorage), not a permanent device flag.
 const DISMISS_KEY = "yfos:profile-onboarding-dismissed-session:v1";
-const BETA_WELCOME_GATE = "[data-beta-welcome-gate]";
 
-// seedGrantedEntered (shared fixture): app is "fully entered, beta welcome already
-// seen THIS session, no profile yet, not dismissed" — i.e. the profile prompt is
-// the surface under test. seedGranted is the same minus the beta-welcome session
-// flag — so the beta welcome (step one) is still open and the profile prompt must
-// stay hidden.
-const seedEntered = seedGrantedEntered;
-const seedEnteredBetaOpen = seedGranted;
 
 async function seedProfile(page: Page) {
   await page.addInitScript(() => {
@@ -37,39 +23,23 @@ async function seedProfile(page: Page) {
   });
 }
 
-test("first entry without a profile shows the optional onboarding prompt", async ({
+test("a non-dashboard screen without a profile shows the optional onboarding prompt", async ({
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await expect(page.getByText(PROMPT_TITLE)).toBeVisible();
   await expect(page.getByRole("button", { name: "בוא נתחיל" })).toBeVisible();
   await expect(page.getByRole("button", { name: "לא עכשיו" })).toBeVisible();
-  // Underlying app is still mounted (not blocked) — Today is there behind it.
-  await expect(
-    page.getByRole("heading", { name: "פעולות מהירות" }),
-  ).toBeVisible();
-});
-
-test("the profile prompt never shows while the beta welcome is still open", async ({
-  page,
-}) => {
-  await seedEnteredBetaOpen(page);
-  await page.goto("/");
-  // The beta welcome (step one) is up...
-  await expect(page.locator(BETA_WELCOME_GATE)).toBeVisible();
-  // ...and the profile prompt (step two) must not stack on top of it.
-  await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);
-  // After acknowledging the beta welcome, the profile prompt becomes the surface.
-  await page.getByRole("button", { name: "הבנתי, המשך למערכת" }).click();
-  await expect(page.getByText(PROMPT_TITLE)).toBeVisible();
+  // Underlying app is still mounted (not blocked) behind it.
+  await expect(page.locator("main")).toBeVisible();
 });
 
 test("'לא עכשיו' dismisses the prompt for the session (no return on reload)", async ({
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await page.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);
   // The dismissal is remembered for this session (sessionStorage, not a permanent
@@ -91,7 +61,7 @@ test("a fresh session can show the prompt again after a previous 'לא עכשי�
   const ctx1 = await browser.newContext();
   const page1 = await ctx1.newPage();
   await seedEntered(page1);
-  await page1.goto("/");
+  await page1.goto("/workouts");
   await page1.getByRole("button", { name: "לא עכשיו" }).click();
   await expect(page1.getByText(PROMPT_TITLE)).toHaveCount(0);
   await ctx1.close();
@@ -102,20 +72,30 @@ test("a fresh session can show the prompt again after a previous 'לא עכשי�
   const ctx2 = await browser.newContext();
   const page2 = await ctx2.newPage();
   await seedEntered(page2);
-  await page2.goto("/");
+  await page2.goto("/workouts");
   await expect(page2.getByText(PROMPT_TITLE)).toBeVisible();
   await ctx2.close();
 });
 
 test("'בוא נתחיל' opens the personal training profile", async ({ page }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await page.getByRole("button", { name: "בוא נתחיל" }).click();
   await expect(page).toHaveURL("http://localhost:3939/training-profile");
   await expect(
     page.getByRole("heading", { name: "פרופיל אימון אישי" }),
   ).toBeVisible();
   // The prompt does not also overlay the profile page.
+  await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);
+});
+
+test("the prompt never covers the dashboard", async ({ page }) => {
+  await seedEntered(page);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "פעולות מהירות" }),
+  ).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);
 });
 
@@ -130,6 +110,6 @@ test("the prompt does not appear once a profile already exists", async ({
 }) => {
   await seedEntered(page);
   await seedProfile(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await expect(page.getByText(PROMPT_TITLE)).toHaveCount(0);
 });

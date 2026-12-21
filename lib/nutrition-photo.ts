@@ -57,6 +57,7 @@ export type PhotoErrorCode =
   | "blurry"
   | "ai_unavailable"
   | "rate_limited"
+  | "unauthorized"
   | "server_error";
 
 export interface PhotoError {
@@ -119,6 +120,7 @@ export const ERROR_COPY_HE: Record<PhotoErrorCode | "network", string> = {
   blurry: "התמונה קצת מטושטשת. אפשר לצלם שוב באור טוב יותר?",
   ai_unavailable: "הניתוח לא זמין כרגע. אפשר לנסות שוב או להוסיף ידנית.",
   rate_limited: "יותר מדי ניסיונות כרגע. נסה שוב עוד רגע.",
+  unauthorized: "הניתוח לא זמין. אפשר להוסיף ידנית.",
   server_error: "משהו השתבש בניתוח. אפשר לנסות שוב או להוסיף ידנית.",
   network: "אין חיבור כרגע. בדוק את האינטרנט ונסה שוב.",
 };

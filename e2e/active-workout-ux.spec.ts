@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for the Active Workout UX Polish — Phase 1
-// (docs/ACTIVE_WORKOUT_UX_POLISH.md). Runs against the :3939 server, where the
-// beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed
+// (docs/ACTIVE_WORKOUT_UX_POLISH.md). Runs against the :3939 server. We seed
 // localStorage before load and assert the clarity pass on the active-workout
 // builder, WITHOUT touching workout/template/draft schemas, storage keys, the
 // start-from-template flow, recommendation logic, or save semantics:

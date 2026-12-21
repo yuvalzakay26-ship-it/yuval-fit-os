@@ -1,7 +1,7 @@
 // Phase 3.12.1 welcome-screen QA. Drives Chromium at phone width through the
-// welcome gate: a clean first visit shows it, tapping "כניסה למערכת" enters the
-// app, a refresh does not show it again (flag persisted), and the Settings
-// "הצג מסך פתיחה" action brings it back. Also confirms there is NO password
+// welcome screen: a clean first visit does NOT show it (the app opens directly on
+// the dashboard), the Settings "הצג מסך פתיחה" action opens it, tapping "כניסה
+// למערכת" closes it, and a refresh does not show it again. Also confirms there is NO password
 // input and watches the console + checks for horizontal overflow. Assumes a
 // dev/prod server on :3000 (override with QA_BASE, e.g.
 // QA_BASE=http://localhost:3199).
@@ -22,12 +22,10 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 
-// Accept the private-access notice up front so this script tests the welcome
-// gate in isolation (the notice is covered by its own QA script). Seeds only the
-// session flag — the welcome flag stays clean so the welcome screen still shows.
+// Keep the optional profile prompt out of the way.
 await page.addInitScript(() => {
   try {
-    sessionStorage.setItem("yfos:private-access-notice-accepted:session", "1"); localStorage.setItem("yfos:admin-access-granted:v1", "1");
+    sessionStorage.setItem("yfos:profile-onboarding-dismissed-session:v1", "1");
   } catch {}
 });
 
@@ -36,10 +34,14 @@ page.on("console", (m) => {
 });
 page.on("pageerror", (e) => consoleMsgs.push(`[pageerror] ${e.message}`));
 
-// 1. First visit (clean storage) shows the welcome screen.
+// 1. First visit (clean storage) opens the app directly; Settings opens the screen.
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
 await page.waitForTimeout(300);
-check("first visit shows welcome screen", await page.locator(GATE).isVisible());
+check("first visit opens directly", (await page.locator(GATE).count()) === 0);
+await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
+await page.getByRole("button", { name: "הצג מסך פתיחה" }).click();
+await page.waitForTimeout(300);
+check("settings action shows welcome screen", await page.locator(GATE).isVisible());
 check(
   "welcome shows title ברוך הבא ל־Fit OS",
   (await page.locator(GATE).innerText()).includes("ברוך הבא"),
@@ -75,23 +77,6 @@ check("app chrome visible after entry", await page.locator("nav[aria-label]").is
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForTimeout(300);
 check("refresh does not show welcome again", (await page.locator(GATE).count()) === 0);
-
-// 4. Settings "הצג מסך פתיחה" brings the welcome screen back.
-await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
-await page.waitForTimeout(200);
-// The admin access-code gate adds a Settings lock action ("נעל מערכת"); confirm
-// it is present (it lives alongside, and does not replace, the welcome reset).
-check(
-  "settings has admin lock action",
-  (await page.locator("body").innerText()).includes("נעל מערכת"),
-);
-await page.getByRole("button", { name: "הצג מסך פתיחה" }).click();
-await page.waitForTimeout(300);
-check("settings action shows welcome again", await page.locator(GATE).isVisible());
-check(
-  "welcome-seen flag cleared after reset",
-  (await page.evaluate(() => localStorage.getItem("yfos:welcome-seen:v1"))) === null,
-);
 
 await browser.close();
 

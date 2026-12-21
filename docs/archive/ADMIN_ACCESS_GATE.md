@@ -1,3 +1,5 @@
+> **ARCHIVED.** This system was removed; see [`../PUBLIC_ACCESS.md`](../PUBLIC_ACCESS.md). Kept as history only — it does not describe the current app.
+
 # Admin Access Code Gate
 
 A premium, full-screen red/black warning gate shown after the Private Access
@@ -30,7 +32,7 @@ access-code gate, not a security mechanism.
 ## Access code
 
 ```
-yuvalzakay123
+<removed access code>
 ```
 
 Checked with a trimmed, case-sensitive comparison (`isAdminCodeValid`).

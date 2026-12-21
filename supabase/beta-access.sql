@@ -1,4 +1,16 @@
 -- ============================================================================
+-- Yuval Fit OS — access schema (ALREADY APPLIED; kept for reference/recovery)
+-- ----------------------------------------------------------------------------
+-- STATUS: INACTIVE. The app is publicly accessible with no authentication and
+--   makes no Supabase request (docs/PUBLIC_ACCESS.md). These tables hold only old
+--   access records — never fitness data — and stay protected by the RLS policies
+--   below. Intentionally NOT dropped so no existing record is destroyed. Only the
+--   AI route's fail-closed check (lib/server/owner-auth.ts) still refers to
+--   public.beta_admins, and that endpoint is disabled.
+--   The owner's email is deliberately NOT stored in this file (see the seed
+--   section at the bottom).
+-- ============================================================================
+-- ============================================================================
 -- Yuval Fit OS — Beta Access System schema (Phase 3.xx)
 -- ----------------------------------------------------------------------------
 -- Run this once in the Supabase SQL editor (Dashboard → SQL → New query) for
@@ -400,20 +412,15 @@ $$;
 grant execute on function public.reject_beta_request(uuid) to authenticated;
 
 -- ============================================================================
--- FIRST ADMIN SETUP
+-- OWNER SETUP (only when rebuilding a fresh project)
 -- ----------------------------------------------------------------------------
--- First admin for Yuval Fit OS beta access.
--- This email is also approved as an active beta user, so the admin can use the
--- app itself and not only the admin panel.
+-- The existing project already contains the owner row — do NOT re-run this
+-- there. On a fresh project, replace the placeholder and run it once:
+--
+-- insert into public.beta_admins (email)
+-- values (lower('OWNER-EMAIL-HERE'))
+-- on conflict (email) do nothing;
 -- ============================================================================
-
-insert into public.beta_admins (email)
-values ('yuvalzakay26@gmail.com')
-on conflict (email) do nothing;
-
-insert into public.beta_allowed_users (email, status, display_name, added_by)
-values ('yuvalzakay26@gmail.com', 'active', 'Yuval', 'system')
-on conflict (email) do nothing;
 
 -- ============================================================================
 -- OPTIONAL CHECKS

@@ -6,8 +6,7 @@ import { advanceWizardToSummary as advanceToSummary } from "./fixtures";
 // next/back + a progress indicator, and a final summary/confirm before saving.
 // V5 adds two PREMIUM VISUAL steps — a visual gender/adaptation picker (step 2)
 // and a visual muscle focus-areas map (step 3) — so the flow now has 13 steps
-// (12 questions + summary). Runs against the :3939 server (beta gate bypassed via
-// NEXT_PUBLIC_BETA_DISABLE_GATE=1). The profile is localStorage-only under
+// (12 questions + summary). Runs against the :3939 server. The profile is localStorage-only under
 // `yfos:personal-profile:v1`; we seed the welcome flags so the screen is reachable
 // without the gates, and assert: intro, one-question-at-a-time + next/back,
 // required gating, the visual gender + focus-area steps (incl. highlight),
@@ -18,8 +17,7 @@ async function seedBase(page: Page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("yfos:welcome-seen:v1", "1");
-      // Mark the beta welcome seen for this session so no overlay covers the page.
-      sessionStorage.setItem("yfos:beta-welcome-seen-session:v1", "1");
+      sessionStorage.setItem("yfos:profile-onboarding-dismissed-session:v1", "1");
     } catch {
       /* ignore */
     }

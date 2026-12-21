@@ -5,20 +5,14 @@ import {
   InfoList,
   PlainLanguageNote,
 } from "@/components/legal/InfoSection";
-import { ChatIcon, PhoneIcon } from "@/components/ui/icons";
 
 export const metadata = {
   title: "מדיניות פרטיות · Fit OS",
 };
 
-/** WhatsApp deep link to Yuval (international format, no plus) — mirrors the app. */
-const WHATSAPP_URL = "https://wa.me/972533339341";
-const PHONE_TEL = "tel:+972533339341";
-const PHONE_DISPLAY = "053-333-9341";
-
 /**
  * /privacy — "מדיניות פרטיות". A plain-language explanation of how Fit OS
- * handles data in its current (local-first, beta) state. It is purely
+ * handles data as a publicly accessible, local-first app with no accounts. It is purely
  * informational: it reads no storage, calls no API, and changes nothing. The
  * wording is intentionally careful — it describes how the system is built today
  * and avoids absolute privacy guarantees or legal-compliance claims.
@@ -34,8 +28,8 @@ export default function PrivacyPage() {
       <div className="space-y-4">
         <PlainLanguageNote>
           מסמך זה נועד להסביר בשפה פשוטה איך המערכת עובדת. הוא אינו מהווה ייעוץ
-          משפטי. Fit OS נמצאת בשלב פיתוח ובטא, ולכן הדברים כאן מתארים את מצב
-          המערכת הנוכחי ועשויים להשתנות עם הזמן.
+          משפטי. Fit OS היא פרויקט אישי שפתוח לשימוש ללא הרשמה. הדברים כאן מתארים
+          את מצב המערכת הנוכחי ועשויים להשתנות עם הזמן.
         </PlainLanguageNote>
 
         <InfoSection title="הנתונים נשמרים קודם כל אצלך במכשיר">
@@ -73,41 +67,23 @@ export default function PrivacyPage() {
           </p>
         </InfoSection>
 
-        <InfoSection title="התחברות עם Google ובקרת גישה לבטא">
+        <InfoSection title="אין חשבון ואין התחברות">
           <p>
-            ההתחברות לבטא מתבצעת דרך Supabase Auth (כולל אפשרות התחברות עם Google
-            או קישור כניסה לאימייל). מטרת ההתחברות היא לזהות מי רשאי להשתמש בבטא.
-          </p>
-          <p>
-            לפי מצב המערכת הנוכחי, Supabase עשוי לשמור מידע בסיסי שקשור לחשבון
-            ולגישה, כגון:
-          </p>
-          <InfoList
-            items={[
-              "כתובת אימייל",
-              "שם תצוגה או ספק התחברות, אם זמין",
-              "סטטוס גישה (מאושר / חסום)",
-              "סטטוס בקשת גישה לבטא",
-              "סטטוס מנהל, היכן שרלוונטי",
-            ]}
-          />
-          <p>
+            המערכת פתוחה לשימוש ללא הרשמה, ללא חשבון וללא סיסמה. אין סנכרון לענן:
             הנתונים האישיים של כושר ותזונה (אימונים, יומן אוכל, מים, תוספים,
-            נוכחות במכון ועוד) אינם מסונכרנים כרגע ל־Supabase, ונשארים במכשיר שלך.
+            נוכחות במכון ועוד) נשארים בדפדפן שבו הוזנו, ואינם גלויים למבקרים
+            אחרים במכשירים אחרים.
           </p>
-        </InfoSection>
-
-        <InfoSection title="מצב אורח">
           <p>
-            כניסה כאורח שומרת נתונים על המכשיר/הדפדפן הנוכחי בלבד. במצב אורח לא
-            נוצר חשבון ולא נפתחת התחברות (session) ב־Supabase, ולא נשמר עבורך מידע
-            חשבון בצד השרת.
+            מי שמשתמש באותו דפדפן ובאותו מכשיר יכול לראות את הנתונים שנשמרו בו,
+            ולכן כדאי להימנע משימוש במכשיר משותף.
           </p>
         </InfoSection>
 
         <InfoSection title="סריקת תמונת אוכל וניתוח AI">
           <p>
-            כשתכונת סריקת התמונה פעילה ובוחרים להשתמש בה, התמונה שנבחרה נשלחת
+            התכונה אינה פעילה כרגע ולא נשלחות תמונות. אם תופעל בעתיד ובוחרים
+            להשתמש בה, התמונה שנבחרה נשלחת
             למסלול ניתוח בצד השרת לצורך ניתוח בלבד, כדי לבנות טיוטת תזונה לעריכה.
           </p>
           <p>
@@ -128,40 +104,10 @@ export default function PrivacyPage() {
           </p>
         </InfoSection>
 
-        <InfoSection title="יצירת קשר">
-          <p>
-            אם יש לך שאלה לגבי המידע הזה או בקשה כלשהי, אפשר לפנות ישירות:
-          </p>
-          <div className="space-y-2 pt-1">
-            <a
-              href={PHONE_TEL}
-              className="tap flex items-center gap-3 rounded-2xl border border-border bg-surface-2/70 px-4 py-3 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-soft)] text-accent">
-                <PhoneIcon className="h-[17px] w-[17px]" />
-              </span>
-              <span dir="ltr" className="text-[13.5px] font-semibold">
-                {PHONE_DISPLAY}
-              </span>
-            </a>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="tap flex items-center gap-3 rounded-2xl border border-border bg-surface-2/70 px-4 py-3 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-soft)] text-accent">
-                <ChatIcon className="h-[17px] w-[17px]" />
-              </span>
-              <span className="text-[13.5px] font-semibold">WhatsApp</span>
-            </a>
-          </div>
-        </InfoSection>
-
         <p className="px-1 pt-1 text-center text-[12px] text-faint">
           ראה גם{" "}
           <Link href="/terms" className="font-semibold text-accent underline">
-            תנאי שימוש ובטא
+            תנאי שימוש
           </Link>
         </p>
       </div>

@@ -5,10 +5,15 @@
  * (so web updates show up immediately — no stale app), and a copy is cached
  * only as an offline fallback. New SW versions activate right away.
  *
- * This is intentionally simple: it enables installability + basic offline
- * without the staleness headaches of aggressive precaching.
+ * SECURITY — the cache only ever holds the public app shell:
+ *  - never handled or cached: non-GET, cross-origin (Supabase, Anthropic, …),
+ *    anything under /api/, and any request carrying an Authorization header;
+ *  - responses marked `no-store` / `private` are not cached, EXCEPT page
+ *    navigations: every HTML page is the same public app shell (no user data is
+ *    ever rendered on the server — fitness data lives only in localStorage), and
+ *    some pages are dynamic (no-store) yet must still open offline.
  */
-const CACHE = "yfos-cache-v1";
+const CACHE = "yfos-cache-v2";
 const APP_SHELL = [
   "/",
   "/workouts",
@@ -35,13 +40,25 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isBypassed(request, url) {
+  if (request.method !== "GET") return true;
+  if (url.origin !== self.location.origin) return true;
+  if (url.pathname.startsWith("/api/")) return true;
+  if (request.headers.has("authorization")) return true;
+  return false;
+}
+
+function isCacheable(request, response) {
+  if (!response || response.status !== 200 || response.type !== "basic") return false;
+  if (request.mode === "navigate") return true;
+  const cacheControl = (response.headers.get("cache-control") || "").toLowerCase();
+  return !cacheControl.includes("no-store") && !cacheControl.includes("private");
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
-
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // only handle same-origin
-
+  if (isBypassed(request, url)) return; // straight to the network, never cached
   event.respondWith(networkFirst(request));
 });
 
@@ -49,8 +66,7 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   try {
     const fresh = await fetch(request);
-    // Cache successful same-origin responses as an offline fallback.
-    if (fresh && fresh.status === 200 && fresh.type === "basic") {
+    if (isCacheable(request, fresh)) {
       cache.put(request, fresh.clone()).catch(() => {});
     }
     return fresh;

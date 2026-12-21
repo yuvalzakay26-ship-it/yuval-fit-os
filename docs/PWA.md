@@ -65,6 +65,14 @@ The service worker uses a **network-first** strategy:
 New service-worker versions activate immediately (no “waiting” state), so you
 never get stuck on a stale build.
 
+**Cache safety (Phase 1, `yfos-cache-v2`):** only the public app shell is ever
+cached. The worker never handles or caches non-GET requests, cross-origin calls
+(Supabase, AI provider), anything under `/api/`, or any request carrying an
+`Authorization` header, and it skips `no-store`/`private` responses (except page
+navigations, which are the same public shell — no user data is server-rendered).
+The app has no sign-in, so the installed PWA opens straight on the dashboard, online
+or offline — see `PUBLIC_ACCESS.md`.
+
 To force a clean slate during development, open Chrome DevTools →
 **Application → Service Workers → Unregister**, then reload.
 

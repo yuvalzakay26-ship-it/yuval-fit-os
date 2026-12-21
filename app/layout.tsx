@@ -4,10 +4,6 @@ import "./globals.css";
 import { ThemeProvider, THEME_INIT_SCRIPT } from "@/components/ThemeProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { WelcomeGate } from "@/components/welcome/WelcomeGate";
-import { WELCOME_INIT_SCRIPT } from "@/lib/welcome";
-import { BetaWelcomeNotice } from "@/components/access/BetaWelcomeNotice";
-import { BETA_WELCOME_INIT_SCRIPT } from "@/lib/beta-welcome";
-import { BetaAuthGate } from "@/components/access/BetaAuthGate";
 import { ProfileOnboardingPrompt } from "@/components/profile/ProfileOnboardingPrompt";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
@@ -53,44 +49,18 @@ export default function RootLayout({
       <head>
         {/* Apply saved theme before paint to avoid a flash of the wrong theme. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        {/* Hide the welcome screen before paint for returning users. */}
-        <script dangerouslySetInnerHTML={{ __html: WELCOME_INIT_SCRIPT }} />
-        {/* Hide the beta welcome notice before paint for testers who saw it. */}
-        <script
-          dangerouslySetInnerHTML={{ __html: BETA_WELCOME_INIT_SCRIPT }}
-        />
       </head>
       <body className="min-h-dvh">
         <ThemeProvider>
-          {/* Gate order (highest z-index seen first): the Supabase beta auth
-              gate (z-108) is the REAL access boundary — sign in with an approved
-              email, or continue as a local guest. Once the user is in, the
-              friendly beta welcome notice (z-104) greets them once per session
-              (every app entry, admins and guests included), and finally the
-              first-visit welcome screen (z-100) sits above the app.
-
-              The old "private system / do not share the link" notice
-              (PrivateAccessNotice) was removed from this chain: access is now
-              controlled by login + approved emails, so the onboarding message is
-              a warm beta welcome, not a security warning — see
-              docs/BETA_WELCOME_NOTICE.md. The legacy admin access-code gate
-              (components/access/AdminAccessCodeGate.tsx) likewise remains in the
-              repo only as a dev reference, not in the production chain. */}
-          <BetaAuthGate>
-            <BetaWelcomeNotice>
-              <WelcomeGate>
-                <AppShell>{children}</AppShell>
-                {/* Optional profile onboarding invitation — the second step of
-                    every app entry, shown right after the beta welcome. Renders
-                    nothing until the access + welcome + beta-welcome flow is done
-                    for this session (so it never stacks on the beta welcome) and
-                    only when no profile exists and it hasn't been dismissed this
-                    session. Never blocks the app — see
-                    components/profile/ProfileOnboardingPrompt. */}
-                <ProfileOnboardingPrompt />
-              </WelcomeGate>
-            </BetaWelcomeNotice>
-          </BetaAuthGate>
+          {/* Publicly accessible, no authentication: the app opens straight on
+              the dashboard. The welcome screen appears only when re-opened from
+              Settings. See docs/PUBLIC_ACCESS.md. */}
+          <WelcomeGate>
+            <AppShell>{children}</AppShell>
+            {/* Optional profile invitation — never shown on the dashboard and
+                never blocks the app (components/profile/ProfileOnboardingPrompt). */}
+            <ProfileOnboardingPrompt />
+          </WelcomeGate>
         </ThemeProvider>
         <ServiceWorkerRegister />
       </body>

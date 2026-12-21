@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase, seedWater } from "./fixtures";
 
 // QA for Workout History / Progress Polish — Phase 1
-// (docs/WORKOUT_HISTORY_PROGRESS_POLISH.md). Runs against the :3939 server, where
-// the beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed
+// (docs/WORKOUT_HISTORY_PROGRESS_POLISH.md). Runs against the :3939 server. We seed
 // saved workouts into localStorage before load and assert the clarity pass over
 // the workout history cards and the Progress screen's last-workout snapshot,
 // WITHOUT touching workout/template/draft schemas, storage keys, save semantics,

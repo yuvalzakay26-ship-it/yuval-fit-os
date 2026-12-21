@@ -2,11 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 import {
   advanceWizardToSummary,
   expectScrolledOrFits,
-  seedGrantedEntered,
+  seedEntered,
 } from "./fixtures";
 
 // QA for the background scroll-lock cleanup (lib/use-body-scroll-lock.ts). The
-// app's full-screen overlays (beta welcome notice, profile onboarding prompt,
+// app's full-screen overlays (profile onboarding prompt,
 // the training-profile wizard's host page) used to each capture/restore
 // document.body.style.overflow on their own; when two overlapped, the body
 // could be left permanently at overflow:hidden — tapping and routing still
@@ -14,15 +14,12 @@ import {
 // onboarding exit the body must be scrollable again, and a real page must
 // actually scroll on a small phone.
 //
-// Runs against the :3939 server (beta gate bypassed via
-// NEXT_PUBLIC_BETA_DISABLE_GATE=1). Seeding mirrors profile-onboarding.spec.ts.
+// Runs against the :3939 server. Seeding mirrors profile-onboarding.spec.ts.
 
 const PROMPT_TITLE = "נכיר אותך כדי להתאים את החוויה?";
 
-// Put the app in the "fully entered, beta welcome already seen THIS session, no
-// profile yet, not dismissed" state — the profile prompt is the surface shown.
-// (Shared fixture; matches profile-onboarding's entry seam.)
-const seedEntered = seedGrantedEntered;
+// The app is "entered, no profile yet, not dismissed" via the shared
+// seedEntered fixture — the profile prompt is the surface shown.
 
 // The precise signal: with no overlay open the shared lock must have restored
 // the body to a non-hidden overflow so the page can scroll again.
@@ -65,7 +62,7 @@ test("closing the profile prompt with 'לא עכשיו' restores body scroll", a
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   // While the prompt is up the body is locked.
   await expect(page.getByText(PROMPT_TITLE)).toBeVisible();
   expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
@@ -80,7 +77,7 @@ test("'בוא נתחיל' navigates to the profile page with scroll restored", a
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await expect(page.getByText(PROMPT_TITLE)).toBeVisible();
 
   await page.getByRole("button", { name: "בוא נתחיל" }).click();
@@ -96,7 +93,7 @@ test("completing the wizard and navigating to a long page leaves scroll working"
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await page.getByRole("button", { name: "בוא נתחיל" }).click();
   await expect(page).toHaveURL("http://localhost:3939/training-profile");
 
@@ -124,8 +121,9 @@ test("scrolling still works after navigating between pages post-completion", asy
   page,
 }) => {
   await seedEntered(page);
-  await page.goto("/");
+  await page.goto("/workouts");
   await page.getByRole("button", { name: "בוא נתחיל" }).click();
+  await expect(page).toHaveURL("http://localhost:3939/training-profile");
   await completeAndSaveWizard(page);
 
   for (const path of ["/", "/workouts", "/more", "/nutrition"]) {

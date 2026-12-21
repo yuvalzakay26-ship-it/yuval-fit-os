@@ -2,20 +2,14 @@
 
 // Profile-onboarding prompt dismissal state (Personal Profile Onboarding V2).
 //
-// This is NOT auth, a gate, or fitness data. It governs an OPTIONAL invitation
-// shown after the access/welcome flow is complete, asking whether the user wants
-// to fill the short personal training profile so the app can later tailor the
-// experience. The invitation never blocks the app and is purely a nudge — the
-// user can always reach /training-profile from More and Workouts.
+// This is NOT auth, a gate, or fitness data. It governs an OPTIONAL invitation to
+// fill the short personal training profile. It never blocks the app, never covers
+// the dashboard, and /training-profile is always reachable from More and Workouts.
 //
-// Product rule (updated): the prompt is now the SECOND step of every app entry
-// (right after the beta welcome), as long as no profile exists yet. Dismissal is
-// therefore SESSION-level, not permanent: choosing "לא עכשיו" (or "בוא נתחיל")
-// hides it for the current session only, and it may appear again on a future app
-// entry while the user still has no profile. Once a profile exists it never shows.
-// State lives in sessionStorage and is funneled through this module — mirroring
-// lib/beta-welcome.ts — so the prompt component and any future "show the
-// invitation again" action stay in sync via useSyncExternalStore.
+// Dismissal is SESSION-level: choosing "לא עכשיו" (or "בוא נתחיל") hides it for
+// the current session only; it may appear again in a future session while no
+// profile exists. State lives in sessionStorage and is funneled through this
+// module so consumers stay in sync via useSyncExternalStore.
 
 import { useSyncExternalStore } from "react";
 
@@ -46,7 +40,7 @@ function isBrowser(): boolean {
  * here and the profile stays reachable from its entry points regardless.
  */
 export function readProfileOnboardingDismissed(): boolean {
-  if (!isBrowser()) return false;
+  if (!isBrowser()) return true;
   try {
     return (
       window.sessionStorage.getItem(PROFILE_ONBOARDING_DISMISSED_SESSION_KEY) ===
@@ -105,13 +99,13 @@ function subscribe(callback: () => void): () => void {
 }
 
 /**
- * Reactive dismissal flag. SSR / first-hydration snapshot is `false`, matching
- * the server HTML; the real client value swaps in right after mount.
+ * Reactive dismissal flag. SSR / first-hydration snapshot is `true`
+ * (hidden); the real client value swaps in right after mount.
  */
 export function useProfileOnboardingDismissed(): boolean {
   return useSyncExternalStore(
     subscribe,
     readProfileOnboardingDismissed,
-    () => false,
+    () => true,
   );
 }

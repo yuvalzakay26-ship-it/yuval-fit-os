@@ -12,8 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Gate-enabled e2e build output (scripts/e2e.mjs builds into .next-auth via
-    // NEXT_DIST_DIR). Generated/minified, gitignored, not source — same as .next.
+    // Leftover output of a retired second e2e build; gitignored, not source.
     ".next-auth/**",
   ]),
 ]);

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 // Shared E2E setup helpers (System Optimization Phase 2B). These extract the
 // high-confidence, byte-identical setup that was copy-pasted across the suite —
-// welcome/beta/guest seeding, the water-day seed, the wizard "advance to summary"
+// welcome / entered seeding, the water-day seed, the wizard "advance to summary"
 // loop, and the today-date string. Each helper is deliberately small, explicit,
 // and named after the product state it sets up, so a spec still reads like the
 // behaviour it pins. No runtime app code, schemas, storage keys, copy, or
@@ -25,18 +25,15 @@ export function todayISO(): string {
 }
 
 /**
- * Mark the one-time first-visit welcome and the legacy persistent beta-welcome
- * flag as already seen, so neither overlay intercepts clicks. For specs that are
- * NOT exercising onboarding and just need to land on a working app surface. No
- * guest session is seeded, so under the gate-bypass seam (`:3939`/`:3940`,
- * `NEXT_PUBLIC_BETA_DISABLE_GATE=1`) the beta welcome and profile prompt never
- * mount anyway — only the first-visit welcome needs clearing.
+ * A visitor for whom no overlay can intercept clicks: welcome not requested and the
+ * optional profile prompt already dismissed this session. For specs that are NOT
+ * exercising onboarding and just need a working app surface.
  */
 export async function seedWelcomeSeen(page: Page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("yfos:welcome-seen:v1", "1");
-      localStorage.setItem("yfos:beta-welcome-seen:v1", "1");
+      sessionStorage.setItem("yfos:profile-onboarding-dismissed-session:v1", "1");
     } catch {
       /* ignore */
     }
@@ -44,40 +41,13 @@ export async function seedWelcomeSeen(page: Page) {
 }
 
 /**
- * Seed a granted (guest) user who has cleared the first-visit welcome: under the
- * gate-bypass seam an active guest session is what marks the user as "let into the
- * app" (lib/app-access.ts). The beta-welcome SESSION flag is left clean, so the
- * beta welcome notice (step one of app entry) is the surface under test.
- * `withLegacyBetaFlag` additionally sets the OLD persistent localStorage key to
- * prove it no longer suppresses the notice.
+ * A returning visitor with no profile who has NOT dismissed the optional profile
+ * prompt, so the prompt is the surface under test on any non-dashboard route.
  */
-export async function seedGranted(
-  page: Page,
-  { withLegacyBetaFlag = false }: { withLegacyBetaFlag?: boolean } = {},
-) {
-  await page.addInitScript((useLegacy) => {
-    try {
-      localStorage.setItem("yfos:welcome-seen:v1", "1");
-      localStorage.setItem("yuval-fit-os:guest-session:v1", "1");
-      if (useLegacy) localStorage.setItem("yfos:beta-welcome-seen:v1", "1");
-    } catch {
-      /* ignore */
-    }
-  }, withLegacyBetaFlag);
-}
-
-/**
- * Like {@link seedGranted} but also marks the beta welcome as seen for THIS
- * session (sessionStorage), so the app is in the "fully entered, beta welcome
- * already done this session, no profile yet" state — i.e. the profile onboarding
- * prompt (step two of app entry) is the surface under test.
- */
-export async function seedGrantedEntered(page: Page) {
+export async function seedEntered(page: Page) {
   await page.addInitScript(() => {
     try {
       localStorage.setItem("yfos:welcome-seen:v1", "1");
-      sessionStorage.setItem("yfos:beta-welcome-seen-session:v1", "1");
-      localStorage.setItem("yuval-fit-os:guest-session:v1", "1");
     } catch {
       /* ignore */
     }
@@ -94,7 +64,7 @@ export async function seedWater(page: Page, totalMl: number, goalMl = 2000) {
     ({ goal, total, date }) => {
       try {
         localStorage.setItem("yfos:welcome-seen:v1", "1");
-        localStorage.setItem("yfos:beta-welcome-seen:v1", "1");
+        sessionStorage.setItem("yfos:profile-onboarding-dismissed-session:v1", "1");
         localStorage.setItem(
           "yfos:settings",
           JSON.stringify({ waterGoalMl: goal }),

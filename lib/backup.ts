@@ -102,6 +102,7 @@ export const EXCLUDED_KEYS: readonly string[] = [
   "yfos:welcome-seen:v1",
   "yfos:private-access-notice-accepted:session",
   "yfos:admin-access-granted:v1",
+  "yfos:owner-verified:v1",
   BACKUP_META_KEY,
 ];
 

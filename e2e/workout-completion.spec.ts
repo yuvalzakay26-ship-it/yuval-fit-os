@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for the First Workout Completion Experience — Phase 1
-// (docs/WORKOUT_COMPLETION_EXPERIENCE.md). Runs against the :3939 server, where
-// the beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed
+// (docs/WORKOUT_COMPLETION_EXPERIENCE.md). Runs against the :3939 server. We seed
 // localStorage before load and assert the calm, non-blocking success card shown
 // on /workouts right after a save, WITHOUT touching workout/template/draft
 // schemas, storage keys, the start-from-template flow, recommendation logic, or

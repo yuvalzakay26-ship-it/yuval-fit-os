@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for Workout Recommendation V1 (docs/WORKOUT_RECOMMENDATION_V1.md). Runs
-// against the :3939 server, where the beta access gate is bypassed
-// (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed localStorage before load and assert
+// against the :3939 server. We seed localStorage before load and assert
 // the deterministic, local-only recommendation layer that maps the saved
 // personal profile onto ONE existing template:
 //   • no profile           → quiet "fill profile" CTA;

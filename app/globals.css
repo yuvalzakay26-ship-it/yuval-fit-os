@@ -323,32 +323,6 @@ body {
   color: var(--foreground);
 }
 
-/* Welcome screen: when WELCOME_INIT_SCRIPT detects a prior visit it adds this
-   class before paint, hiding the server-rendered welcome overlay so returning
-   users never see a flash of the intro. The class is kept in sync at runtime by
-   mark/reset (lib/welcome.ts), so "show welcome again" re-reveals it immediately. */
-.welcome-seen [data-welcome-gate] {
-  display: none;
-}
-
-/* Beta welcome notice: when BETA_WELCOME_INIT_SCRIPT detects the friendly beta
-   greeting was already seen it adds this class before paint, hiding the
-   server-rendered notice overlay so approved testers never see a flash of it on
-   later loads. Kept in sync at runtime by mark/reset (lib/beta-welcome.ts), so
-   "show beta notice again" re-reveals it immediately. */
-.beta-welcome-seen [data-beta-welcome-gate] {
-  display: none;
-}
-
-/* Admin access-code gate: when ADMIN_ACCESS_INIT_SCRIPT detects access was
-   already granted on this device it adds this class before paint, hiding the
-   server-rendered gate overlay so returning users never see a flash of it. Kept
-   in sync at runtime by grant/reset (lib/admin-access.ts), so the Settings
-   "נעל מערכת" action re-reveals it immediately. */
-.admin-access-granted [data-admin-access-gate] {
-  display: none;
-}
-
 /* Smooth, accessible scrolling for the scroll-to-top behaviour. */
 @media (prefers-reduced-motion: no-preference) {
   html {

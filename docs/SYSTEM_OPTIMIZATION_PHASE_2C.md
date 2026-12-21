@@ -29,7 +29,7 @@ internal links were repointed for the new depth.
 | `archive/NUTRITION_PHOTO_ASSIST_PLAN.md` | Original photo-first planning/spec; MVP shipped | [`NUTRITION_PHOTO_ASSIST.md`](NUTRITION_PHOTO_ASSIST.md) |
 | `archive/NUTRITION_UX.md` | Earlier `/nutrition` UX pass (Phase 3.17.1); superseded | [`NUTRITION_CLARITY_PASS.md`](NUTRITION_CLARITY_PASS.md) |
 | `archive/TODAY_DASHBOARD_UPGRADE.md` | Original Today "command center" concept (Phase 3.23); superseded | [`TODAY_COMMAND_CENTER_POLISH.md`](TODAY_COMMAND_CENTER_POLISH.md), [`TODAY_CLARITY_PASS.md`](TODAY_CLARITY_PASS.md) |
-| `archive/PRIVATE_ACCESS_NOTICE.md` | Deprecated; removed from the active gate chain | [`BETA_WELCOME_NOTICE.md`](BETA_WELCOME_NOTICE.md) |
+| `archive/PRIVATE_ACCESS_NOTICE.md` | Deprecated; removed from the active gate chain | [`BETA_WELCOME_NOTICE.md`](archive/BETA_WELCOME_NOTICE.md) |
 
 ## What was intentionally left active
 

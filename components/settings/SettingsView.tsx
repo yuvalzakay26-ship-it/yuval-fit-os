@@ -28,7 +28,6 @@ import {
   ChevronIcon,
   DatabaseIcon,
   DropletIcon,
-  HeartIcon,
   MoonIcon,
   PencilIcon,
   PillIcon,
@@ -39,8 +38,6 @@ import {
   TrashIcon,
 } from "@/components/ui/icons";
 import { resetWelcome } from "@/lib/welcome";
-import { resetBetaWelcome } from "@/lib/beta-welcome";
-import { BetaAccountSection } from "@/components/access/BetaAccountSection";
 import Link from "next/link";
 
 type IconCmp = (p: { className?: string }) => React.ReactElement;
@@ -183,7 +180,7 @@ export function SettingsView() {
         </div>
         <div className="flex flex-wrap gap-2">
           <StatusChip icon={DatabaseIcon} label="שמירה מקומית" />
-          <StatusChip icon={SparkIcon} label="גרסת בטא" />
+          <StatusChip icon={SparkIcon} label="שימוש אישי" />
           <StatusChip icon={ShieldIcon} label="ללא שרת" />
         </div>
       </Card>
@@ -391,9 +388,6 @@ export function SettingsView() {
         </Link>
       </section>
 
-      {/* ----------------------------- Beta account ------------------------- */}
-      <BetaAccountSection />
-
       {/* ------------------------- Welcome screens -------------------------- */}
       <section>
         <SectionHeader title="מסכי פתיחה" accent="var(--muted)" />
@@ -415,22 +409,6 @@ export function SettingsView() {
                 onClick={() => resetWelcome()}
               >
                 <SparkIcon className="h-[16px] w-[16px]" /> הצג מסך פתיחה
-              </Button>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface-2 p-3.5">
-              <p className="text-[13.5px] font-bold text-foreground">
-                הודעת בטא
-              </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-                הצגת הודעת הברוכים הבאים לבטא מחדש, כולל פרטי הקשר ליובל.
-              </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2.5"
-                onClick={() => resetBetaWelcome()}
-              >
-                <HeartIcon className="h-[16px] w-[16px]" /> הצג הודעת בטא שוב
               </Button>
             </div>
           </div>

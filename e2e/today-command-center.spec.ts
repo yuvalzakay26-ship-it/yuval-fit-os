@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase, todayISO } from "./fixtures";
 
 // QA for the Today "command center" clarity pass (docs/TODAY_CLARITY_PASS.md).
-// Runs against the :3939 server, where the beta access gate is bypassed
-// (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed localStorage before load and assert:
+// Runs against the :3939 server. We seed localStorage before load and assert:
 //   • the primary command area (daily progress + next action) renders;
 //   • an in-progress active-workout draft is surfaced high on the page;
 //   • "סיכום היום" is demoted to a collapsible section (closed by default);

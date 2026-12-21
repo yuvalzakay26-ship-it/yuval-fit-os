@@ -1,3 +1,5 @@
+> **ARCHIVED.** This system was removed; see [`../PUBLIC_ACCESS.md`](../PUBLIC_ACCESS.md). Kept as history only — it does not describe the current app.
+
 # Beta Access System (Phase 3.xx)
 
 > Real access control for the Fit OS beta: a user must authenticate (Supabase
@@ -18,7 +20,7 @@
 > uses a **server-only** key (`NUTRITION_AI_API_KEY`/`ANTHROPIC_API_KEY`), never a
 > `NEXT_PUBLIC_*` var. It does **not** touch `BetaAuthGate`, guest, or admin rules;
 > a guest already inside the app may use it when AI is configured. See
-> [`NUTRITION_PHOTO_ASSIST.md`](NUTRITION_PHOTO_ASSIST.md).
+> [`NUTRITION_PHOTO_ASSIST.md`](../NUTRITION_PHOTO_ASSIST.md).
 
 ---
 
@@ -86,7 +88,7 @@ When a signed-in user is **not approved** (the `denied` variant only — never
   so they cannot bypass a block by repeatedly requesting access.
 
 ### The legacy admin code gate
-The old client-side admin access-code gate (`yuvalzakay123`,
+The old client-side admin access-code gate (`<removed access code>`,
 `components/access/AdminAccessCodeGate.tsx` + `lib/admin-access.ts`) is **no
 longer in the production gate chain**. The files are kept in the repo as a
 development-only fallback reference, but the Supabase beta gate is now the real

@@ -12,7 +12,12 @@
 //     draft so the full flow can be exercised in dev/QA without a real key.
 //   • The image bytes are used only for this request and are never stored.
 //
+// DISABLED BY DEFAULT. A real call needs explicit activation
+// (NUTRITION_AI_ENABLED=1) AND a key, and the route also rejects any request
+// without a verified owner token (lib/server/owner-auth.ts).
+//
 // Env vars (server-only — NEVER prefix with NEXT_PUBLIC):
+//   NUTRITION_AI_ENABLED   "1" → explicit activation switch (default: off)
 //   NUTRITION_AI_API_KEY   preferred secret key (falls back to ANTHROPIC_API_KEY)
 //   NUTRITION_AI_MODEL     vision model id (default: claude-sonnet-4-6)
 //   NUTRITION_AI_MOCK      "1" → return a fixture draft, no network call
@@ -49,7 +54,17 @@ function mockEnabled(): boolean {
  * cleanly when nothing is configured — no dead CTA, no client secret.
  */
 export function isNutritionAiConfigured(): boolean {
-  return mockEnabled() || Boolean(apiKey());
+  return mockEnabled() || (aiExplicitlyEnabled() && Boolean(apiKey()));
+}
+
+/** The explicit activation switch — off unless deliberately set to "1". */
+function aiExplicitlyEnabled(): boolean {
+  return process.env.NUTRITION_AI_ENABLED === "1";
+}
+
+/** Whether requests are served by the deterministic QA mock (no network, no cost). */
+export function isNutritionAiMock(): boolean {
+  return mockEnabled();
 }
 
 function fail(error: PhotoErrorCode): PhotoAnalyzeResponse {
@@ -229,7 +244,7 @@ export async function analyzePhoto(
   if (mockEnabled()) return mockDraft();
 
   const key = apiKey();
-  if (!key) return fail("disabled");
+  if (!aiExplicitlyEnabled() || !key) return fail("disabled");
 
   const model = process.env.NUTRITION_AI_MODEL || DEFAULT_MODEL;
   const controller = new AbortController();

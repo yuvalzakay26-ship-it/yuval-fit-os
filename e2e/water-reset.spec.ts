@@ -2,8 +2,7 @@ import { test, expect } from "@playwright/test";
 import { seedWater } from "./fixtures";
 
 // QA for the Water Reset UX (docs/WATER_TRACKING.md, docs/WATER_GOAL_GLOBAL_CELEBRATION.md).
-// Runs against the :3939 server, where the beta access gate is bypassed
-// (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed today's water log + a clean 2000ml
+// Runs against the :3939 server. We seed today's water log + a clean 2000ml
 // goal in localStorage before load (shared seedWater fixture), then assert the
 // reset action is reachable near the top of the detail screen and on the
 // Today/home card, that it is confirm-gated, and that it clears only today's

@@ -4,7 +4,6 @@ import { seedWelcomeSeen } from "./fixtures";
 // End-to-end QA for photo-first nutrition logging (Phase 3.xx). Relies on the
 // dev-server seams set in playwright.config.ts:
 //   NUTRITION_AI_MOCK=1  → /api/nutrition/analyze-photo returns a fixture draft
-//   NEXT_PUBLIC_BETA_DISABLE_GATE=1 → the access gate is open
 //
 // A 1x1 PNG is enough — the mock ignores image content but the route still
 // validates type + size, exactly like production.

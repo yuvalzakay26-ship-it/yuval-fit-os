@@ -1,10 +1,12 @@
+> **ARCHIVED.** This system was removed; see [`../PUBLIC_ACCESS.md`](../PUBLIC_ACCESS.md). Kept as history only — it does not describe the current app.
+
 # Beta Welcome Notice
 
 A warm, friendly full-screen notice that greets testers **after** they pass the
 real beta access gate. It thanks them for trying Fit OS, sets the expectation
 that the app is still under active development, and shows how to reach Yuval.
 
-It **replaced** the old [`PrivateAccessNotice`](archive/PRIVATE_ACCESS_NOTICE.md)
+It **replaced** the old [`PrivateAccessNotice`](PRIVATE_ACCESS_NOTICE.md)
 ("מערכת פרטית / do not share the link"). That message made sense when access was
 link/code based; now access is controlled by **Google login + an approved-email
 gate** (see [`BETA_ACCESS_SYSTEM.md`](BETA_ACCESS_SYSTEM.md)), so onboarding is no
@@ -86,7 +88,7 @@ greets each fresh entry once the user is inside the app shell and has not seen i
 
 sessionStorage (not localStorage) is intentional **as of V3**: the beta welcome is
 now part of every app entry, not a once-per-device greeting. See
-[`PERSONAL_PROFILE_V1.md` → "V3 — Entry flow"](PERSONAL_PROFILE_V1.md).
+[`PERSONAL_PROFILE_V1.md` → "V3 — Entry flow"](../PERSONAL_PROFILE_V1.md).
 
 ## Copy
 
@@ -105,8 +107,8 @@ Deliberately avoids harsh wording: no `אסור להעביר`, `גישה פרט�
 ## Contact
 
 - Name: **יובל**
-- Phone (displayed + `tel:`): **053-333-9341** (`tel:+972533339341`)
-- WhatsApp (secondary button): **https://wa.me/972533339341**
+- Phone (displayed + `tel:`): **<removed phone>** (`tel:<removed phone>`)
+- WhatsApp (secondary button): **https://wa.me/<removed phone>**
 
 ## Implementation
 

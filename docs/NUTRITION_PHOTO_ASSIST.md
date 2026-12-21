@@ -203,24 +203,25 @@ special casing. Existing nutrition data is untouched and fully compatible.
 
 ---
 
-## Auth / guest behavior
+## Auth / activation
 
-This feature is available **inside the app only** and does not change
-`BetaAuthGate`, guest access, or admin rules. A guest already inside the app can
-use it when AI is configured. Final saved logs remain **localStorage-only on the
-device**, exactly like all other nutrition data — the photo route stores nothing.
-
----
+The endpoint is **disabled** for the UI **and** direct API requests. It would
+activate only when `NUTRITION_AI_ENABLED=1` and a key are both set, and even then
+`lib/server/owner-auth.ts` rejects any POST without a verified owner token (401/403)
+before any upstream call. The public app has no sign-in and never sends one, so
+re-enabling this feature needs an explicit decision and code change. Responses are
+`Cache-Control: no-store` and the service worker never caches `/api/*`.
+`NUTRITION_AI_MOCK=1` (QA only) skips the check because it makes no network call.
+See `PUBLIC_ACCESS.md`.
 
 ## QA seam
 
-Run the app with `NUTRITION_AI_MOCK=1` (and `NEXT_PUBLIC_BETA_DISABLE_GATE=1` to
-bypass the access gate locally) to exercise the entire flow — capture → analyzing →
+Run the app with `NUTRITION_AI_MOCK=1` to exercise the entire flow — capture → analyzing →
 review → confirm → journal — without a real key or network call. See
 `e2e/nutrition-photo.spec.ts`.
 
-`npm run test:e2e` builds once (with the gate seam baked in) then runs two
-production servers from that build (`playwright.config.ts`): **:3939** with
+`npm run test:e2e` builds once then runs production
+servers from that build (`playwright.config.ts`): **:3939** with
 `NUTRITION_AI_MOCK=1` exercises the **active** card, and **:3940** with no AI env
 exercises the **disabled** `בקרוב` card (`e2e/nutrition-photo-disabled.spec.ts`),
 asserting it never mounts a file input, never POSTs to the analyze route, logs no

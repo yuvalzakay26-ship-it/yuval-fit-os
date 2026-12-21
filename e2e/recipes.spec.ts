@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen } from "./fixtures";
 
 // QA for Recipe Library V1 / V1.1 (docs/RECIPE_LIBRARY_V1.md). Runs against the
-// :3939 server where the beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1).
+// :3939 server.
 // The recipe data is a static local-first seed (lib/recipes.ts) — no backend, no
 // new storage key. We assert the screen loads, the list renders, a detail view
 // shows nutrition + ingredients + steps, search/filter works, the Nutrition entry

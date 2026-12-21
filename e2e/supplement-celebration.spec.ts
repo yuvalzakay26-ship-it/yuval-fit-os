@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen, todayISO } from "./fixtures";
 
 // QA for the app-wide "supplement taken" success celebration
-// (docs/SUPPLEMENT_TAKEN_CELEBRATION.md). Runs against the :3939 server, where
-// the beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed a
+// (docs/SUPPLEMENT_TAKEN_CELEBRATION.md). Runs against the :3939 server. We seed a
 // couple of active supplements (and optionally a taken-today log) into
 // localStorage before load, then drive the real toggle on Today and the
 // Supplements screen and assert the one-shot overlay.

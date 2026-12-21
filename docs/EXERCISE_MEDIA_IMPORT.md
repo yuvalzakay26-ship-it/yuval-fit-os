@@ -486,7 +486,7 @@ None from the Abs folder — all 15 images mapped cleanly to a known exercise.
   placeholder exercises" assertion (which relied on core being image-less)
   became a positive "core exercises offer the viewer" check, since no seeded
   placeholder exercise remains.
-- `qa/access-check.mjs`: all pass — gate accepts `yuvalzakay123`, rejects the
+- `qa/access-check.mjs`: all pass — gate accepts `<removed access code>`, rejects the
   retired `yuval`, persists/locks correctly.
 - `qa/food-library-check.mjs`: passes (0 issues) — food library untouched.
 - Workout builder: core exercises (e.g. `plank`, `cable-crunch`,
@@ -570,7 +570,7 @@ pre-seeded:
   errors.
 - `qa-image-viewer.mjs`: all green dark + light (object-contain, open/close via
   X/backdrop/Escape, body scroll restored, core offers the viewer).
-- `qa/access-check.mjs`: all pass — gate accepts `yuvalzakay123`, rejects the
+- `qa/access-check.mjs`: all pass — gate accepts `<removed access code>`, rejects the
   retired `yuval`, persists + locks correctly.
 - `qa/food-library-check.mjs`: passes (0 issues) — food library untouched.
 - Workout-builder smoke: full 133-exercise picker, selected exercises render

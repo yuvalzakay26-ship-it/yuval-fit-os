@@ -2,8 +2,7 @@ import { test, expect } from "@playwright/test";
 import { seedWelcomeSeen } from "./fixtures";
 
 // QA for the informational / legal-style pages (privacy / terms / AI disclaimer)
-// and the entry points that link to them. Runs against the :3939 server, where
-// the beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1) and the
+// and the entry points that link to them. Runs against the :3939 server and the
 // photo-scan AI is mocked (NUTRITION_AI_MOCK=1), so the nutrition value extractor —
 // and its "איך עובד חילוץ הערכים?" link — render in their active state.
 
@@ -26,9 +25,9 @@ test("/privacy loads with its heading and careful wording", async ({ page }) => 
 test("/terms loads with its heading", async ({ page }) => {
   await page.goto("/terms");
   await expect(
-    page.getByRole("heading", { name: "תנאי שימוש ובטא", level: 1 }),
+    page.getByRole("heading", { name: "תנאי שימוש", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText(/מוצר בבטא ובפיתוח/)).toBeVisible();
+  await expect(page.getByText(/מערכת אישית בפיתוח מתמשך/)).toBeVisible();
 });
 
 test("/ai-disclaimer loads and frames AI as an estimate-only draft", async ({
@@ -45,7 +44,7 @@ test("/ai-disclaimer loads and frames AI as an estimate-only draft", async ({
 test("System Hub links to all three info pages", async ({ page }) => {
   await page.goto("/more");
   await expect(page.getByRole("link", { name: /מדיניות פרטיות/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /תנאי שימוש ובטא/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /תנאי שימוש/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /הבהרת AI ותזונה/ })).toBeVisible();
 
   // The privacy card actually navigates to /privacy.

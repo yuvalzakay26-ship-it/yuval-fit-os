@@ -1,18 +1,20 @@
 "use client";
 
-// Lightweight, client-side-only welcome gate for Yuval Fit OS.
+// Client-side-only welcome screen state for Yuval Fit OS.
 //
-// This is NOT auth or access control — there is no password. It simply shows a
-// premium intro screen on the first visit and then gets out of the way. The
-// "seen" flag lives in the browser so returning users go straight into the app.
+// This is NOT auth or access control. The app opens directly on the dashboard;
+// the intro screen shows only when it is explicitly re-opened from Settings
+// ("הצג מסך פתיחה"), and stays until dismissed.
 //
-// All welcome state is funneled through here (mirroring storage.ts) so the gate
-// component and the Settings "show welcome again" action stay in sync via
-// useSyncExternalStore.
+// All welcome state is funneled through here (mirroring storage.ts) so the
+// component and the Settings action stay in sync via useSyncExternalStore.
 
 import { useSyncExternalStore } from "react";
 
-/** localStorage key holding the welcome-seen flag (value "1" once seen). */
+/**
+ * localStorage key: "0" = re-opened from Settings, show it. "1" (seen) or missing
+ * (new visitor) = go straight into the app.
+ */
 export const WELCOME_KEY = "yfos:welcome-seen:v1";
 
 function isBrowser(): boolean {
@@ -20,26 +22,16 @@ function isBrowser(): boolean {
 }
 
 /**
- * Whether the welcome screen has already been seen. Fails open: if storage is
- * unavailable or throws (private mode, blocked cookies, quota errors), we treat
- * the user as having seen it so a storage hiccup never traps them behind the
- * intro — there is nothing to protect here.
+ * Whether the welcome screen should stay hidden. Fails open: if storage is
+ * unavailable or throws, the user goes straight into the app.
  */
 export function readWelcomeSeen(): boolean {
-  if (!isBrowser()) return false;
+  if (!isBrowser()) return true;
   try {
-    return window.localStorage.getItem(WELCOME_KEY) === "1";
+    return window.localStorage.getItem(WELCOME_KEY) !== "0";
   } catch {
     return true;
   }
-}
-
-// Keep the pre-paint `.welcome-seen` class on <html> in sync with state at
-// runtime so the flash-avoidance CSS rule (see globals.css) never hides the
-// welcome screen after a reset, and never reveals it after entry.
-function setHtmlFlag(seen: boolean): void {
-  if (!isBrowser()) return;
-  document.documentElement.classList.toggle("welcome-seen", seen);
 }
 
 const listeners = new Set<() => void>();
@@ -58,20 +50,18 @@ export function markWelcomeSeen(): void {
       // the welcome screen may reappear on next load, which is harmless.
     }
   }
-  setHtmlFlag(true);
   notify();
 }
 
-/** Clear the flag so the welcome screen shows again (Settings action). */
+/** Show the welcome screen again (Settings action). */
 export function resetWelcome(): void {
   if (isBrowser()) {
     try {
-      window.localStorage.removeItem(WELCOME_KEY);
+      window.localStorage.setItem(WELCOME_KEY, "0");
     } catch {
       // Ignore — worst case the screen simply doesn't reappear.
     }
   }
-  setHtmlFlag(false);
   notify();
 }
 
@@ -80,7 +70,6 @@ function subscribe(callback: () => void): () => void {
   // Reflect a reset/entry performed in another tab.
   const onStorage = (event: StorageEvent) => {
     if (event.key === WELCOME_KEY || event.key === null) {
-      setHtmlFlag(readWelcomeSeen());
       callback();
     }
   };
@@ -92,17 +81,9 @@ function subscribe(callback: () => void): () => void {
 }
 
 /**
- * Reactive welcome state. SSR / first hydration snapshot is `false`, matching
- * the server HTML; the real client value swaps in right after mount.
+ * Reactive welcome state. The SSR / first-hydration snapshot is `true`, so the
+ * server HTML is the app itself and the intro can never flash on open.
  */
 export function useWelcomeSeen(): boolean {
-  return useSyncExternalStore(subscribe, readWelcomeSeen, () => false);
+  return useSyncExternalStore(subscribe, readWelcomeSeen, () => true);
 }
-
-/**
- * Inline script string run in <head> before paint. When the welcome screen was
- * already seen it adds `.welcome-seen` to <html>, which CSS uses to hide the
- * server-rendered welcome overlay before first paint — so returning users never
- * see a flash of the intro. Mirrors THEME_INIT_SCRIPT.
- */
-export const WELCOME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem('${WELCOME_KEY}')==='1')document.documentElement.classList.add('welcome-seen');}catch(e){}})();`;

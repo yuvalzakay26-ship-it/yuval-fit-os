@@ -2,8 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for the Workouts "command hierarchy" clarity pass
-// (docs/WORKOUTS_CLARITY_PASS.md). Runs against the :3939 server, where the
-// beta access gate is bypassed (NEXT_PUBLIC_BETA_DISABLE_GATE=1). We seed
+// (docs/WORKOUTS_CLARITY_PASS.md). Runs against the :3939 server. We seed
 // localStorage before load (shared seedBase welcome-seen fixture) and assert the
 // new hierarchy:
 //   • the command center renders a clear primary "התחל אימון" + secondary
