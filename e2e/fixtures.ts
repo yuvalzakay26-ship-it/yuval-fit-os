@@ -142,3 +142,13 @@ export async function finishWorkout(page: Page) {
     await confirm.getByRole("button", { name: "סיים ושמור" }).click();
   }
 }
+
+/** Mark the active workout's first set as done. */
+export async function markFirstSet(page: Page) {
+  const check = page.getByRole("button", { name: "סימון סט כבוצע" }).first();
+  // Taps right after the screen appears are ignored (see useGhostTapGuard).
+  await expect(async () => {
+    if ((await check.getAttribute("aria-pressed")) !== "true") await check.click();
+    await expect(check).toHaveAttribute("aria-pressed", "true", { timeout: 200 });
+  }).toPass({ timeout: 5000 });
+}

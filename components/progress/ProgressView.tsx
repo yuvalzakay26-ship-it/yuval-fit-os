@@ -50,6 +50,7 @@ import {
   StopwatchIcon,
   TrophyIcon,
 } from "@/components/ui/icons";
+import { MuscleGroupCard } from "./MuscleGroupCard";
 import { StatCard } from "./StatCard";
 import { LastWorkoutSummary } from "@/components/workouts/LastWorkoutSummary";
 
@@ -288,6 +289,11 @@ export function ProgressView() {
           accent="var(--accent-strength)"
         />
         <LastWorkoutSummary session={summary.latestWorkout} lifetime={totals} />
+      </section>
+
+      <section>
+        <SectionHeader title="סטים לפי קבוצת שריר" accent="var(--accent-strength)" />
+        <MuscleGroupCard workouts={workouts} />
       </section>
 
       {/* Key stats — with human empty states instead of cold dashes. */}

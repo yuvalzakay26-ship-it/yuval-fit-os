@@ -11,6 +11,7 @@ import type {
   WorkoutTemplate,
 } from "./fitness-types";
 import { startOfWeekISO, toISODate } from "./utils";
+import { sessionMetrics } from "./workout-metrics";
 
 export const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
@@ -74,7 +75,7 @@ export interface PlanWeek {
   /** Days that are done or can still be done (deleted templates don't count). */
   planned: number;
   completed: number;
-  /** Workouts saved this week that don't complete a planned day. */
+  /** Workouts done this week that don't complete a planned day. */
   unplanned: number;
 }
 
@@ -82,7 +83,8 @@ export interface PlanWeek {
  * The current Sunday–Saturday week. A saved workout completes a day when it was
  * started from that day's template: first on the exact date, then as a make-up
  * for the earliest missed day before it. Each workout completes at most one day,
- * and repeats of a template on the same date count once.
+ * and repeats of a template on the same date count once. A workout without a single
+ * completed set counts for nothing here.
  */
 export function buildPlanWeek(
   plan: WeeklyPlan,
@@ -114,7 +116,12 @@ export function buildPlanWeek(
   });
 
   const inWeek = workouts
-    .filter((w) => w.date >= days[0].date && w.date <= days[6].date)
+    .filter(
+      (w) =>
+        w.date >= days[0].date &&
+        w.date <= days[6].date &&
+        sessionMetrics(w).sets > 0,
+    )
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const seen = new Set<string>();

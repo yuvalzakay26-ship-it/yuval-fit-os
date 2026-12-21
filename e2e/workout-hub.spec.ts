@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { finishWorkout, seedWelcomeSeen as seedBase } from "./fixtures";
+import { finishWorkout, markFirstSet, seedWelcomeSeen as seedBase } from "./fixtures";
 
 // The tabbed workout hub (docs/WORKOUT_HUB.md): navigation between the tabs and
 // every action reachable from them. Planning itself is in weekly-plan.spec.ts.
@@ -143,6 +143,7 @@ test("this week: today's planned workout starts, saves and counts", async ({
   await page.goto("/workouts");
   await button(page, "התחל אימון").click();
   await expect(page.locator("#workout-title")).toHaveValue("אימון גב");
+  await markFirstSet(page);
   await finishWorkout(page);
   await expect(page.getByTestId("workout-completion")).toBeVisible();
   await expect(page.getByText("1 מתוך 7 אימונים הושלמו השבוע")).toBeVisible();

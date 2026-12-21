@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { SetEntry, WorkoutExerciseEntry, WorkoutSession } from "@/lib/fitness-types";
 import { updateWorkout } from "@/lib/fitness-store";
 import { getExerciseById } from "@/lib/seed-exercises";
+import { useUnsavedGuard } from "@/lib/use-unsaved-guard";
 import { cn, todayISO } from "@/lib/utils";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/Button";
@@ -53,6 +54,7 @@ export function WorkoutEditor({
     title !== original.title ||
     date !== original.date ||
     JSON.stringify(entries) !== JSON.stringify(original.exercises);
+  const { blocked, stay, release } = useUnsavedGuard(dirty, onCancel);
 
   const updateSets = (index: number, change: (sets: SetEntry[]) => SetEntry[]) =>
     setEntries((prev) =>
@@ -75,7 +77,7 @@ export function WorkoutEditor({
   const handleSave = () => {
     if (!canSave) return;
     const edit = { title: title.trim() || "אימון", date, exercises: entries };
-    if (!dirty || updateWorkout(original.id, edit)) onSaved();
+    if (!dirty || updateWorkout(original.id, edit)) release(onSaved);
     else setFailed(true);
   };
 
@@ -271,7 +273,7 @@ export function WorkoutEditor({
           </Button>
           <Button
             variant="secondary"
-            onClick={() => (dirty ? setDiscardOpen(true) : onCancel())}
+            onClick={() => (dirty ? setDiscardOpen(true) : release(onCancel))}
           >
             ביטול
           </Button>
@@ -293,8 +295,21 @@ export function WorkoutEditor({
         confirmLabel="בטל שינויים"
         cancelLabel="המשך לערוך"
         tone="danger"
-        onConfirm={onCancel}
+        onConfirm={() => release(onCancel)}
         onCancel={() => setDiscardOpen(false)}
+      />
+      <ConfirmDialog
+        open={!!blocked}
+        title="לצאת בלי לשמור?"
+        description="השינויים שעשית באימון לא נשמרו, והם יאבדו אם תצא."
+        confirmLabel="צא בלי לשמור"
+        cancelLabel="המשך לערוך"
+        tone="danger"
+        onConfirm={() => {
+          stay();
+          blocked?.leave();
+        }}
+        onCancel={stay}
       />
     </div>
   );

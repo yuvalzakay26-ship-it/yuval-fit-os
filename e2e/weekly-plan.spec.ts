@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { WeeklyPlan, WorkoutSession, WorkoutTemplate } from "../lib/fitness-types";
 import { buildPlanWeek, sanitizeWeeklyPlan } from "../lib/weekly-plan";
-import { finishWorkout, seedWelcomeSeen } from "./fixtures";
+import { finishWorkout, markFirstSet, seedWelcomeSeen } from "./fixtures";
 
 // Weekly training plan V1 (docs/WEEKLY_PLAN.md), :3939 server. The clock is fixed
 // to Wednesday 2026-12-23, so the week runs Sunday 20.12 – Saturday 26.12.
@@ -24,8 +24,21 @@ const session = (id: string, date: string, templateId?: string): WorkoutSession 
   date,
   title: "אימון שנשמר",
   muscleGroups: ["back"],
-  exercises: [],
+  exercises: [
+    {
+      exerciseId: "lat-pulldown",
+      sets: [{ setNumber: 1, weightKg: 40, reps: 10, completed: true }],
+    },
+  ],
   templateId,
+});
+/** Saved, but no set was marked as done. */
+const notDone = (s: WorkoutSession): WorkoutSession => ({
+  ...s,
+  exercises: s.exercises.map((e) => ({
+    ...e,
+    sets: e.sets.map((set) => ({ ...set, completed: false })),
+  })),
 });
 const plan = (days: Record<number, WorkoutTemplate | "rest">): WeeklyPlan => ({
   version: 1,
@@ -88,6 +101,30 @@ test("matching: exact day, make-ups, and no duplicate counting", () => {
       session("3", "2026-12-27", "tpl-a"),
     ]),
   ).toEqual([]);
+});
+
+test("matching: a workout with no completed sets completes nothing", () => {
+  const p = plan({ 0: A, 2: A });
+  const empty = notDone(session("1", "2026-12-22", "tpl-a"));
+  expect(doneDays(p, [empty])).toEqual([]);
+  expect(doneDays(p, [{ ...empty, exercises: [] }])).toEqual([]);
+  expect(buildPlanWeek(p, [A, B], [empty], NOW)).toMatchObject({ completed: 0, unplanned: 0 });
+  // It doesn't take the place of a real one on the same date.
+  expect(doneDays(p, [empty, session("2", "2026-12-22", "tpl-a")])).toEqual([2]);
+});
+
+test("a planned day stays open after saving a workout with no completed sets", async ({
+  page,
+}) => {
+  await seed(page, {
+    [PLAN_KEY]: plan({ 3: A }),
+    "yfos:workouts": [notDone(session("w1", "2026-12-23", "tpl-a"))],
+  });
+  await page.goto("/workouts");
+  await expect(day(page, /^רביעי, היום: אימון גב, מתוכנן/)).toBeVisible();
+  await expect(page.getByText("0 מתוך 1 אימונים הושלמו השבוע")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText(/מתוכנן להיום/)).toBeVisible();
 });
 
 test("matching: week bounds and malformed plans", () => {
@@ -171,6 +208,7 @@ test("today's planned workout starts from the dashboard and completes once", asy
   await page.getByRole("button", { name: /המשך אימון/ }).click();
   // Renaming the session doesn't break recognition.
   await page.locator("#workout-title").fill("שם אחר");
+  await markFirstSet(page);
   await finishWorkout(page);
 
   await expect(day(page, /^רביעי, היום: אימון גב, הושלם/)).toBeVisible();
@@ -191,6 +229,7 @@ test("an unscheduled workout stays available and doesn't complete the plan", asy
   await page.goto("/workouts?tab=templates");
   // The second template is B, which isn't planned.
   await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
+  await markFirstSet(page);
   await finishWorkout(page);
   await expect(
     page.getByText("0 מתוך 1 אימונים הושלמו השבוע · 1 מחוץ לתוכנית"),

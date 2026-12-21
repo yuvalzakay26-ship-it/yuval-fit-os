@@ -385,3 +385,96 @@ test("view, editor and resume bar fit 360px in both themes", async ({ page }) =>
     expect(bar.y + bar.height).toBeLessThanOrEqual(nav.y);
   }
 });
+
+/* ---------------------------- Unsaved edits ---------------------------- */
+
+const leaveDialog = (page: Page) => page.getByRole("dialog", { name: "לצאת בלי לשמור?" });
+const reps = (page: Page) => page.getByLabel("חזרות, סט 1");
+
+/** List → full view → editor with one change, all in-app. */
+async function editFromList(page: Page) {
+  await seed(page);
+  await page.goto("/workouts?tab=history");
+  await button(page, /^Pull/).click();
+  await button(page, "פרטים ועריכה").click();
+  await button(page, "עריכה").click();
+  await reps(page).fill("99");
+}
+
+test("browser Back asks before losing edits, every time", async ({ page }) => {
+  await editFromList(page);
+  for (let i = 0; i < 2; i++) {
+    await page.goBack();
+    await leaveDialog(page).getByRole("button", { name: "המשך לערוך" }).click();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(reps(page)).toHaveValue("99");
+  }
+  // Pressing Back again while being asked doesn't slip through.
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+  await leaveDialog(page).getByRole("button", { name: "צא בלי לשמור" }).click();
+  await expect(page).toHaveURL(/\?tab=history$/);
+  await expect(button(page, /^Pull/)).toBeVisible();
+  expect(await read(page, WORKOUTS)).toEqual(HISTORY);
+});
+
+test("Back isn't blocked without edits, or once they are undone", async ({ page }) => {
+  await editFromList(page);
+  await reps(page).fill("10");
+  await page.goBack();
+  await expect(page).toHaveURL(/\?tab=history$/);
+  await expect(button(page, /^Pull/)).toBeVisible();
+  await expect(leaveDialog(page)).toHaveCount(0);
+});
+
+test("saving or cancelling leaves no extra step in the history", async ({ page }) => {
+  await editFromList(page);
+  await save(page).click();
+  await expect(page.getByText("השינויים נשמרו")).toBeVisible();
+  await button(page, "עריכה").click();
+  await reps(page).fill("5");
+  await button(page, "ביטול").click();
+  await page.getByRole("dialog").getByRole("button", { name: "בטל שינויים" }).click();
+  await expect(detail(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?tab=history$/);
+  await expect(button(page, /^Pull/)).toBeVisible();
+  expect((await read(page, WORKOUTS))[2].exercises[0].sets[0].reps).toBe(99);
+});
+
+test("in-app links ask before losing edits", async ({ page }) => {
+  await editFromList(page);
+  const link = page
+    .getByRole("navigation", { name: "ניווט ראשי" })
+    .locator('a[href="/progress"]');
+  await link.click();
+  await leaveDialog(page).getByRole("button", { name: "המשך לערוך" }).click();
+  await expect(reps(page)).toHaveValue("99");
+  await link.click();
+  await leaveDialog(page).getByRole("button", { name: "צא בלי לשמור" }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  expect(await read(page, WORKOUTS)).toEqual(HISTORY);
+  // Back returns to the workout, not to a duplicate of it.
+  await page.goBack();
+  await expect(detail(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?tab=history$/);
+});
+
+test("reloading asks only while there are unsaved edits", async ({ page }) => {
+  await editFromList(page);
+  const asked: string[] = [];
+  page.on("dialog", (d) => {
+    asked.push(d.type());
+    void d.accept();
+  });
+  await reps(page).fill("10");
+  await page.reload();
+  expect(asked).toEqual([]);
+  await button(page, "עריכה").click();
+  await reps(page).fill("99");
+  await page.reload();
+  expect(asked).toEqual(["beforeunload"]);
+});

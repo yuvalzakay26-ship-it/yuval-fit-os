@@ -31,7 +31,10 @@ to today), exercises and sets. Nothing is stored until "שמירת שינויי�
   as they were unless edited.
 - Completion of planned days is derived from history, so changing a workout's date can
   change which day it completes.
-- Leaving the editor by navigation discards unsaved edits; there is no draft for them.
+- Unsaved edits have no draft, so leaving asks first (`lib/use-unsaved-guard.ts`): browser
+  Back, in-app links, and the browser's own prompt on reload or close. Not covered:
+  jumping several history entries at once, and closing on browsers without
+  `beforeunload` prompts (iOS).
 
 `WorkoutSession.durationMs` (optional) is stored when a workout is finished, using the
 same clock as the header: breaks of over three hours are left out. It is absent, and

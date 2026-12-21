@@ -19,7 +19,8 @@ Derived on every read by `buildPlanWeek` (`lib/weekly-plan.ts`), never stored. A
 workout completes a day that has its template: the exact date first, then as a
 make-up for the earliest missed day before it. It never completes a future day.
 One workout completes at most one day, and repeats of a template on one date count
-once. Changing the plan never touches saved workouts, but it does re-evaluate the
+once. A workout with no set marked as done completes nothing and isn't counted as
+outside the plan either. Changing the plan never touches saved workouts, but it does re-evaluate the
 current week.
 
 ## Templates

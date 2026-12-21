@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 import type { SetEntry, WorkoutSession } from "@/lib/fitness-types";
 import { formatDurationWords } from "@/lib/gym-attendance";
 import { getExerciseById } from "@/lib/seed-exercises";
@@ -39,6 +39,7 @@ export function WorkoutDetail({
 }) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const stopEditing = useCallback(() => setEditing(false), []);
   // Opened from somewhere down the list, or switched to or from the editor.
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -52,7 +53,7 @@ export function WorkoutDetail({
           setSaved(true);
           setEditing(false);
         }}
-        onCancel={() => setEditing(false)}
+        onCancel={stopEditing}
       />
     );
   }
