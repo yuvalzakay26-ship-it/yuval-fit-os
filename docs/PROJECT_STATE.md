@@ -36,6 +36,9 @@
 > day, with personal foods and scaled values; the recipe library is no longer shown. See
 > [`FOOD_LOGGING.md`](FOOD_LOGGING.md).
 >
+> **Verified food values (2026-12-22).** 214 of 248 built-in foods have USDA reference
+> values, stored locally. See [`FOOD_DATABASE.md`](FOOD_DATABASE.md).
+>
 > Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the
@@ -1325,7 +1328,7 @@ deliberately do **not** touch user data. Keep these concerns separate.
 - **Workouts & templates** — `WorkoutSession`, `WorkoutTemplate` (`lib/fitness-types.ts`).
 - **Exercises** — static seed of 133 items (`lib/seed-exercises.ts`); images under
   `public/exercises/`, optional verified YouTube demo links (`ExerciseVideo`).
-- **Nutrition** — `FoodLog` entries; macros are **always user-entered**.
+- **Nutrition** — `FoodLog` entries; macros are the user's own or USDA reference values.
 - **Food library** — static catalogue (`lib/food-library.ts`); images under `public/food/`.
 - **Saved food values / favorites** — personal overlays keyed by `sourceFoodId`.
 - **Water** — `WaterLog`/`WaterEntry`; `totalMl` is always recomputed from entries.
@@ -1430,7 +1433,7 @@ Where to look, and in what order. **Start here, then the developer guide.**
 - **Active product / feature docs** (`docs/`) — current per-feature specs:
   Today (`TODAY_DASHBOARD`),
   Nutrition (`NUTRITION_SYSTEM_CONTRACT` ← read first, `NUTRITION_IA_RESET`,
-  `FOOD_LOGGING`, `NUTRITION_CLARITY_PASS`, `NUTRITION_QUICK_REUSE`, `NUTRITION_FAVORITES`,
+  `FOOD_LOGGING`, `FOOD_DATABASE`, `NUTRITION_CLARITY_PASS`, `NUTRITION_QUICK_REUSE`, `NUTRITION_FAVORITES`,
   `NUTRITION_SAVED_VALUES`, `NUTRITION_PHOTO_ASSIST`, `RECIPE_LIBRARY_V1`),
   Water (`WATER_TRACKING`, `WATER_PRESETS`, `WATER_GOAL_UX_UPGRADE`,
   `WATER_GOAL_GLOBAL_CELEBRATION`), Supplements (`SUPPLEMENTS_TRACKER`,

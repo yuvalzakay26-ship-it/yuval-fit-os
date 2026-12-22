@@ -79,11 +79,23 @@ test("recents and known values come from the user's own data", () => {
   ];
   expect(recentFoods(logs).map((l) => l.id)).toEqual(["c", "b"]);
   const omelet = { id: "omelet", name: "חביתה", category: "breakfast", custom: false } as const;
-  expect(valuesOfFood(omelet, {}, [], logs)).toMatchObject({
+  const shakshuka = { ...omelet, id: "shakshuka", name: "שקשוקה" };
+  const cooked = [{ ...logs[2], sourceFoodId: "shakshuka" }];
+  expect(valuesOfFood(shakshuka, {}, [], cooked)).toMatchObject({
     values: { protein: 14 },
     basis: { amount: 1, unit: "serving" },
   });
-  expect(valuesOfFood(omelet, {}, [], [])).toBeNull();
+  expect(valuesOfFood(shakshuka, {}, [], [])).toBeNull();
+  // Saved values, then the reference, then earlier entries.
+  expect(valuesOfFood(omelet, {}, [], logs)).toMatchObject({
+    values: { calories: 154, protein: 10.6 },
+    basis: { amount: 100, unit: "gram" },
+    referenceId: 172185,
+  });
+  const saved = { sourceFoodId: "omelet", foodName: "חביתה", quantity: "מנה", calories: 200, protein: 13, carbs: 1, fat: 15, updatedAt: "" };
+  const own = valuesOfFood(omelet, { omelet: saved }, [], logs);
+  expect(own).toMatchObject({ values: { calories: 200 } });
+  expect(own?.referenceId).toBeUndefined();
   expect(
     sanitizeCustomFoods([{ id: "x", name: "א", quantity: "מנה", protein: -1, carbs: 0, fat: 0 }, 5]),
   ).toEqual([]);
@@ -107,8 +119,8 @@ const button = (page: Page, name: string | RegExp) =>
 test("search, enter values once, preview, save; next time only the quantity", async ({ page }) => {
   await open(page, "/");
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
-  await page.getByLabel("חיפוש במאגר האוכל").fill("חביתה");
-  await button(page, /^חביתה/).first().click();
+  await page.getByLabel("חיפוש במאגר האוכל").fill("שקשוקה");
+  await button(page, /^שקשוקה/).first().click();
   const preview = page.getByTestId("food-preview");
   await expect(preview).toContainText("—");
   await page.locator("#food-calories").fill("150");
@@ -125,18 +137,18 @@ test("search, enter values once, preview, save; next time only the quantity", as
   const [saved] = await read(page, LOGS);
   expect(saved).toMatchObject({
     date: "2026-12-23",
-    foodName: "חביתה",
-    sourceFoodId: "omelet",
+    foodName: "שקשוקה",
+    sourceFoodId: "shakshuka",
     quantityText: "200 גרם",
     calories: 300,
     protein: 21,
     carbs: 0,
     fat: 24,
   });
-  expect((await read(page, SAVED)).omelet).toMatchObject({ quantity: "100 גרם", protein: 10.5 });
+  expect((await read(page, SAVED)).shakshuka).toMatchObject({ quantity: "100 גרם", protein: 10.5 });
 
   // Again, in slices: a weight is needed, then remembered.
-  await page.goto("/nutrition/add?foodId=omelet");
+  await page.goto("/nutrition/add?foodId=shakshuka");
   await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("200");
   await button(page, "פרוסה").click();
   await expect(button(page, "שמירה ליומן")).toBeDisabled();
@@ -144,7 +156,7 @@ test("search, enter values once, preview, save; next time only the quantity", as
   await expect(preview).toContainText("60");
   await button(page, "שמירה ליומן").click();
   await expect(page.getByText("קלוריות היום").locator("..")).toContainText("360");
-  expect((await read(page, SAVED)).omelet.unitGrams).toEqual({ slice: 40 });
+  expect((await read(page, SAVED)).shakshuka.unitGrams).toEqual({ slice: 40 });
 });
 
 test("the selected day is kept, and entries are edited in place", async ({ page }) => {
@@ -257,7 +269,8 @@ test("fits 360px in both themes", async ({ page }) => {
       ["diary", "/nutrition"],
       ["picker", "/nutrition/add"],
       ["quantity", "/nutrition/add?foodId=omelet"],
-      ["values", "/nutrition/add?foodId=oatmeal"],
+      ["values", "/nutrition/add?foodId=shakshuka"],
+      ["reference", "/nutrition/add?foodId=oats"],
       ["custom", "/nutrition/add?create="],
     ]) {
       await page.goto(path);

@@ -3,6 +3,7 @@
 
 import type { CustomFood, FoodLog, SavedFoodValue } from "./fitness-types";
 import { filterFoods, FOOD_LIBRARY, type FoodCategory } from "./food-library";
+import { foodReference } from "./food-reference";
 import {
   basisFromText,
   FOOD_UNITS,
@@ -130,18 +131,31 @@ export interface KnownValues {
   values: NutritionValues;
   basis: Basis;
   unitGrams: UnitGrams;
+  /** Set for reference values (see lib/food-reference.ts), not for the user's own. */
+  referenceId?: number;
 }
 
-type Stored = NutritionValues & { quantity: string; unitGrams?: UnitGrams };
+type Stored = NutritionValues & {
+  quantity: string;
+  unitGrams?: UnitGrams;
+  referenceId?: number;
+};
 
 /** Null when everything is empty: no values were entered. */
-function known({ quantity, unitGrams, calories, protein, carbs, fat }: Stored): KnownValues | null {
-  if (!calories && protein + carbs + fat === 0) return null;
+function known(stored: Stored): KnownValues | null {
+  const { quantity, unitGrams, referenceId, calories, protein, carbs, fat } = stored;
+  if (!referenceId && !calories && protein + carbs + fat === 0) return null;
   return {
     // Older saved values stored calories that weren't entered as 0.
-    values: { ...(calories ? { calories } : {}), protein, carbs, fat },
+    values: {
+      ...(calories || (referenceId && calories === 0) ? { calories } : {}),
+      protein,
+      carbs,
+      fat,
+    },
     basis: basisFromText(quantity),
     unitGrams: sanitizeUnitGrams(unitGrams),
+    ...(referenceId ? { referenceId } : {}),
   };
 }
 
@@ -150,7 +164,20 @@ export function valuesOfLog(log: FoodLog): KnownValues | null {
   return known({ ...log, quantity: log.quantityText });
 }
 
-/** The user's values for a food: saved ones, or else those of its latest entry. */
+/** The reference values of a built-in food, or null when it has no reliable source. */
+export function valuesOfReference(foodId: string, unitGrams: UnitGrams = {}): KnownValues | null {
+  const reference = foodReference(foodId);
+  return reference
+    ? {
+        values: reference.values,
+        basis: { amount: 100, unit: "gram" },
+        unitGrams,
+        referenceId: reference.fdcId,
+      }
+    : null;
+}
+
+/** The user's saved values, or the reference ones, or else those of the latest entry. */
 export function valuesOfFood(
   food: Food,
   saved: Record<string, SavedFoodValue>,
@@ -159,7 +186,11 @@ export function valuesOfFood(
 ): KnownValues | null {
   const stored = food.custom ? customFoods.find((f) => f.id === food.id) : saved[food.id];
   const values = stored && known(stored);
+  // Saved together with portion weights only: the values themselves are still the reference's.
+  if (values?.referenceId) return valuesOfReference(food.id, values.unitGrams) ?? values;
   if (values) return values;
+  const reference = food.custom ? null : valuesOfReference(food.id);
+  if (reference) return reference;
   for (const log of recentFoods(
     logs.filter((l) => l.sourceFoodId === food.id && valuesOfLog(l) !== null),
     1,

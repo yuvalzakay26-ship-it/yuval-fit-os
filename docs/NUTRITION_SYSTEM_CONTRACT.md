@@ -33,9 +33,10 @@ new feature must map onto one of them or it does not belong here.
 
 - The built-in catalog (`lib/food-library.ts`) plus the user's own foods
   (`CustomFood`). Every "הוסף אוכל" opens it at `/nutrition/add`.
-- **The catalog has no nutrition values.** The user enters a food's values once, for
-  a known quantity; they are remembered and scaled to any other quantity. Values are
-  never inferred from a name or a picture.
+- **Values are either USDA reference values or the user's own**, and the app says which.
+  Reference values come only from a mapped source record ([`FOOD_DATABASE.md`](FOOD_DATABASE.md));
+  foods without a clear match have none, and the user enters them once. The user's values
+  always win. Values are never inferred from a name or a picture.
 
 ### 3. Nutrition Value Extractor — extraction only, user confirms before save
 
@@ -99,6 +100,4 @@ All AI-facing copy is framed as estimate/extraction ("הערכת ערכים בל
 ## Future steps
 
 - Extend the extractor to **pasted text / nutrition labels** (still review-first).
-- Optionally attach *known, verified* values to specific catalog items (only when
-  a real source exists) — never inferred.
 - Keep every addition mapped to one of the three concepts above.

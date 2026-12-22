@@ -10,6 +10,7 @@ import {
 } from "@/lib/fitness-store";
 import type { FoodLog, MealType } from "@/lib/fitness-types";
 import type { FoodCategory } from "@/lib/food-library";
+import { foodReference, referenceUrl } from "@/lib/food-reference";
 import {
   basisFromText,
   FOOD_UNITS,
@@ -21,7 +22,7 @@ import {
   type FoodUnit,
   type UnitGrams,
 } from "@/lib/food-portions";
-import { MAX_FOOD_NAME, type Food, type KnownValues } from "@/lib/foods";
+import { MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
 import { guessMealType } from "@/lib/nutrition-photo";
 import { cn, createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -70,7 +71,11 @@ export function FoodEntryForm({
     known ? known.basis : editing && log ? basisFromText(log.quantityText) : HUNDRED_GRAMS,
   );
   const [initial] = useState(() => {
-    const quantity = log ? basisFromText(log.quantityText) : basis;
+    // Start from the last quantity, unless its portion has no known weight.
+    const last = log && basisFromText(log.quantityText);
+    const usable =
+      last && (editing || missingWeights(basis, last.unit, known?.unitGrams ?? {}).length === 0);
+    const quantity = usable ? last : basis;
     return {
       name: log && !food ? log.foodName : (food?.name ?? ""),
       amount: String(quantity.amount),
@@ -83,6 +88,8 @@ export function FoodEntryForm({
   const [amount, setAmount] = useState(initial.amount);
   const [unit, setUnit] = useState<FoodUnit>(initial.unit);
   const [values, setValues] = useState(initial.values);
+  // The reference values as text, while they may be in use; the user can type over them.
+  const [referenceText, setReferenceText] = useState(known?.referenceId ? initial.values : null);
   const [showValues, setShowValues] = useState(!known);
   const [weights, setWeights] = useState<Partial<Record<FoodUnit, string>>>(() =>
     Object.fromEntries(
@@ -107,6 +114,13 @@ export function FoodEntryForm({
   const needsWeight = !empty && missingWeights(basis, unit, unitGrams).length > 0;
   const canSave = name.trim() !== "" && quantity > 0 && parsed !== null && !needsWeight;
 
+  const usesReference =
+    referenceText !== null && JSON.stringify(values) === JSON.stringify(referenceText);
+  const reference = food && !food.custom ? foodReference(food.id) : undefined;
+  // An old entry may come from a record that has since been replaced.
+  const referenceId = usesReference ? (known?.referenceId ?? reference?.fdcId) : undefined;
+  const source = referenceId !== undefined && reference?.fdcId === referenceId ? reference : null;
+
   const favorite = food ? Boolean(favorites[food.id]) : false;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -118,6 +132,7 @@ export function FoodEntryForm({
     const { calories, ...macros } = result ?? { protein: 0, carbs: 0, fat: 0 };
     const base: Partial<FoodLog> = editing && log ? { ...log } : {};
     delete base.calories;
+    delete base.referenceId;
     addFoodLog({
       ...base,
       id: editing && log ? log.id : createId("food"),
@@ -127,6 +142,7 @@ export function FoodEntryForm({
       quantityText: unchanged ? initial.text! : formatQuantity(quantity, unit),
       ...macros,
       ...(calories !== undefined ? { calories } : {}),
+      ...(referenceId !== undefined ? { referenceId } : {}),
       ...(!editing && (food?.imagePath ?? log?.imagePath)
         ? { imagePath: food?.imagePath ?? log?.imagePath }
         : {}),
@@ -138,11 +154,12 @@ export function FoodEntryForm({
 
     // Remember new values for next time. Editing an entry changes only that entry.
     const changed =
-      JSON.stringify([values, unitGrams, basisLabel(basis)]) !==
+      JSON.stringify([values, unitGrams, basisLabel(basis), referenceId]) !==
       JSON.stringify([
         initial.values,
         known?.unitGrams ?? {},
         known ? basisLabel(known.basis) : "",
+        known?.referenceId,
       ]);
     if (!editing && food && !empty && changed && parsed) {
       const stored = { quantity: basisLabel(basis), unitGrams };
@@ -157,11 +174,21 @@ export function FoodEntryForm({
           ...stored,
           ...parsed,
           calories: parsed.calories ?? 0,
+          ...(referenceId !== undefined ? { referenceId } : {}),
           updatedAt: new Date().toISOString(),
         });
       }
     }
     onSaved();
+  };
+
+  const restoreReference = () => {
+    const known = food && valuesOfReference(food.id);
+    if (!known) return;
+    const text = toValueText(known.values);
+    setBasis(known.basis);
+    setValues(text);
+    setReferenceText(text);
   };
 
   const bases: Basis[] = [HUNDRED_GRAMS, { amount: 1, unit: unit === "gram" ? "serving" : unit }];
@@ -317,10 +344,34 @@ export function FoodEntryForm({
                     ? "בלי ערכים, המאכל יירשם אבל לא ישפיע על הסיכום היומי."
                     : editing
                       ? "השינוי יחול על הרשומה הזו בלבד."
-                      : food
-                        ? "הערכים יישמרו לפעם הבאה."
-                        : ""}
+                      : usesReference
+                        ? "אפשר להחליף בערכים מתווית המוצר, והם יישמרו לפעם הבאה."
+                        : food
+                          ? "הערכים יישמרו לפעם הבאה."
+                          : ""}
               </p>
+              {source ? (
+                <a
+                  href={referenceUrl(source.fdcId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  dir="ltr"
+                  className="block text-left text-[11.5px] text-muted underline"
+                >
+                  USDA FoodData Central: {source.description}
+                </a>
+              ) : (
+                reference &&
+                !editing && (
+                  <button
+                    type="button"
+                    onClick={restoreReference}
+                    className="tap min-h-9 text-[12.5px] font-semibold text-[color:var(--accent-nutrition)]"
+                  >
+                    חזרה לערכי USDA
+                  </button>
+                )
+              )}
             </div>
           ) : (
             <button
@@ -328,8 +379,18 @@ export function FoodEntryForm({
               onClick={() => (onEditFood ? onEditFood() : setShowValues(true))}
               className="tap flex min-h-9 w-full items-center justify-between gap-2 text-[12px] text-muted"
             >
-              <span>{needsWeight ? "חסר משקל כדי לחשב" : `מחושב לפי ${basisLabel(basis)}`}</span>
-              <span className="flex items-center gap-1 font-semibold text-[color:var(--accent-nutrition)]">
+              <span className="min-w-0 text-start">
+                {needsWeight
+                  ? "חסר משקל כדי לחשב"
+                  : [
+                      usesReference ? "ערכי USDA" : reference ? "הערכים שלך" : "",
+                      `לפי ${basisLabel(basis)}`,
+                      source?.form,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+              </span>
+              <span className="flex shrink-0 items-center gap-1 font-semibold text-[color:var(--accent-nutrition)]">
                 <PencilIcon className="h-3.5 w-3.5" /> עריכת ערכים
               </span>
             </button>

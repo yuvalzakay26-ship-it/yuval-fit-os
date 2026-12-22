@@ -1,13 +1,8 @@
-// Visual food library for the Nutrition area.
+// The built-in foods: names, categories and photos. Nutrition values per 100 g are in
+// lib/food-nutrition.ts, by food id; foods without a reliable source have none there.
+// See docs/FOOD_DATABASE.md. Never rename an id: diary entries and saved values use it.
 //
-// IMPORTANT: This is an image catalog, not a nutrition database. Macros and
-// calories are intentionally left undefined here — the app never infers
-// nutrition values from a photo. When a user adds a library food to their
-// diary, they fill in protein/carbs/fat/calories manually (see FoodLogForm).
-// A field like `protein` should only ever be set here if a *known, verified*
-// value exists for that exact item — none do today.
-//
-// Images live under `public/food/<category>/<slug>.webp`, produced by
+// Photos live under `public/food/<category>/<slug>.webp`, produced by
 // `scripts/import-food-images.mjs`. See `docs/FOOD_MEDIA_IMPORT.md`.
 
 export type FoodCategory =
@@ -31,15 +26,7 @@ export interface FoodLibraryItem {
   nameEn?: string;
   category: FoodCategory;
   /** Public path to the food image, e.g. `/food/breakfast/shakshuka.webp`. */
-  imagePath: string;
-  /** Optional neutral quantity hint (e.g. "מנה"). Never a nutrition value. */
-  defaultQuantityText?: string;
-  /** Macros stay undefined unless a verified value is known for this item. */
-  calories?: number;
-  protein?: number;
-  carbs?: number;
-  fat?: number;
-  notes?: string;
+  imagePath?: string;
 }
 
 /** Hebrew labels for each category, used by the library UI. */
@@ -59,9 +46,6 @@ export const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = {
   other: "אחר",
 };
 
-// Breakfast set imported in Phase 3.7. Macros are deliberately omitted — the
-// user enters them per portion. Add new items below as more images are
-// imported (keep `id` === the image slug for stability).
 export const FOOD_LIBRARY: FoodLibraryItem[] = [
   {
     id: "avocado-and-egg-toast",
@@ -909,6 +893,138 @@ export const FOOD_LIBRARY: FoodLibraryItem[] = [
     category: "fats",
     imagePath: "/food/fats/walnuts.webp",
   },
+  // Added with the USDA values; no photos yet.
+  { id: "raw-egg", nameHe: "ביצה, לא מבושלת", nameEn: "Egg", category: "proteins" },
+  { id: "egg-white", nameHe: "חלבון ביצה", nameEn: "Egg White", category: "proteins" },
+  { id: "raw-chicken-breast", nameHe: "חזה עוף, נא", nameEn: "Raw Chicken Breast", category: "proteins" },
+  { id: "chicken-drumstick", nameHe: "שוק עוף צלוי", nameEn: "Roasted Chicken Drumstick", category: "proteins" },
+  { id: "chicken-wings", nameHe: "כנפי עוף צלויות", nameEn: "Roasted Chicken Wings", category: "proteins" },
+  { id: "chicken-liver", nameHe: "כבד עוף מבושל", nameEn: "Cooked Chicken Liver", category: "proteins" },
+  { id: "roasted-turkey-breast", nameHe: "חזה הודו צלוי", nameEn: "Roasted Turkey Breast", category: "proteins" },
+  { id: "packaged-turkey-breast", nameHe: "חזה הודו פרוס, ארוז", nameEn: "Packaged Sliced Turkey Breast", category: "proteins" },
+  { id: "ground-turkey", nameHe: "הודו טחון מבושל", nameEn: "Cooked Ground Turkey", category: "proteins" },
+  { id: "raw-ground-beef-15", nameHe: "בקר טחון, 15% שומן, נא", nameEn: "Raw Ground Beef, 15% Fat", category: "proteins" },
+  { id: "ground-beef-15", nameHe: "קציצת בקר, 15% שומן", nameEn: "Ground Beef Patty, 15% Fat", category: "proteins" },
+  { id: "ground-beef-5", nameHe: "קציצת בקר, 5% שומן", nameEn: "Ground Beef Patty, 5% Fat", category: "proteins" },
+  { id: "ribeye-steak", nameHe: "סטייק אנטריקוט", nameEn: "Rib Eye Steak", category: "proteins" },
+  { id: "sirloin-steak", nameHe: "סטייק סינטה", nameEn: "Strip Loin (Sinta) Steak", category: "proteins" },
+  { id: "raw-salmon", nameHe: "סלמון, נא", nameEn: "Raw Salmon", category: "proteins" },
+  { id: "smoked-salmon", nameHe: "סלמון מעושן", nameEn: "Smoked Salmon", category: "proteins" },
+  { id: "tuna-in-water", nameHe: "טונה במים", nameEn: "Canned Tuna in Water", category: "proteins" },
+  { id: "tuna-in-oil", nameHe: "טונה בשמן", nameEn: "Canned Tuna in Oil", category: "proteins" },
+  { id: "sardines-in-oil", nameHe: "סרדינים בשמן", nameEn: "Canned Sardines in Oil", category: "proteins" },
+  { id: "tilapia", nameHe: "אמנון (מושט) אפוי", nameEn: "Cooked Tilapia", category: "proteins" },
+  { id: "cod", nameHe: "בקלה אפויה", nameEn: "Cooked Atlantic Cod", category: "proteins" },
+  { id: "trout", nameHe: "פורל אפוי", nameEn: "Cooked Rainbow Trout", category: "proteins" },
+  { id: "grey-mullet", nameHe: "בורי אפוי", nameEn: "Cooked Striped Mullet", category: "proteins" },
+  { id: "carp", nameHe: "קרפיון אפוי", nameEn: "Cooked Carp", category: "proteins" },
+  { id: "kidney-beans", nameHe: "שעועית אדומה מבושלת", nameEn: "Cooked Red Kidney Beans", category: "proteins" },
+  { id: "black-beans", nameHe: "שעועית שחורה מבושלת", nameEn: "Cooked Black Beans", category: "proteins" },
+  { id: "split-peas", nameHe: "אפונה יבשה מבושלת", nameEn: "Cooked Split Peas", category: "proteins" },
+  { id: "edamame", nameHe: "אדממה", nameEn: "Edamame", category: "proteins" },
+  { id: "dry-lentils", nameHe: "עדשים יבשות", nameEn: "Dry Lentils", category: "proteins" },
+  { id: "dry-chickpeas", nameHe: "חומוס יבש", nameEn: "Dry Chickpeas", category: "proteins" },
+  { id: "dry-white-rice", nameHe: "אורז לבן, יבש", nameEn: "Dry White Rice", category: "carbs" },
+  { id: "dry-pasta", nameHe: "פסטה, יבשה", nameEn: "Dry Pasta", category: "carbs" },
+  { id: "dry-couscous", nameHe: "קוסקוס, יבש", nameEn: "Dry Couscous", category: "carbs" },
+  { id: "bulgur", nameHe: "בורגול מבושל", nameEn: "Cooked Bulgur", category: "carbs" },
+  { id: "buckwheat", nameHe: "כוסמת מבושלת", nameEn: "Cooked Buckwheat", category: "carbs" },
+  { id: "pearl-barley", nameHe: "גריסי פנינה מבושלים", nameEn: "Cooked Pearl Barley", category: "carbs" },
+  { id: "boiled-potato", nameHe: "תפוח אדמה מבושל", nameEn: "Boiled Potato", category: "carbs" },
+  { id: "boiled-sweet-potato", nameHe: "בטטה מבושלת", nameEn: "Boiled Sweet Potato", category: "carbs" },
+  { id: "canned-corn", nameHe: "תירס משומר", nameEn: "Canned Corn", category: "carbs" },
+  { id: "white-bread", nameHe: "לחם לבן", nameEn: "White Bread", category: "carbs" },
+  { id: "rye-bread", nameHe: "לחם שיפון", nameEn: "Rye Bread", category: "carbs" },
+  { id: "challah", nameHe: "חלה", nameEn: "Challah", category: "carbs" },
+  { id: "whole-wheat-pita", nameHe: "פיתה מלאה", nameEn: "Whole Wheat Pita", category: "carbs" },
+  { id: "matzah", nameHe: "מצה", nameEn: "Matzah", category: "carbs" },
+  { id: "corn-flakes", nameHe: "קורנפלקס", nameEn: "Corn Flakes", category: "carbs" },
+  { id: "wheat-flour", nameHe: "קמח לבן", nameEn: "White Wheat Flour", category: "carbs" },
+  { id: "hummus", nameHe: "חומוס (ממרח)", nameEn: "Hummus", category: "israeli-food" },
+  { id: "falafel", nameHe: "פלאפל", nameEn: "Falafel", category: "israeli-food" },
+  { id: "tabbouleh", nameHe: "טבולה", nameEn: "Tabbouleh", category: "salads" },
+  { id: "cooked-broccoli", nameHe: "ברוקולי מבושל", nameEn: "Cooked Broccoli", category: "vegetables" },
+  { id: "cooked-cauliflower", nameHe: "כרובית מבושלת", nameEn: "Cooked Cauliflower", category: "vegetables" },
+  { id: "cooked-carrot", nameHe: "גזר מבושל", nameEn: "Cooked Carrot", category: "vegetables" },
+  { id: "cooked-beetroot", nameHe: "סלק מבושל", nameEn: "Cooked Beetroot", category: "vegetables" },
+  { id: "cooked-zucchini", nameHe: "קישוא מבושל", nameEn: "Cooked Zucchini", category: "vegetables" },
+  { id: "cooked-green-beans", nameHe: "שעועית ירוקה מבושלת", nameEn: "Cooked Green Beans", category: "vegetables" },
+  { id: "cooked-pumpkin", nameHe: "דלעת מבושלת", nameEn: "Cooked Pumpkin", category: "vegetables" },
+  { id: "cooked-artichoke", nameHe: "ארטישוק מבושל", nameEn: "Cooked Artichoke", category: "vegetables" },
+  { id: "green-bell-pepper", nameHe: "פלפל ירוק", nameEn: "Green Bell Pepper", category: "vegetables" },
+  { id: "romaine-lettuce", nameHe: "חסה ערבית", nameEn: "Romaine Lettuce", category: "vegetables" },
+  { id: "arugula", nameHe: "רוקט", nameEn: "Arugula", category: "vegetables" },
+  { id: "kohlrabi", nameHe: "קולרבי", nameEn: "Kohlrabi", category: "vegetables" },
+  { id: "radish", nameHe: "צנונית", nameEn: "Radish", category: "vegetables" },
+  { id: "celery", nameHe: "סלרי", nameEn: "Celery", category: "vegetables" },
+  { id: "fennel", nameHe: "שומר", nameEn: "Fennel", category: "vegetables" },
+  { id: "scallion", nameHe: "בצל ירוק", nameEn: "Scallion", category: "vegetables" },
+  { id: "garlic", nameHe: "שום", nameEn: "Garlic", category: "vegetables" },
+  { id: "parsley", nameHe: "פטרוזיליה", nameEn: "Parsley", category: "vegetables" },
+  { id: "cilantro", nameHe: "כוסברה", nameEn: "Cilantro", category: "vegetables" },
+  { id: "dill-pickles", nameHe: "מלפפון חמוץ", nameEn: "Dill Pickles", category: "vegetables" },
+  { id: "clementine", nameHe: "קלמנטינה", nameEn: "Clementine", category: "fruits" },
+  { id: "pomelo", nameHe: "פומלה", nameEn: "Pomelo", category: "fruits" },
+  { id: "persimmon", nameHe: "אפרסמון", nameEn: "Persimmon", category: "fruits" },
+  { id: "fig", nameHe: "תאנה", nameEn: "Fig", category: "fruits" },
+  { id: "apricot", nameHe: "משמש", nameEn: "Apricot", category: "fruits" },
+  { id: "guava", nameHe: "גויאבה", nameEn: "Guava", category: "fruits" },
+  { id: "loquat", nameHe: "שסק", nameEn: "Loquat", category: "fruits" },
+  { id: "lychee", nameHe: "ליצ׳י", nameEn: "Lychee", category: "fruits" },
+  { id: "prickly-pear", nameHe: "סברס", nameEn: "Prickly Pear", category: "fruits" },
+  { id: "papaya", nameHe: "פפאיה", nameEn: "Papaya", category: "fruits" },
+  { id: "lemon", nameHe: "לימון", nameEn: "Lemon", category: "fruits" },
+  { id: "medjool-dates", nameHe: "תמר מג׳הול", nameEn: "Medjool Dates", category: "fruits" },
+  { id: "deglet-noor-dates", nameHe: "תמר דקל נור", nameEn: "Deglet Noor Dates", category: "fruits" },
+  { id: "raisins", nameHe: "צימוקים", nameEn: "Raisins", category: "fruits" },
+  { id: "dried-figs", nameHe: "תאנים מיובשות", nameEn: "Dried Figs", category: "fruits" },
+  { id: "dried-apricots", nameHe: "משמש מיובש", nameEn: "Dried Apricots", category: "fruits" },
+  { id: "prunes", nameHe: "שזיפים מיובשים", nameEn: "Prunes", category: "fruits" },
+  { id: "hazelnuts", nameHe: "אגוזי לוז", nameEn: "Hazelnuts", category: "fats" },
+  { id: "pecans", nameHe: "אגוזי פקאן", nameEn: "Pecans", category: "fats" },
+  { id: "macadamia", nameHe: "אגוזי מקדמיה", nameEn: "Macadamia Nuts", category: "fats" },
+  { id: "raw-peanuts", nameHe: "בוטנים", nameEn: "Peanuts", category: "fats" },
+  { id: "roasted-peanuts", nameHe: "בוטנים קלויים", nameEn: "Dry-Roasted Peanuts", category: "fats" },
+  { id: "roasted-almonds", nameHe: "שקדים קלויים", nameEn: "Dry-Roasted Almonds", category: "fats" },
+  { id: "sesame-seeds", nameHe: "שומשום", nameEn: "Sesame Seeds", category: "fats" },
+  { id: "canola-oil", nameHe: "שמן קנולה", nameEn: "Canola Oil", category: "fats" },
+  { id: "sunflower-oil", nameHe: "שמן חמניות", nameEn: "Sunflower Oil", category: "fats" },
+  { id: "mayonnaise", nameHe: "מיונז", nameEn: "Mayonnaise", category: "fats" },
+  { id: "butter", nameHe: "חמאה", nameEn: "Butter", category: "dairy" },
+  { id: "milk-whole", nameHe: "חלב מלא", nameEn: "Whole Milk", category: "dairy" },
+  { id: "milk-1", nameHe: "חלב 1%", nameEn: "1% Milk", category: "dairy" },
+  { id: "milk-skim", nameHe: "חלב 0%", nameEn: "Skim Milk", category: "dairy" },
+  { id: "yogurt-plain", nameHe: "יוגורט לבן", nameEn: "Plain Yogurt", category: "dairy" },
+  { id: "greek-yogurt", nameHe: "יוגורט יווני 5%", nameEn: "Greek Yogurt, 5% Fat", category: "dairy" },
+  { id: "greek-yogurt-2", nameHe: "יוגורט יווני 2%", nameEn: "Greek Yogurt, 2% Fat", category: "dairy" },
+  { id: "gouda", nameHe: "גבינת גאודה", nameEn: "Gouda Cheese", category: "dairy" },
+  { id: "edam", nameHe: "גבינת אדם", nameEn: "Edam Cheese", category: "dairy" },
+  { id: "cheddar", nameHe: "גבינת צ׳דר", nameEn: "Cheddar Cheese", category: "dairy" },
+  { id: "mozzarella", nameHe: "מוצרלה", nameEn: "Mozzarella", category: "dairy" },
+  { id: "parmesan", nameHe: "פרמזן", nameEn: "Parmesan", category: "dairy" },
+  { id: "ricotta", nameHe: "ריקוטה", nameEn: "Ricotta", category: "dairy" },
+  { id: "goat-cheese-soft", nameHe: "גבינת עיזים רכה", nameEn: "Soft Goat Cheese", category: "dairy" },
+  { id: "cream-cheese", nameHe: "גבינת שמנת", nameEn: "Cream Cheese", category: "dairy" },
+  { id: "sour-cream", nameHe: "שמנת חמוצה", nameEn: "Sour Cream", category: "dairy" },
+  { id: "whipping-cream", nameHe: "שמנת מתוקה", nameEn: "Whipping Cream", category: "dairy" },
+  { id: "dark-chocolate", nameHe: "שוקולד מריר", nameEn: "Dark Chocolate", category: "snacks" },
+  { id: "milk-chocolate", nameHe: "שוקולד חלב", nameEn: "Milk Chocolate", category: "snacks" },
+  { id: "potato-chips", nameHe: "צ׳יפס תפוחי אדמה (חטיף)", nameEn: "Potato Chips", category: "snacks" },
+  { id: "pretzels", nameHe: "בייגלה קשים", nameEn: "Hard Pretzels", category: "snacks" },
+  { id: "popcorn", nameHe: "פופקורן", nameEn: "Air-Popped Popcorn", category: "snacks" },
+  { id: "orange-juice", nameHe: "מיץ תפוזים", nameEn: "Orange Juice", category: "drinks" },
+  { id: "soy-milk", nameHe: "משקה סויה", nameEn: "Soy Milk", category: "drinks" },
+  { id: "almond-milk", nameHe: "משקה שקדים", nameEn: "Almond Milk", category: "drinks" },
+  { id: "black-coffee", nameHe: "קפה שחור", nameEn: "Black Coffee", category: "drinks" },
+  { id: "cola", nameHe: "קולה", nameEn: "Cola", category: "drinks" },
+  { id: "beer", nameHe: "בירה", nameEn: "Beer", category: "drinks" },
+  { id: "red-wine", nameHe: "יין אדום", nameEn: "Red Wine", category: "drinks" },
+  { id: "honey", nameHe: "דבש", nameEn: "Honey", category: "other" },
+  { id: "sugar", nameHe: "סוכר לבן", nameEn: "White Sugar", category: "other" },
+  { id: "jam", nameHe: "ריבה", nameEn: "Jam", category: "other" },
+  { id: "ketchup", nameHe: "קטשופ", nameEn: "Ketchup", category: "other" },
+  { id: "mustard", nameHe: "חרדל", nameEn: "Mustard", category: "other" },
+  { id: "soy-sauce", nameHe: "רוטב סויה", nameEn: "Soy Sauce", category: "other" },
 ];
 
 const FOOD_BY_ID = new Map(FOOD_LIBRARY.map((item) => [item.id, item]));

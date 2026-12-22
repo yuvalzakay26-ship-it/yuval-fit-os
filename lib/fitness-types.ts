@@ -171,6 +171,8 @@ export interface FoodLog {
   category?: string;
   /** Id of the source `FoodLibraryItem`, when added from the library. */
   sourceFoodId?: string;
+  /** FDC id of the reference record the values came from; absent when the user entered them. */
+  referenceId?: number;
 }
 
 /**
@@ -192,6 +194,8 @@ export interface SavedFoodValue {
   calories: number;
   /** Grams in one serving, slice, etc., when the user entered them. */
   unitGrams?: Partial<Record<"serving" | "cup" | "slice" | "unit", number>>;
+  /** Set when the values are the reference record's own (its FDC id), not the user's. */
+  referenceId?: number;
   /** Full ISO timestamp of the last save. */
   updatedAt: string;
 }

@@ -13,10 +13,13 @@ in [`NUTRITION_SYSTEM_CONTRACT.md`](NUTRITION_SYSTEM_CONTRACT.md).
 
 ## Values
 
-The catalog has **no nutrition values**, and none are guessed. The user enters a food's
-values once, for 100 g or for one portion. Afterwards they scale with the quantity.
+Most built-in foods have reference values per 100 g from USDA FoodData Central
+([`FOOD_DATABASE.md`](FOOD_DATABASE.md)). For the others nothing is guessed: the user enters
+the values once, for 100 g or for one portion. Either way they scale with the quantity.
 
-- Values come from the saved values or the personal food, else the food's latest entry.
+- Order: the user's saved values (or the personal food), the reference, the latest entry.
+- `referenceId` on an entry or a saved value means the values are the reference's own.
+  Typing other values, e.g. from a label, removes it; "חזרה לערכי USDA" brings them back.
 - Units: גרם, מנה, כוס, פרוסה, יחידה. Going between units needs the weight of a portion,
   which is asked for once and remembered. Without it the entry can't be saved.
 - Saved quantity words that can't be read ("חצי צלחת") count as one serving and are kept
@@ -36,7 +39,8 @@ values once, for 100 g or for one portion. Afterwards they scale with the quanti
 ## Storage
 
 `yfos:custom-foods:v1` holds personal foods, in backups as `customFoods` (older backups
-without it leave it alone). `SavedFoodValue` gained an optional `unitGrams`. Nothing else
+without it leave it alone). `SavedFoodValue` gained an optional `unitGrams`, and with `FoodLog` an optional
+`referenceId`. Nothing else
 changed.
 
 `/nutrition/library` and `/recipes` redirect. The older `scripts/qa-*` nutrition scripts

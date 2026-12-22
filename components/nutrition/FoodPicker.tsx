@@ -8,6 +8,7 @@ import {
   foodCategoriesInLibrary,
   type FoodCategory,
 } from "@/lib/food-library";
+import { foodReference } from "@/lib/food-reference";
 import { formatQuantity } from "@/lib/food-portions";
 import {
   findFood,
@@ -125,9 +126,20 @@ export function FoodPicker({
     if (!known) return food.custom ? "ללא ערכים" : FOOD_CATEGORY_LABELS[food.category];
     const { values, basis } = known;
     const quantity = basis.text || formatQuantity(basis.amount, basis.unit);
-    return values.calories !== undefined
-      ? `${Math.round(values.calories)} קל׳ · ${quantity}`
-      : `${Math.round(values.protein)} ג׳ חלבון · ${quantity}`;
+    const source = known.referenceId
+      ? foodReference(food.id)?.form
+      : food.custom
+        ? ""
+        : "הערכים שלך";
+    return [
+      values.calories !== undefined
+        ? `${Math.round(values.calories)} קל׳`
+        : `${Math.round(values.protein)} ג׳ חלבון`,
+      quantity,
+      source,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
 
   const recentRow = (log: FoodLog) => {

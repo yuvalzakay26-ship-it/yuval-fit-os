@@ -1,5 +1,8 @@
 # Food media import (visual food library)
 
+> Nutrition values now come from [`FOOD_DATABASE.md`](FOOD_DATABASE.md); this file covers
+> photos only.
+
 Phase 3.7 added a **visual food library** to the Nutrition area. The user
 browses food images by category, picks one, and the existing food-log form is
 prefilled with the food's name (plus its image + category). Quantity and all
