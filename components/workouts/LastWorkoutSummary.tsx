@@ -1,5 +1,4 @@
 import type { WorkoutSession } from "@/lib/fitness-types";
-import type { WorkoutTotals } from "@/lib/analytics";
 import { sessionMetrics } from "@/lib/workout-metrics";
 import { MUSCLE_GROUP_LABELS } from "@/lib/seed-exercises";
 import { identityLabel, workoutIdentity } from "@/lib/workout-theme";
@@ -8,22 +7,8 @@ import { Card } from "@/components/ui/Card";
 import { DumbbellIcon } from "@/components/ui/icons";
 import { NoCompletedSets } from "./NoCompletedSets";
 
-/**
- * "Your last workout" snapshot for the Progress screen. Presentation only: it
- * reads the most recent saved {@link WorkoutSession} plus lifetime totals that
- * are already summed read-only from stored data ({@link WorkoutTotals}). It adds
- * no new persisted data, no schema field, and makes no comparison/improvement
- * claims — only an honest snapshot of what the user already saved on this device.
- * When there is no last workout it stays calm and tells the user what will
- * appear here.
- */
-export function LastWorkoutSummary({
-  session,
-  lifetime,
-}: {
-  session: WorkoutSession | null;
-  lifetime: WorkoutTotals;
-}) {
+/** The most recent saved workout, on the Progress screen. Completed sets only. */
+export function LastWorkoutSummary({ session }: { session: WorkoutSession | null }) {
   if (!session) {
     return (
       <Card
@@ -96,31 +81,6 @@ export function LastWorkoutSummary({
           <SummaryTile value={volume.toLocaleString()} label={'נפח (ק"ג)'} tinted />
         )}
       </div>
-
-      {/* Honest lifetime roll-up — cumulative signals only, never a "you
-          improved" claim. Wraps cleanly on narrow screens. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-[11.5px] text-muted">
-        <span>
-          סטים שבוצעו{" "}
-          <span className="font-bold tabular-nums text-foreground">
-            {lifetime.totalSets.toLocaleString()}
-          </span>
-        </span>
-        {lifetime.totalVolumeKg > 0 && (
-          <span>
-            נפח כולל{" "}
-            <span className="font-bold tabular-nums text-foreground">
-              {lifetime.totalVolumeKg.toLocaleString()} ק&quot;ג
-            </span>
-          </span>
-        )}
-      </div>
-
-      {lifetime.totalWorkouts === 1 && (
-        <p className="text-[11.5px] leading-relaxed text-faint">
-          ככל שתשמור יותר אימונים, התמונה תהיה ברורה יותר.
-        </p>
-      )}
     </Card>
   );
 }

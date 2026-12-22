@@ -164,7 +164,6 @@ Useful entry points:
 | `qa/console-check.mjs` | Asserts no console errors across routes |
 | `qa/welcome-check.mjs` | Welcome screen + persistence + reset |
 | `qa/today-dashboard-check.mjs` | Today dashboard: calories consumed/remaining, workout state, water, supplement checklist (hidden when empty), 360/390 + dark |
-| `scripts/qa-progress-insights.mjs` | Progress insights: empty / one-workout / rich-week states — weekly hero (`השבוע שלך`), human empty states (no cold dashes), `תובנות השבוע` / `מגמות שבועיות` / `שיאים אישיים` sections, heaviest record value, 360/390 overflow, no console errors, light+dark (`:3331`) |
 | `qa/food-library-check.mjs`, `qa/*-food-check.mjs` | Food library + per-category data |
 | `qa/templates-check.mjs` | Workout templates |
 | `qa/learn-check.mjs` | Knowledge Center |

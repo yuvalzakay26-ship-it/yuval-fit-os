@@ -29,6 +29,9 @@
 > exercise navigation, rest timer and an always-reachable finish button. See
 > [`SMART_WORKOUT.md`](SMART_WORKOUT.md).
 >
+> **Progress 2.0 (2026-12-22).** Interactive charts replace the stat cards and insight
+> texts on `/progress`. See [`PROGRESS.md`](PROGRESS.md).
+>
 > Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the
@@ -1111,7 +1114,7 @@
 > `personalRecords`) — NO AI, NO advice, NO new data model. No schema /
 > storage-key / route / navigation / Today / save-behavior changes;
 > localStorage-only, no backend/auth/AI/API. See
-> [`PROGRESS_INSIGHTS_UPGRADE.md`](PROGRESS_INSIGHTS_UPGRADE.md).
+> [`PROGRESS.md`](PROGRESS.md), which replaced it.
 > Prior: Phase 3.xx (Active workout **collapsible exercise cards**: each
 > exercise card in the builder now has a small chevron toggle (`הצג סטים` /
 > `הסתר סטים`, `aria-expanded`) that minimises it to a premium muscle-tinted
@@ -1207,7 +1210,7 @@ all **fitness data** lives in the browser under `yfos:*` storage keys.
 | Favorite Foods | Quick-access favorites (identity only, no macros) | `docs/NUTRITION_FAVORITES.md` |
 | Water Tracking | Daily hydration log + goal + personal cup/bottle presets, plus a graduated goal-completion / over-goal banner (celebration at 100%, calm amber/rose over-goal states, non-medical wording). Status now colours **every** water surface (Today/Nutrition card, detail hero, gauge) and crossing 100% fires an app-wide celebration overlay from any add surface | `components/water/*`, `lib/water-status.ts`, `lib/water-goal-events.ts`, `docs/WATER_TRACKING.md`, `docs/WATER_PRESETS.md`, `docs/WATER_GOAL_UX_UPGRADE.md`, `docs/WATER_GOAL_GLOBAL_CELEBRATION.md` |
 | Supplements Tracker | Personal supplement/medication tracking (no advice); searchable starter-template library with already-tracked state | `components/supplements/*`, `docs/SUPPLEMENTS_TRACKER.md`, `docs/SUPPLEMENTS_LIBRARY_UX.md` |
-| Progress | Premium weekly insights screen: weekly hero, rule-based insight cards, 7-day activity trends, human empty states, and personal records — derived purely from existing local data (no AI) | `components/progress/*`, `lib/analytics.ts`, `lib/progress-insights.ts`, `docs/PROGRESS_INSIGHTS_UPGRADE.md` |
+| Progress | Interactive workout, set and volume trends by period with comparisons, weekly muscle groups, personal records, last workout, habits and measurements | `components/progress/*`, `lib/progress-trends.ts`, `lib/progress-insights.ts`, `docs/PROGRESS.md` |
 | Gym Attendance | Local gym check-in / check-out: prominent Today card, live visit timer, weekly stats (visits, time, avg, last), rich visit history (entry/exit/duration + display-only linked-workout snapshot matched by local day), same-day re-entry guard. Tracks *being at the gym* — separate from workout logging. No GPS | `components/gym/*`, `lib/gym-attendance.ts`, `docs/GYM_CHECK_IN.md` |
 | Personal Training Profile | Optional, editable personal profile (goal, location, frequency, experience, duration, equipment multi-select, notes + V2 optional age/height/weight/training-preference/guidance-style + **V5 `focusAreas` multi-select**, with adaptation now a required visual step). Collect + display only — no auto-program, no medical/diet/BMI/body-shape logic. **V3 (UX): the entry prompt is a centered modal and `/training-profile` is a step-by-step wizard** (intro → one question per screen → summary/confirm, progress bar, next/back, save once on finish). **V5: premium visual onboarding** — a visual gender/adaptation card step and a visual muscle **focus-areas** step backed by an original front/back SVG body map (`components/profile/onboarding-visuals.tsx`). An existing profile shows the saved summary and "ערוך פרופיל" reopens the wizard pre-filled. Never blocks the app. localStorage-only; included in Backup/Restore | `components/profile/TrainingProfileView.tsx`, `components/profile/onboarding-visuals.tsx`, `components/profile/ProfileOnboardingPrompt.tsx`, `lib/personal-profile.ts`, `lib/profile-onboarding.ts`, `lib/app-access.ts`, `docs/PERSONAL_PROFILE_V1.md` |
 | Workout Recommendation | Deterministic, local-first, NO-AI layer mapping the personal profile onto **one existing** workout template as a starting point. Scores existing templates on safe signals (goal/location/frequency/duration/experience/equipment/training-preference) using only existing fields; never reads body fields, never creates/mutates a template. Four states (no-profile / incomplete / no-templates / recommendation) on `/workouts` below the command center + a compact link block on the profile summary | `lib/workout-recommendation.ts`, `components/workouts/WorkoutRecommendationCard.tsx`, `docs/WORKOUT_RECOMMENDATION_V1.md` |
@@ -1428,7 +1431,7 @@ Where to look, and in what order. **Start here, then the developer guide.**
   `WATER_GOAL_GLOBAL_CELEBRATION`), Supplements (`SUPPLEMENTS_TRACKER`,
   `SUPPLEMENTS_LIBRARY_UX`, `SUPPLEMENT_TAKEN_CELEBRATION`),
   `PROTEIN_GOAL_CELEBRATION`, Workouts (`WORKOUTS_CLARITY_PASS`,
-  `ACTIVE_WORKOUT_*`), `GYM_CHECK_IN`, `PROGRESS_INSIGHTS_UPGRADE`, `MUSCLE_ANALYTICS`,
+  `ACTIVE_WORKOUT_*`), `GYM_CHECK_IN`, `PROGRESS`, `MUSCLE_ANALYTICS`,
   `EXERCISE_HISTORY`, `EXERCISE_MANAGEMENT`,
   `PERSONAL_PROFILE_V1`, `NAVIGATION_SYSTEM_HUB`, `SETTINGS_CONTROL_CENTER`,
   `PWA`, `UI_POLISH_PHASE_3_21_1`.

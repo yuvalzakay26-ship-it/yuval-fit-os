@@ -219,13 +219,7 @@ test("/progress shows a clear last-workout snapshot once a workout exists", asyn
   const summary = page.getByTestId("last-workout-summary");
   await expect(summary).toBeVisible();
   await expect(summary.getByText("אימון גב")).toBeVisible();
-  // Honest lifetime roll-ups, no comparison claims.
-  await expect(summary.getByText("סטים שבוצעו")).toBeVisible();
-  await expect(summary.getByText("נפח כולל")).toBeVisible();
-  // The careful "based on workouts saved on this device" copy is present.
-  await expect(
-    page.getByText("נתוני ההתקדמות מבוססים על האימונים ששמרת במכשיר."),
-  ).toBeVisible();
+  await expect(summary.getByText("760")).toBeVisible();
 });
 
 test("/progress last-workout snapshot stays calm when only other data exists", async ({

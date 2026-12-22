@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { chartTicks, stepSelection } from "@/lib/chart";
 import type { WeightPoint } from "@/lib/exercise-history";
 import { formatHebrewDate, formatSet } from "@/lib/utils";
 
@@ -18,16 +19,6 @@ function shortDate(iso: string, withYear: boolean): string {
   return `${day}.${month}${withYear ? `.${String(year).slice(2)}` : ""}`;
 }
 
-/** Round gridline values that enclose the data, three to five of them. */
-function weightTicks(min: number, max: number): number[] {
-  const span = Math.max(max - min, 2);
-  const base = 10 ** Math.floor(Math.log10(span / 2));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * base).find((s) => span / s <= 3) ?? span;
-  const first = Math.max(0, Math.floor(min / step) - (min === max ? 1 : 0));
-  const last = Math.max(Math.ceil(max / step), first + 2);
-  return Array.from({ length: last - first + 1 }, (_, i) => +((first + i) * step).toFixed(2));
-}
-
 /** Heaviest completed set per training day. The set list below it is its table view. */
 export function WeightChart({ points, color }: { points: WeightPoint[]; color: string }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -43,7 +34,7 @@ export function WeightChart({ points, color }: { points: WeightPoint[]; color: s
       ? (PLOT.left + PLOT.right) / 2
       : PLOT.right - 8 - ((dayNumber(p.date) - first) / days) * (PLOT.right - PLOT.left - 16);
   const weights = points.map((p) => p.weightKg);
-  const ticks = weightTicks(Math.min(...weights), Math.max(...weights));
+  const ticks = chartTicks(Math.min(...weights), Math.max(...weights));
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
   const y = (kg: number) =>
@@ -63,19 +54,10 @@ export function WeightChart({ points, color }: { points: WeightPoint[]; color: s
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const next =
-      e.key === "ArrowLeft" || e.key === "ArrowUp"
-        ? selected + 1
-        : e.key === "ArrowRight" || e.key === "ArrowDown"
-          ? selected - 1
-          : e.key === "Home"
-            ? 0
-            : e.key === "End"
-              ? lastIndex
-              : null;
+    const next = stepSelection(e.key, selected, lastIndex);
     if (next === null) return;
     e.preventDefault();
-    setPicked(Math.max(0, Math.min(lastIndex, next)));
+    setPicked(next);
   };
 
   return (

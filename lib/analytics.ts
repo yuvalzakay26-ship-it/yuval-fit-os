@@ -136,9 +136,8 @@ export interface WorkoutTotals {
 }
 
 /**
- * Lifetime roll-up of completed sets across every saved session, from the same
- * per-session figures the history and completion cards show. Used by the Progress
- * screen's last-workout snapshot. Callers pass workouts newest-first (as
+ * Roll-up of completed sets across the given sessions, from the same per-session
+ * figures the history and completion cards show. Used by the Progress charts. Callers pass workouts newest-first (as
  * `getWorkouts` returns them) so `latest` is the first entry.
  */
 export function workoutTotals(workouts: WorkoutSession[]): WorkoutTotals {
