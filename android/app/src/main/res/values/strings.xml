@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fit OS</string>
+    <string name="steps_name">Fit OS Steps</string>
+
+    <!-- Must stay the exact production origin: Chrome keys localStorage by origin. -->
+    <string name="launch_url" translatable="false">https://yuval-fit-os.vercel.app/</string>
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://yuval-fit-os.vercel.app\"
+            }
+        }]
+    </string>
+
+    <string name="privacy_text">Fit OS reads your daily step totals from Health Connect.\n\nIt asks for one permission only: reading steps. It cannot read any other health data and it never writes to Health Connect.\n\nThe totals are shown on the Fit OS Steps screen. They are not saved, not sent to the Fit OS website, and not shared. This app has no internet permission.\n\nYou can remove access at any time in Settings, under Health Connect.</string>
+</resources>

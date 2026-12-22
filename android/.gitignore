@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.apk
+*.aab
+
+# Signing material lives outside the repo (see docs/HEALTH_CONNECT.md).
+# Ignored here too, in case it is ever copied in by mistake.
+*.jks
+*.keystore
+*.p12
+keystore.properties

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.yuvalfitos.app",
+      "sha256_cert_fingerprints": [
+        "76:38:FA:6F:81:81:F7:79:ED:87:7A:A7:65:64:3D:EA:E1:E7:56:D7:94:CB:06:3F:47:B4:79:C7:B6:37:6B:EE"
+      ]
+    }
+  }
+]
