@@ -34,15 +34,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/nutrition");
 });
 
-test("value extractor is the live third action when AI is enabled", async ({ page }) => {
+test("value extractor is live when AI is enabled", async ({ page }) => {
   await expect(page.getByText("חלץ ערכים מתמונה", { exact: true })).toBeVisible();
   await expect(
     page.getByText("צלם או העלה תמונה — נציע ערכים לבדיקה ועריכה לפני שמירה"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /חלץ ערכים/ })).toBeVisible();
-  // The two always-working actions stay visible alongside it.
-  await expect(page.getByText("הוסף ידנית", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("הוסף ממתכון", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "הוסף אוכל" })).toBeVisible();
 });
 
 test("pre-capture sheet shows the privacy + estimate note", async ({ page }) => {
@@ -69,8 +67,7 @@ test("upload → editable draft → confirm saves to today's journal", async ({ 
   // Confirm.
   await page.getByRole("button", { name: /נראה טוב, הוסף ליומן/ }).click();
 
-  // Both items now appear in today's diary (and in recents) — the empty state
-  // is gone. They show twice (diary + "add again"), so scope to the first.
+  // Both items now appear in today's diary — the empty state is gone.
   await expect(page.getByText("עדיין לא נרשם אוכל היום")).toHaveCount(0);
   await expect(page.getByText("חזה עוף בגריל").first()).toBeVisible();
   await expect(page.getByText("אורז לבן").first()).toBeVisible();

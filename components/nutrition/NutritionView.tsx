@@ -2,36 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { sumNutrition, todaysFoodLogs } from "@/lib/analytics";
-import {
-  getRecentFoodEntries,
-  duplicateFoodLogForToday,
-} from "@/lib/nutrition-reuse";
-import {
-  addFoodLog,
-  removeFoodLog,
-  useFavoriteFoods,
-  useFoodLogs,
-  useSettings,
-} from "@/lib/fitness-store";
+import { useSearchParams } from "next/navigation";
+import { useIsClient } from "@/lib/active-workout-draft";
+import { sumNutrition } from "@/lib/analytics";
+import { addFoodHref, diaryDate, diaryHref } from "@/lib/diary";
+import { addFoodLog, removeFoodLog, useFoodLogs, useSettings } from "@/lib/fitness-store";
+import { repeatFoodLog } from "@/lib/nutrition-reuse";
 import type { FoodLog } from "@/lib/fitness-types";
 import type { FoodCategory } from "@/lib/food-library";
-import { foodById } from "@/lib/food-library";
 import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { EmptyState, SectionHeader } from "@/components/ui/PageHeader";
 import {
   AppleIcon,
-  BookOpenIcon,
   CheckIcon,
-  ChevronDownIcon,
   ChevronIcon,
-  DatabaseIcon,
-  PencilIcon,
   PlusIcon,
-  RefreshIcon,
-  StarIcon,
   TrashIcon,
 } from "@/components/ui/icons";
 import { WaterCard } from "@/components/water/WaterCard";
@@ -40,13 +25,8 @@ import { FoodImage } from "./FoodImage";
 import { MacroSummary } from "./MacroSummary";
 import { PhotoScanCard, PhotoScanCardDisabled } from "./PhotoScanCard";
 import { ProteinCalculator } from "./ProteinCalculator";
-import { cn } from "@/lib/utils";
+import { addDaysISO, formatHebrewDate, todayISO } from "@/lib/utils";
 import { MEAL_TYPE_LABELS } from "./nutrition-labels";
-
-/** Compact macro line, e.g. "18 חלבון · 30 פחמ׳ · 12 שומן". */
-function macroLine(log: FoodLog): string {
-  return `${Math.round(log.protein)} חלבון · ${Math.round(log.carbs)} פחמ׳ · ${Math.round(log.fat)} שומן`;
-}
 
 export function NutritionView({
   aiEnabled,
@@ -59,12 +39,14 @@ export function NutritionView({
 }) {
   const logs = useFoodLogs();
   const settings = useSettings();
-  const favorites = useFavoriteFoods();
+  const isClient = useIsClient();
+  const today = todayISO();
+  const date = diaryDate(useSearchParams().get("date"));
+  const isToday = date === today;
 
-  const today = todaysFoodLogs(logs);
-  const totals = sumNutrition(today);
-  // "אכלת לאחרונה" — recent unique foods derived purely from the log history.
-  const recents = getRecentFoodEntries(logs);
+  const entries = logs.filter((log) => log.date === date);
+  const totals = sumNutrition(entries);
+  const goTo = (day: string) => window.history.replaceState(null, "", diaryHref(day));
 
   // Calm, transient success feedback for "הוסף שוב" and photo saves. One small
   // toast, announced politely, auto-dismissed; component-local only.
@@ -80,254 +62,127 @@ export function NutritionView({
     flashTimer.current = setTimeout(() => setFlash(null), 2200);
   }, []);
 
-  const addAgain = useCallback(
-    (entry: FoodLog) => {
-      // Duplicate into today's journal: a new id + today's date, original intact.
-      addFoodLog(duplicateFoodLogForToday(entry));
-      showFlash("נוסף ליומן של היום");
-    },
-    [showFlash],
-  );
-
-  // "הוסף שוב" is the fast, no-AI fallback: it reveals the recent foods so a
-  // known meal is one tap. Recents folded into this action keeps the page calm.
-  const [showRecents, setShowRecents] = useState(true);
-  const hasRecents = recents.length > 0;
-
-  // Resolve favorite ids to library items (newest first), dropping any whose
-  // source food no longer exists. Capped to keep the Nutrition screen compact.
-  const favoriteFoods = Object.values(favorites)
-    .sort((a, b) => (a.addedAt < b.addedAt ? 1 : a.addedAt > b.addedAt ? -1 : 0))
-    .map((fav) => foodById(fav.sourceFoodId))
-    .filter((item) => item !== undefined)
-    .slice(0, 6);
+  const addAgain = (entry: FoodLog) => {
+    addFoodLog(repeatFoodLog(entry, date));
+    showFlash("נוסף ליומן");
+  };
 
   const handleDelete = (id: string) => removeFoodLog(id);
 
   return (
     <div className="space-y-6">
-      {/* 1 — "תזונה היום": the daily status snapshot (what was logged today). */}
-      <section>
-        <SectionHeader
-          title="תזונה היום"
-          hint="סיכום מה שנרשם היום"
-          accent="var(--accent-nutrition)"
-        />
+      <section className="space-y-3">
+        <div className="flex items-center justify-between rounded-2xl border border-border bg-surface shadow-soft">
+          {/* RTL: the past is on the right. */}
+          <button
+            type="button"
+            aria-label="היום הקודם"
+            onClick={() => goTo(addDaysISO(date, -1))}
+            className="tap flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-surface-2 disabled:opacity-30"
+          >
+            <ChevronIcon className="h-5 w-5" />
+          </button>
+          <div aria-live="polite" className="text-center">
+            <h2 className="text-[14.5px] font-bold leading-tight text-foreground">
+              {isToday
+                ? "תזונה היום"
+                : date === addDaysISO(today, -1)
+                  ? "אתמול"
+                  : formatHebrewDate(date)}
+            </h2>
+            {isToday ? (
+              // The server's date may differ from the phone's.
+              <p className="text-[12px] text-muted">{isClient ? formatHebrewDate(date) : "\u00a0"}</p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => goTo(today)}
+                className="tap text-[12px] font-semibold text-[color:var(--accent-nutrition)]"
+              >
+                חזרה להיום
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="היום הבא"
+            disabled={isToday}
+            onClick={() => goTo(addDaysISO(date, 1))}
+            className="tap flex h-11 w-11 items-center justify-center rounded-xl text-foreground hover:bg-surface-2 disabled:opacity-30"
+          >
+            <ChevronIcon className="h-5 w-5 rotate-180" />
+          </button>
+        </div>
         <MacroSummary
           totals={totals}
           proteinGoal={settings.proteinGoal}
           calorieGoal={settings.calorieGoal}
+          isToday={isToday}
         />
+        <Link
+          href={addFoodHref(date)}
+          className="tap nutrition-gradient flex h-12 items-center justify-center gap-1.5 rounded-2xl text-[15px] font-bold text-[color:var(--accent-contrast)] shadow-glow-nutrition"
+        >
+          <PlusIcon className="h-5 w-5" /> הוסף אוכל
+        </Link>
       </section>
 
-      {/* 2 — "הוספה ליומן": one calm command area with exactly THREE ways to add
-          what you actually ate — manual, from a recipe, and (future) value
-          extraction from an image/text. The catalog quick-add lives lower, as a
-          quieter helper, so this area stays uncluttered. The extractor is the
-          active card when AI is configured, otherwise the inert "בקרוב"
-          placeholder — it never blocks the two always-working actions above. */}
       <section>
         <SectionHeader
-          title="הוספה ליומן"
-          hint="בחר איך לרשום מה שאכלת בפועל"
+          title={`${isToday ? "יומן האוכל של היום" : "יומן האוכל"}${entries.length ? ` · ${entries.length}` : ""}`}
           accent="var(--accent-nutrition)"
         />
-
-        {/* The two reliable, always-working actions, equal weight. */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/nutrition/add"
-            className="tap flex flex-col items-start gap-2 rounded-2xl border border-border bg-surface p-4 text-right shadow-soft transition-[border-color] hover:border-border-strong"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--accent-soft)] text-accent">
-              <PencilIcon className="h-5 w-5" />
-            </span>
-            <span className="text-[14px] font-bold text-foreground">הוסף ידנית</span>
-            <span className="text-[11.5px] leading-snug text-muted">
-              הזנה חופשית של שם וערכים
-            </span>
-          </Link>
-
-          <Link
-            href="/recipes"
-            className="tap flex flex-col items-start gap-2 rounded-2xl border border-border bg-surface p-4 text-right shadow-soft transition-[border-color] hover:border-border-strong"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--accent-nutrition-soft)] text-[color:var(--accent-nutrition)]">
-              <BookOpenIcon className="h-5 w-5" />
-            </span>
-            <span className="text-[14px] font-bold text-foreground">הוסף ממתכון</span>
-            <span className="text-[11.5px] leading-snug text-muted">
-              מתכון עם ערכים מוכנים מראש
-            </span>
-          </Link>
-        </div>
-
-        {/* The third action: value extraction from an image/text. Active flow when
-            AI is on, inert "בקרוב" placeholder otherwise — extraction only, never
-            advice, and nothing is saved without the user's confirmation. */}
-        <div className="mt-2.5">
-          {aiEnabled ? (
-            <PhotoScanCard
-              hasRecents={hasRecents}
-              onSaved={() => showFlash("נוסף ליומן של היום")}
-            />
-          ) : (
-            <PhotoScanCardDisabled showSetupHint={showSetupHint} />
-          )}
-        </div>
-        {/* AI helper link — only when the extractor is live; estimate-only framing. */}
-        {aiEnabled && (
-          <p className="mt-2 text-center text-[12px] text-muted">
-            <Link
-              href="/ai-disclaimer"
-              className="tap font-semibold text-accent underline"
-            >
-              איך עובד חילוץ הערכים?
-            </Link>
-          </p>
-        )}
-
-        {/* Quiet reassurance: this area only logs what you ate, and it stays on
-            your device. Reinforces the "log, don't advise" product principle. */}
-        <p className="mt-3 text-center text-[11.5px] leading-snug text-faint">
-          יומן התזונה הוא המקום שבו נשמר מה שאכלת בפועל. הנתונים נשמרים במכשיר שלך.
-        </p>
-      </section>
-
-      {/* 3 — "יומן היום": the source of truth for what was logged today. The
-          "הוסף שוב" recents shortcut lives here (next to the history it draws
-          from) and only when there are recents, so the empty state stays calm. */}
-      <section>
-        <SectionHeader title={`יומן האוכל של היום${today.length ? ` · ${today.length}` : ""}`} />
-
-        {/* Shortcut: "הוסף שוב" reveals recent foods — a quick re-log from history.
-            Quiet + full-width, and shown only when there is something to reveal. */}
-        {hasRecents && (
-          <>
-            <button
-              type="button"
-              onClick={() => setShowRecents((v) => !v)}
-              aria-expanded={showRecents}
-              className="tap mb-3 flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-right shadow-soft transition-[border-color] hover:border-border-strong"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-nutrition-soft)] text-[color:var(--accent-nutrition)]">
-                <RefreshIcon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-bold text-foreground">הוסף שוב</span>
-                <span className="block text-[11.5px] leading-snug text-muted">
-                  מהארוחות האחרונות שלך
-                </span>
-              </span>
-              <ChevronDownIcon
-                className={cn(
-                  "h-4 w-4 shrink-0 text-faint transition-transform",
-                  showRecents && "rotate-180",
-                )}
-              />
-            </button>
-
-            {/* Recent foods, revealed under "הוסף שוב". Derived from log history;
-                the macros are exactly what the user entered before — nothing
-                inferred. */}
-            {showRecents && (
-              <div className="no-scrollbar -mx-4 mb-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
-                {recents.map((food) => (
-                  <Card
-                    key={food.id}
-                    className="flex w-[208px] shrink-0 flex-col gap-2.5 p-3"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <FoodImage
-                        imagePath={food.imagePath}
-                        alt={food.foodName}
-                        category={(food.category || "other") as FoodCategory}
-                        label={food.foodName}
-                        sizes="40px"
-                        className="h-10 w-10 shrink-0 rounded-xl"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] font-bold text-foreground">
-                          {food.foodName}
-                        </p>
-                        <Badge tone="muted">{MEAL_TYPE_LABELS[food.mealType]}</Badge>
-                      </div>
-                    </div>
-                    <p className="text-[11.5px] leading-snug text-muted">
-                      {food.quantityText && (
-                        <span className="text-faint">{food.quantityText} · </span>
-                      )}
-                      {food.calories ? (
-                        <span className="font-semibold text-[color:var(--accent-nutrition)]">
-                          {Math.round(food.calories)} קל׳
-                        </span>
-                      ) : null}
-                    </p>
-                    <p className="text-[11px] leading-snug text-faint">{macroLine(food)}</p>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="mt-auto w-full"
-                      onClick={() => addAgain(food)}
-                    >
-                      <PlusIcon className="h-4 w-4" /> הוסף שוב
-                    </Button>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        {today.length === 0 ? (
+        {entries.length === 0 ? (
           <EmptyState
             accent="var(--accent-nutrition)"
             accentSoft="var(--accent-nutrition-soft)"
             icon={<AppleIcon className="h-7 w-7" />}
-            title="עדיין לא נרשם אוכל היום"
-            description="הוסף ארוחה כדי להתחיל לעקוב — פעולות ההוספה נמצאות למעלה."
+            title={isToday ? "עדיין לא נרשם אוכל היום" : "לא נרשם אוכל בתאריך הזה"}
           />
         ) : (
           <div className="space-y-2.5">
-            {today.map((log) => (
-              <Card key={log.id} className="flex items-center gap-3 p-3.5">
-                {log.imagePath && (
-                  <FoodImage
-                    imagePath={log.imagePath}
-                    alt={log.foodName}
-                    category={(log.category || "other") as FoodCategory}
-                    label={log.foodName}
-                    sizes="44px"
-                    className="h-11 w-11 shrink-0"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-[15px] font-bold text-foreground">
-                      {log.foodName}
+            {entries.map((log) => (
+              <Card key={log.id} className="flex items-center gap-1.5 p-2.5">
+                <Link
+                  href={addFoodHref(date, { edit: log.id })}
+                  aria-label={`עריכה — ${log.foodName}`}
+                  className="tap flex min-w-0 flex-1 items-center gap-3"
+                >
+                  {log.imagePath && (
+                    <FoodImage
+                      imagePath={log.imagePath}
+                      alt={log.foodName}
+                      category={(log.category || "other") as FoodCategory}
+                      label=""
+                      sizes="44px"
+                      className="h-11 w-11 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-bold text-foreground">{log.foodName}</p>
+                    <p className="truncate text-[12px] text-faint">
+                      {MEAL_TYPE_LABELS[log.mealType]}
+                      {log.quantityText ? ` · ${log.quantityText}` : ""}
                     </p>
-                    <Badge tone="muted">{MEAL_TYPE_LABELS[log.mealType]}</Badge>
+                    <p className="text-[12px] text-muted">
+                      <span className="font-semibold text-[color:var(--accent-nutrition)]">
+                        {Math.round(log.protein)}ג
+                      </span>{" "}
+                      חלבון · {Math.round(log.carbs)}ג פחמ׳ · {Math.round(log.fat)}ג שומן
+                      {log.calories ? ` · ${Math.round(log.calories)} קל׳` : ""}
+                    </p>
                   </div>
-                  <p className="mt-1 text-[12px] text-muted">
-                    {log.quantityText && (
-                      <span className="text-faint">{log.quantityText} · </span>
-                    )}
-                    <span className="font-semibold text-[color:var(--accent-nutrition)]">
-                      {Math.round(log.protein)}ג
-                    </span>{" "}
-                    חלבון · {Math.round(log.carbs)}ג פחמ׳ · {Math.round(log.fat)}ג שומן
-                    {log.calories ? ` · ${Math.round(log.calories)} קל׳` : ""}
-                  </p>
-                </div>
+                </Link>
                 <button
                   onClick={() => addAgain(log)}
-                  className="tap flex h-9 shrink-0 items-center gap-1 rounded-xl border border-border px-2.5 text-[12px] font-semibold text-[color:var(--accent-nutrition)] hover:border-border-strong"
+                  className="tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-[color:var(--accent-nutrition)] hover:bg-surface-2"
                   aria-label={`הוסף שוב — ${log.foodName}`}
                 >
-                  <PlusIcon className="h-4 w-4" /> הוסף שוב
+                  <PlusIcon className="h-5 w-5" />
                 </button>
                 <button
                   onClick={() => handleDelete(log.id)}
-                  className="tap -m-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-faint hover:bg-surface-2 hover:text-red-500"
+                  className="tap flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-faint hover:bg-surface-2 hover:text-red-500"
                   aria-label="מחיקת פריט"
                 >
                   <TrashIcon className="h-[18px] w-[18px]" />
@@ -338,71 +193,7 @@ export function NutritionView({
         )}
       </section>
 
-      {/* 4 — "ספריית מתכונים": a single calm entry card to /recipes. The recipe
-          list is NOT duplicated here — this just points to the library, the
-          "ready source with known values" concept. */}
-      <section>
-        <SectionHeader title="ספריית מתכונים" accent="var(--accent-nutrition)" />
-        <Link
-          href="/recipes"
-          className="tap flex items-center gap-3.5 rounded-2xl border border-border bg-surface-raised p-4 shadow-soft transition-[border-color] hover:border-border-strong"
-        >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[color:var(--accent-nutrition-soft)] text-[color:var(--accent-nutrition)]">
-            <BookOpenIcon className="h-6 w-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-foreground">
-              פתח ספריית מתכונים
-            </span>
-            <span className="mt-0.5 block text-[12px] leading-snug text-muted">
-              מתכוני חלבון ומתוקים עם ערכים מוכנים שאפשר להוסיף ליומן.
-            </span>
-          </span>
-          <ChevronIcon className="h-4 w-4 shrink-0 rotate-180 text-faint" />
-        </Link>
-      </section>
-
-      {/* E — Food shortcuts: favorited foods as compact chips. A quick re-add,
-          secondary to the journal — identity only, no macros stored/inferred
-          here (see docs/NUTRITION_FAVORITES.md). Hidden entirely when empty so
-          it never reads as a main content area. */}
-      {favoriteFoods.length > 0 && (
-        <section>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
-              <StarIcon filled className="h-3.5 w-3.5 text-amber-400" />
-              מועדפים
-            </p>
-            <Link
-              href="/nutrition/library?view=favorites"
-              className="tap text-[12px] font-semibold text-[color:var(--accent-nutrition)]"
-            >
-              הצג הכל
-            </Link>
-          </div>
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            {favoriteFoods.map((food) => (
-              <Link
-                key={food.id}
-                href={`/nutrition/add?foodId=${encodeURIComponent(food.id)}`}
-                className="tap flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface py-1.5 pe-3 ps-1.5 text-[12.5px] font-semibold text-foreground hover:border-border-strong"
-              >
-                <FoodImage
-                  imagePath={food.imagePath}
-                  alt={food.nameHe}
-                  category={food.category}
-                  label={food.nameHe}
-                  sizes="28px"
-                  className="h-7 w-7 shrink-0 rounded-full"
-                />
-                <span className="max-w-[8rem] truncate">{food.nameHe}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* F — More tracking: water + supplements, subordinate to food logging. */}
+      {/* Water + supplements, subordinate to food logging. */}
       <section>
         <SectionHeader title="מעקבים נוספים" />
         <div className="space-y-3">
@@ -411,31 +202,26 @@ export function NutritionView({
         </div>
       </section>
 
-      {/* G — Tools / advanced: protein goal + the food catalog quick-add. The
-          catalog is a *helper*, not authoritative nutrition truth — it's an image
-          list of known foods with NO stored macros; you pick an item, then fill
-          quantity + values yourself. So it sits quietly here, clearly framed,
-          well below the primary "הוספה ליומן" actions. */}
       <section>
         <SectionHeader title="כלים נוספים" />
         <div className="space-y-3">
           <ProteinCalculator defaultOpen={false} showArticleLink />
-          <Link
-            href="/nutrition/library"
-            className="tap flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-soft transition-[border-color] hover:border-border-strong"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--accent-nutrition-soft)] text-[color:var(--accent-nutrition)]">
-              <DatabaseIcon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-bold text-foreground">
-                הוסף מפריט קיים
-              </span>
-              <span className="block text-[11.5px] leading-snug text-muted">
-                מאכלים מוכרים עם תמונה — בוחרים פריט, ממלאים כמות וערכים, ושומרים.
-              </span>
-            </span>
-          </Link>
+          {aiEnabled ? (
+            <>
+              <PhotoScanCard
+                date={date}
+                hasRecents={logs.length > 0}
+                onSaved={() => showFlash("נוסף ליומן")}
+              />
+              <p className="text-center text-[12px] text-muted">
+                <Link href="/ai-disclaimer" className="tap font-semibold text-accent underline">
+                  איך עובד חילוץ הערכים?
+                </Link>
+              </p>
+            </>
+          ) : (
+            <PhotoScanCardDisabled showSetupHint={showSetupHint} />
+          )}
         </div>
       </section>
 

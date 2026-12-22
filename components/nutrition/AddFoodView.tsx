@@ -1,64 +1,134 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { FOOD_LIBRARY } from "@/lib/food-library";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useIsClient } from "@/lib/active-workout-draft";
+import { addFoodHref, diaryDate, diaryHref, type AddFoodStep } from "@/lib/diary";
+import { useCustomFoods, useFoodLogs, useSavedFoodValues } from "@/lib/fitness-store";
+import { findFood, recentFoods, valuesOfFood, valuesOfLog, type FoodFilter } from "@/lib/foods";
+import { formatHebrewDate, todayISO } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
-import { FoodLogForm, type FoodPrefill } from "./FoodLogForm";
+import { CustomFoodForm } from "./CustomFoodForm";
+import { FoodEntryForm } from "./FoodEntryForm";
+import { FoodPicker } from "./FoodPicker";
 
-/**
- * Full-screen add-food flow. Reached from the food library (with a `foodId`),
- * from a recent food (with a `foodId` or a free `name`), or as a blank manual
- * entry (no params). Saving writes the log and returns to the Nutrition screen.
- *
- * Macros are never inferred — the form starts empty and the user enters them.
- */
-export function AddFoodView({
-  foodId,
-  name,
-}: {
-  foodId?: string;
-  name?: string;
-}) {
+/** Marks history entries made here, so the in-page back button can use them. */
+const STEP = "yfosFoodStep";
+
+/** Food database → quantity → diary. Steps are in the URL; see docs/FOOD_LOGGING.md. */
+export function AddFoodView() {
   const router = useRouter();
+  const params = useSearchParams();
+  const isClient = useIsClient();
+  const logs = useFoodLogs();
+  const customFoods = useCustomFoods();
+  const saved = useSavedFoodValues();
+  // Kept here, so going back from a food returns to the same results.
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FoodFilter>(
+    params.get("view") === "favorites" ? "favorites" : "all",
+  );
 
-  const libraryItem = foodId
-    ? FOOD_LIBRARY.find((item) => item.id === foodId)
-    : undefined;
+  // Dates and stored foods are only known in the browser.
+  if (!isClient) return null;
 
-  let prefill: FoodPrefill | null = null;
-  if (libraryItem) {
-    prefill = {
-      foodName: libraryItem.nameHe,
-      category: libraryItem.category,
-      imagePath: libraryItem.imagePath,
-      sourceFoodId: libraryItem.id,
-      quantityText: libraryItem.defaultQuantityText,
-    };
-  } else if (name) {
-    prefill = { foodName: name };
-  }
+  const date = diaryDate(params.get("date"));
+  const go = (step: AddFoodStep) => {
+    window.history.pushState({ [STEP]: true }, "", addFoodHref(date, step));
+    window.scrollTo(0, 0);
+  };
+  // Not the whole current state: the router ignores URL changes that carry its own.
+  const replace = (step?: AddFoodStep) =>
+    window.history.replaceState(
+      { [STEP]: window.history.state?.[STEP] },
+      "",
+      addFoodHref(date, step),
+    );
+  const toDiary = () => router.replace(diaryHref(date));
 
-  const fromLibrary = Boolean(libraryItem);
-  const title = fromLibrary ? "הוספת מאכל ליומן" : "הוספה ידנית";
-  const subtitle = fromLibrary
-    ? "כמות, ערכים תזונתיים — ושומרים ליומן."
-    : "שם המאכל, כמות וערכים — ושומרים ליומן.";
+  const editId = params.get("edit");
+  const create = params.get("create");
+  const editFood = customFoods.find((f) => f.id === params.get("editFood"));
+  const edited = editId ? logs.find((l) => l.id === editId) : undefined;
+  const food = findFood(params.get("foodId") ?? edited?.sourceFoodId, customFoods);
+  const source = logs.find((l) => l.id === params.get("log"));
+
+  const foodValues = food ? valuesOfFood(food, saved, customFoods, logs) : null;
+  const ownValues = edited ? valuesOfLog(edited) : null;
+
+  const picking = !edited && create === null && !editFood && !food && !source;
+  const back = () => {
+    if (picking || edited) toDiary();
+    else if (window.history.state?.[STEP]) window.history.back();
+    else replace();
+  };
 
   return (
     <div>
-      <Link
-        href={fromLibrary ? "/nutrition/library" : "/nutrition"}
-        className="tap mb-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--accent-nutrition)]"
-      >
-        <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
-        {fromLibrary ? "פריטים קיימים" : "תזונה"}
-      </Link>
+      <div className="mb-3 flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="חזרה"
+          onClick={back}
+          className="tap -ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-foreground"
+        >
+          <ChevronIcon className="h-5 w-5" />
+        </button>
+        {picking ? (
+          <h1 className="text-[22px] font-extrabold text-foreground">הוסף אוכל</h1>
+        ) : (
+          <p className="text-[14px] font-semibold text-muted">
+            {edited ? "עריכת רשומה" : "הוסף אוכל"}
+          </p>
+        )}
+        {date !== todayISO() && (
+          <p data-testid="diary-date" className="ms-auto text-[12.5px] font-semibold text-muted">
+            {formatHebrewDate(date)}
+          </p>
+        )}
+      </div>
 
-      <PageHeader title={title} subtitle={subtitle} className="mb-4" />
-
-      <FoodLogForm prefill={prefill} onSaved={() => router.push("/nutrition")} />
+      {picking ? (
+        <FoodPicker
+          date={date}
+          query={query}
+          filter={filter}
+          onQuery={setQuery}
+          onFilter={setFilter}
+          onStep={go}
+          onAdded={toDiary}
+        />
+      ) : edited ? (
+        <FoodEntryForm
+          key={edited.id}
+          editing
+          date={date}
+          food={food}
+          log={edited}
+          // Its own values, with the weights known for the food.
+          known={ownValues && { ...ownValues, unitGrams: foodValues?.unitGrams ?? {} }}
+          onSaved={toDiary}
+        />
+      ) : editFood || create !== null ? (
+        <CustomFoodForm
+          key={editFood?.id ?? "new"}
+          food={editFood}
+          initialName={create ?? ""}
+          // Replaced, so Back doesn't return to a finished form.
+          onSaved={(id) => (editFood ? back() : replace({ foodId: id }))}
+          onDeleted={() => replace()}
+        />
+      ) : (
+        <FoodEntryForm
+          key={food?.id ?? source?.id}
+          date={date}
+          food={food}
+          log={source ?? recentFoods(logs.filter((l) => l.sourceFoodId === food?.id), 1)[0]}
+          known={food ? foodValues : source ? valuesOfLog(source) : null}
+          onEditFood={food?.custom ? () => go({ editFood: food.id }) : undefined}
+          onSaved={toDiary}
+        />
+      )}
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { SectionHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/utils";
 import {
   AppleIcon,
-  BookmarkIcon,
   BookOpenIcon,
   ChartIcon,
   ChevronIcon,
@@ -131,23 +130,9 @@ const SECTIONS: HubSection[] = [
         tone: "nutrition",
       },
       {
-        href: "/nutrition/library",
-        title: "מאגר אוכל",
-        description: "בחר מזונות ושמור ערכים אישיים",
-        icon: BookmarkIcon,
-        tone: "nutrition",
-      },
-      {
-        href: "/recipes",
-        title: "ספריית מתכונים",
-        description: "מתכוני חלבון ומתוקים ליומן התזונה",
-        icon: BookOpenIcon,
-        tone: "nutrition",
-      },
-      {
         href: "/nutrition/add",
-        title: "הוספת אוכל",
-        description: "רישום מהיר של ארוחה ליומן",
+        title: "הוסף אוכל",
+        description: "חיפוש במאגר, כמות ושמירה ליומן",
         icon: PlusIcon,
         tone: "nutrition",
       },

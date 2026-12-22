@@ -2,8 +2,8 @@
 
 > The single source of truth for **what the nutrition area is** and **what it is
 > allowed to do**. Read this before touching anything under `/nutrition`,
-> `components/nutrition/`, `lib/food-library.ts`, `lib/recipes.ts`, or the
-> photo/AI route. It complements (does not replace)
+> `components/nutrition/`, `lib/food-library.ts`, or the
+> photo/AI route. The add-food flow itself is in [`FOOD_LOGGING.md`](FOOD_LOGGING.md). It complements (does not replace)
 > [`NUTRITION_CLARITY_PASS.md`](NUTRITION_CLARITY_PASS.md) and
 > [`NUTRITION_PHOTO_ASSIST.md`](NUTRITION_PHOTO_ASSIST.md).
 
@@ -24,22 +24,18 @@ new feature must map onto one of them or it does not belong here.
 ### 1. Nutrition Log — what the user actually ate
 
 - **Type:** `FoodLog` (`lib/fitness-types.ts`), stored in `localStorage` via the
-  `foodLogs` module of `lib/fitness-store.ts`. **This schema is frozen** — see
-  "What stayed unchanged".
-- The screen section **"יומן האוכל של היום"** is the source of truth for today.
+  `foodLogs` module of `lib/fitness-store.ts`. **This schema is frozen.**
+- The journal section is the source of truth for the day selected at the top.
   The **"תזונה היום"** summary (`MacroSummary`) is a read-only roll-up of it.
 - Written only through `addFoodLog`. Every add path ends here.
 
-### 2. Recipe Library — a ready source with known values
+### 2. Food Database — the one way to add food
 
-- **Type:** `Recipe` / `RecipeNutrition` (`lib/recipes.ts`), a **static,
-  read-only, local seed**. No backend, no user-authored recipes, no schema in
-  `localStorage`.
-- Lives at `/recipes` (list) → `/recipes/[id]` (detail). The Nutrition screen
-  **links** to it; it never duplicates the recipe list.
-- "הוסף ליומן התזונה" builds a normal `FoodLog` via `foodLogFromRecipe` and
-  writes it through the same `addFoodLog`. A recipe is a *convenient, pre-filled
-  source* for a log entry — its values are known in advance, unlike the catalog.
+- The built-in catalog (`lib/food-library.ts`) plus the user's own foods
+  (`CustomFood`). Every "הוסף אוכל" opens it at `/nutrition/add`.
+- **The catalog has no nutrition values.** The user enters a food's values once, for
+  a known quantity; they are remembered and scaled to any other quantity. Values are
+  never inferred from a name or a picture.
 
 ### 3. Nutrition Value Extractor — extraction only, user confirms before save
 
@@ -53,25 +49,18 @@ new feature must map onto one of them or it does not belong here.
   key/mock it becomes the active `PhotoScanCard` capture → review → confirm flow.
 - It is **extraction, not advice** (see below).
 
-### Supporting helper (NOT a fourth concept)
+### The recipe library is retired (2026-12-22)
 
-**Food catalog / sample food** (`lib/food-library.ts`, "הוסף מפריט קיים"): a
-quick-add **image** list of known foods. It is a *helper*, deliberately lowered
-under "כלים נוספים". **It carries NO stored macros** — macros/calories are left
-`undefined` on purpose; the user fills quantity and values themselves before
-saving. It is never presented as authoritative nutrition truth.
+It is no longer shown, and `/recipes` leads to the diary. `lib/recipes.ts` and
+`public/recipes` stay: entries logged from recipes are ordinary `FoodLog`s and must
+keep working.
 
 ## Screen hierarchy (`components/nutrition/NutritionView.tsx`)
 
-1. **תזונה היום** — daily summary (`MacroSummary`).
-2. **הוספה ליומן** — the command area, exactly **three** actions:
-   - **הוסף ידנית** → `/nutrition/add` (free entry of name + values).
-   - **הוסף ממתכון** → `/recipes` (ready values).
-   - **חלץ ערכים מתמונה או טקסט** → the extractor (active card or "בקרוב").
-3. **יומן האוכל של היום** — today's log; "הוסף שוב" recents shortcut lives here.
-4. **ספריית מתכונים** — a single calm entry card to `/recipes`.
-5. Lower / quieter: favorites, water + supplements ("מעקבים נוספים"), and tools
-   ("כלים נוספים": protein calculator + the lowered "הוסף מפריט קיים" catalog).
+1. The diary day, its summary (`MacroSummary`) and **הוסף אוכל**.
+2. The day's journal: tap to edit, add again, delete.
+3. Water and supplements ("מעקבים נוספים").
+4. "כלים נוספים": protein calculator and the value extractor (active card or "בקרוב").
 
 ## What AI is and is NOT allowed to do
 
@@ -96,23 +85,16 @@ All AI-facing copy is framed as estimate/extraction ("הערכת ערכים בל
 
 - **Everything is local-first** — `localStorage` on the user's device. The
   reassurance line on the screen ("הנתונים נשמרים במכשיר שלך.") is literally true.
-- `FoodLog` entries, favorites, water, supplements, protein goal — all local.
-- Recipes and the food catalog are **static seeds shipped with the app** (no user
-  data, nothing to back up).
+- `FoodLog` entries, personal foods, saved values, favorites, water, supplements,
+  protein goal — all local.
+- The food catalog is a **static seed shipped with the app** (nothing to back up).
 - The extractor sends an image to the server **only** for the duration of the
   analyze request and stores **nothing** server-side.
 
-## What stayed unchanged (frozen by this contract)
+## What is frozen by this contract
 
-- `FoodLog` schema and all nutrition storage keys.
-- Recipe IDs, recipe nutrition values, ingredients, and steps; `foodLogFromRecipe`.
-- `addFoodLog` behaviour and the food catalog data (no macros added).
+- The `FoodLog` schema and existing nutrition storage keys (additions only).
 - The photo/AI route, provider configuration, gating, and no-auto-save policy.
-- Backup/restore, auth/beta/admin/guest/Supabase, and the workouts / profile /
-  water / supplement / protein / gym schemas.
-
-This pass changed **information architecture, copy, and docs only** — no schema,
-storage, calculation, or AI behaviour changed.
 
 ## Future steps
 

@@ -55,12 +55,13 @@ async function seed(page: Page, logs: SeedLog[] = [], goal: number = GOAL_G) {
   );
 }
 
-/** Fill the manual add form (/nutrition/add) with a protein amount and submit. */
+/** Add a new personal food with a protein amount through /nutrition/add. */
 async function manualAdd(page: Page, foodName: string, protein: number) {
-  // "מה אכלת?" is a substring of "כמה אכלת?" (quantity), so match the name exactly.
-  await page.getByLabel("מה אכלת?", { exact: true }).fill(foodName);
-  await page.locator("#protein").fill(String(protein));
-  await page.getByRole("button", { name: "הוסף ליומן" }).click();
+  await page.getByRole("button", { name: "מאכל חדש" }).click();
+  await page.getByLabel("שם המאכל").fill(foodName);
+  await page.locator("#food-protein").fill(String(protein));
+  await page.getByRole("button", { name: "שמירה והמשך לכמות" }).click();
+  await page.getByRole("button", { name: "שמירה ליומן" }).click();
 }
 
 test("no celebration on load when the goal is already reached", async ({

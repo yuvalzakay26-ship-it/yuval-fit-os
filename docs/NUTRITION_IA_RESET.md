@@ -1,5 +1,8 @@
 # Nutrition IA Reset — Phase 1
 
+> **History.** The screens described here were replaced on 2026-12-22; the stored data is
+> unchanged. See [`FOOD_LOGGING.md`](FOOD_LOGGING.md).
+
 A focused **information-architecture / copy / docs** pass on `/nutrition`. The
 nutrition area had grown several overlapping food concepts (manual entry, image
 catalog, recipe library, recipe-to-log, photo AI) competing for attention. This

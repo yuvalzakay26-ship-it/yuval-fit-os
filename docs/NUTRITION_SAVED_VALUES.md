@@ -1,5 +1,8 @@
 # Nutrition — Saved Food Values (Phase 3.18)
 
+> **History.** The screens described here were replaced on 2026-12-22; the stored data is
+> unchanged. See [`FOOD_LOGGING.md`](FOOD_LOGGING.md).
+
 The Nutrition system can remember the **quantity + macros a user entered for a
 food-library item**, so the next time they add that same food the form prefills
 those values. This makes logging frequently-eaten foods fast without typing the

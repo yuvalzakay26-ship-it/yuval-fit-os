@@ -66,10 +66,12 @@ export function MacroSummary({
   totals,
   proteinGoal,
   calorieGoal,
+  isToday = true,
 }: {
   totals: NutritionTotals;
   proteinGoal?: number;
   calorieGoal?: number;
+  isToday?: boolean;
 }) {
   return (
     <Card variant="raised" className="space-y-4 p-4">
@@ -90,7 +92,7 @@ export function MacroSummary({
               <p className="text-[20px] font-extrabold leading-none text-foreground">
                 {Math.round(totals.calories)}
               </p>
-              <p className="text-[11px] font-medium text-faint">קלוריות היום</p>
+              <p className="text-[11px] font-medium text-faint">{isToday ? "קלוריות היום" : "קלוריות"}</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">

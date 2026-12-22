@@ -190,8 +190,25 @@ export interface SavedFoodValue {
   carbs: number;
   fat: number;
   calories: number;
+  /** Grams in one serving, slice, etc., when the user entered them. */
+  unitGrams?: Partial<Record<"serving" | "cup" | "slice" | "unit", number>>;
   /** Full ISO timestamp of the last save. */
   updatedAt: string;
+}
+
+/** A food the user added to the database, with its values for `quantity`. */
+export interface CustomFood {
+  id: string;
+  name: string;
+  /** What the values are for, e.g. "100 גרם". */
+  quantity: string;
+  /** Undefined when not entered. */
+  calories?: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  unitGrams?: SavedFoodValue["unitGrams"];
+  createdAt: string;
 }
 
 /**

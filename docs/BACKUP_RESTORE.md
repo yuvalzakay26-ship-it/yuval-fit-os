@@ -69,6 +69,7 @@ each friendly field to a real storage key imported from `lib/storage.ts` /
 | `nutritionLogs` | `yfos:foodLogs` |
 | `savedFoodValues` | `yfos:saved-food-values:v1` |
 | `favoriteFoods` | `yfos:favorite-foods:v1` |
+| `customFoods` | `yfos:custom-foods:v1` |
 | `waterLogs` | `yfos:water-logs:v1` |
 | `supplements` | `yfos:supplements:v1` |
 | `supplementLogs` | `yfos:supplement-logs:v1` |

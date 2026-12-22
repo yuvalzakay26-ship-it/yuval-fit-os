@@ -1,5 +1,8 @@
 # Nutrition Quick Reuse — "אכלת לאחרונה" + "הוסף שוב"
 
+> **History.** The screens described here were replaced on 2026-12-22; the stored data is
+> unchanged. See [`FOOD_LOGGING.md`](FOOD_LOGGING.md).
+
 > Phase 3.xx. Makes daily nutrition logging fast: re-log a food you already ate
 > in **one tap**, with no searching and no re-typing values. This is **quick
 > reuse**, not a meal-template system.

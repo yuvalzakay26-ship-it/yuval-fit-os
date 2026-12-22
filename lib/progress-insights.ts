@@ -6,18 +6,10 @@ import type {
   WaterLog,
   WorkoutSession,
 } from "./fitness-types";
-import { startOfWeekISO, toISODate, todayISO } from "./utils";
+import { addDaysISO, startOfWeekISO, todayISO } from "./utils";
 import { setMetrics } from "./workout-metrics";
 
 /* ------------------------------- Shared ------------------------------- */
-
-/** Add `days` to a local ISO date without timezone drift. */
-function addDaysISO(iso: string, days: number): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  date.setDate(date.getDate() + days);
-  return toISODate(date);
-}
 
 /** Short Hebrew weekday letters, Sunday-first (matches `startOfWeekISO`). */
 const WEEKDAY_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"] as const;

@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_WATER_PRESETS,
   type CustomExercise,
+  type CustomFood,
   type FavoriteFood,
   type FoodLog,
   type SavedFoodValue,
@@ -24,6 +25,7 @@ import {
 } from "./fitness-types";
 import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
+import { sanitizeCustomFoods } from "./foods";
 import { muscleGroupsForExercises } from "./seed-exercises";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
 import { createId } from "./utils";
@@ -39,6 +41,7 @@ const KEYS = {
   exerciseNotes: "yfos:exercise-notes:v1",
   savedFoodValues: "yfos:saved-food-values:v1",
   favoriteFoods: "yfos:favorite-foods:v1",
+  customFoods: "yfos:custom-foods:v1",
   waterLogs: "yfos:water-logs:v1",
   supplements: "yfos:supplements:v1",
   supplementLogs: "yfos:supplement-logs:v1",
@@ -316,6 +319,31 @@ export function deleteSavedFoodValue(sourceFoodId: string): SavedFoodValuesMap {
 export function clearSavedFoodValues(): void {
   if (!isBrowser()) return;
   window.localStorage.removeItem(KEYS.savedFoodValues);
+}
+
+/* --------------------------- Personal foods -------------------------- */
+
+export function getCustomFoods(): CustomFood[] {
+  return sanitizeCustomFoods(readJSON<unknown>(KEYS.customFoods, null));
+}
+
+/** Add or replace, newest first. Returns whether it was stored. */
+export function saveCustomFood(food: CustomFood): boolean {
+  const foods = getCustomFoods();
+  const index = foods.findIndex((f) => f.id === food.id);
+  if (index >= 0) foods[index] = food;
+  else foods.unshift(food);
+  return writeJSON(KEYS.customFoods, foods);
+}
+
+/** Diary entries hold their own name and values, so they are not affected. */
+export function deleteCustomFood(id: string): void {
+  writeJSON(
+    KEYS.customFoods,
+    getCustomFoods().filter((f) => f.id !== id),
+  );
+  const favorites = getFavoriteFoods();
+  if (id in favorites) toggleFavoriteFood(id);
 }
 
 /* -------------------------- Favorite foods -------------------------- */

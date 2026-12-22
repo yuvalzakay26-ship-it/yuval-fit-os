@@ -13,6 +13,12 @@ export function toISODate(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Add calendar days to an ISO date, so clock changes don't matter. */
+export function addDaysISO(iso: string, days: number): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return toISODate(new Date(year, month - 1, day + days));
+}
+
 /** Today's date as a local ISO date string. */
 export function todayISO(): string {
   return toISODate(new Date());

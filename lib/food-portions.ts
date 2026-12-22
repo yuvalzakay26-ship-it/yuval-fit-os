@@ -1,0 +1,105 @@
+// Quantities and the nutrition arithmetic. Pure functions. See docs/FOOD_LOGGING.md.
+//
+// Every food has values for one reference quantity (the basis), e.g. 100 grams. Other
+// quantities are scaled from it. Different units convert only through a weight the user
+// gave ("a slice is 30 g"); without one there is no result, never a guess.
+
+export type FoodUnit = "gram" | "serving" | "cup" | "slice" | "unit";
+
+export const FOOD_UNITS: Record<FoodUnit, { one: string; many: string }> = {
+  gram: { one: "גרם", many: "גרם" },
+  serving: { one: "מנה", many: "מנות" },
+  cup: { one: "כוס", many: "כוסות" },
+  slice: { one: "פרוסה", many: "פרוסות" },
+  unit: { one: "יחידה", many: "יחידות" },
+};
+export const UNIT_ORDER = Object.keys(FOOD_UNITS) as FoodUnit[];
+
+const WORDS: Record<string, FoodUnit> = {
+  "ג": "gram",
+  "ג׳": "gram",
+  "ג'": "gram",
+  "גר": "gram",
+  "גר׳": "gram",
+  "גר'": "gram",
+  g: "gram",
+  ...Object.fromEntries(
+    UNIT_ORDER.flatMap((unit) => [
+      [FOOD_UNITS[unit].one, unit],
+      [FOOD_UNITS[unit].many, unit],
+    ]),
+  ),
+};
+
+export interface NutritionValues {
+  /** Undefined when it was never entered, which isn't 0. */
+  calories?: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** The quantity some values are for. */
+export interface Basis {
+  amount: number;
+  unit: FoodUnit;
+  /** The words it was saved with; kept while the quantity stays the same. */
+  text?: string;
+}
+
+/** Grams in one of a unit, as the user entered them. */
+export type UnitGrams = Partial<Record<FoodUnit, number>>;
+
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** A typed non-negative number, with a dot or a comma; undefined for anything else. */
+export function parseDecimal(text: string): number | undefined {
+  const value = text.trim().replace(",", ".");
+  return /^(\d+\.?\d*|\.\d+)$/.test(value) ? Number(value) : undefined;
+}
+
+export function formatQuantity(amount: number, unit: FoodUnit): string {
+  return `${round2(amount)} ${amount > 1 ? FOOD_UNITS[unit].many : FOOD_UNITS[unit].one}`;
+}
+
+/** "200 גרם", "2 פרוסות", "כוס" or "מנה אחת". Null for other words. */
+export function parseQuantity(text: string): { amount: number; unit: FoodUnit } | null {
+  const match = /^(\d+(?:[.,]\d+)?)?\s*(\D+?)( אחת)?$/.exec(text.trim());
+  if (!match) return null;
+  const unit = Object.hasOwn(WORDS, match[2]) ? WORDS[match[2]] : undefined;
+  if (!unit || (match[1] && match[3])) return null;
+  const amount = match[1] ? parseDecimal(match[1]) : unit === "gram" ? undefined : 1;
+  return amount ? { amount, unit } : null;
+}
+
+/** The basis for saved words. Words we can't read ("חצי צלחת") count as one serving. */
+export function basisFromText(text: string): Basis {
+  return { ...(parseQuantity(text) ?? { amount: 1, unit: "serving" as const }), text };
+}
+
+/** Units whose weight is needed to go from the basis to `unit`. */
+export function missingWeights(basis: Basis, unit: FoodUnit, grams: UnitGrams): FoodUnit[] {
+  if (unit === basis.unit) return [];
+  return [unit, basis.unit].filter((u) => u !== "gram" && !(grams[u]! > 0));
+}
+
+/** The values of `amount` × `unit`, or null when a weight is missing. */
+export function scaleNutrition(
+  values: NutritionValues,
+  basis: Basis,
+  amount: number,
+  unit: FoodUnit,
+  grams: UnitGrams = {},
+): NutritionValues | null {
+  if (!(basis.amount > 0) || !(amount > 0) || missingWeights(basis, unit, grams).length > 0) {
+    return null;
+  }
+  const weight = (u: FoodUnit) => (unit === basis.unit || u === "gram" ? 1 : grams[u]!);
+  const factor = (amount * weight(unit)) / (basis.amount * weight(basis.unit));
+  return {
+    ...(values.calories !== undefined ? { calories: round2(values.calories * factor) } : {}),
+    protein: round2(values.protein * factor),
+    carbs: round2(values.carbs * factor),
+    fat: round2(values.fat * factor),
+  };
+}

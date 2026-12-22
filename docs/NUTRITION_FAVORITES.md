@@ -1,5 +1,8 @@
 # Nutrition — Favorite Foods (Phase 3.19)
 
+> **History.** The screens described here were replaced on 2026-12-22; the stored data is
+> unchanged. See [`FOOD_LOGGING.md`](FOOD_LOGGING.md).
+
 Users can mark food-library items as **favorites** for quick access from the
 Nutrition workflow. Favorites are about *food identity* only — which foods the
 user reaches for often — so they make logging faster without storing or

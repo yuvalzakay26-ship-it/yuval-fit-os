@@ -6,6 +6,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  async redirects() {
+    // The food database is the add-food screen, and recipes are no longer shown. Single
+    // segments only: recipe photos under /recipes/<folder>/ still appear in old entries.
+    return [
+      { source: "/nutrition/library", destination: "/nutrition/add", permanent: false },
+      { source: "/recipes", destination: "/nutrition", permanent: false },
+      { source: "/recipes/:id", destination: "/nutrition", permanent: false },
+    ];
+  },
   images: {
     // Exercise + food + recipe media are served through next/image; lock the
     // optimizer endpoint to those folders (Next 16 localPatterns guardrail).

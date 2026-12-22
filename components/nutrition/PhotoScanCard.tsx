@@ -7,7 +7,7 @@
 // recommends what to eat, never plans meals, and never saves on its own. See
 // `docs/NUTRITION_SYSTEM_CONTRACT.md`.
 //
-// One of the three "הוספה ליומן" actions (manual · from recipe · extract values).
+// Secondary to the food database (docs/FOOD_LOGGING.md).
 // When AI is configured the active `PhotoScanCard` owns the whole client flow as
 // a small state machine:
 //   idle → precapture → analyzing → review | error
@@ -19,8 +19,7 @@
 // When AI is NOT configured the page renders `PhotoScanCardDisabled` instead — a
 // calm "coming soon" (`בקרוב`) card so users still see the feature exists. It is
 // inert: no inputs, no overlay, no fetch — it never opens upload or calls the
-// analyze route. Manual add, "from recipe" and "add again" remain the working
-// alternatives. Because /nutrition is force-dynamic, adding a key later flips the
+// analyze route. Because /nutrition is force-dynamic, adding a key later flips the
 // page to the active card automatically with no rebuild. See
 // `docs/NUTRITION_PHOTO_ASSIST.md`.
 
@@ -28,6 +27,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { FoodLog } from "@/lib/fitness-types";
+import { addFoodHref } from "@/lib/diary";
 import { addFoodLog } from "@/lib/fitness-store";
 import {
   ERROR_COPY_HE,
@@ -58,9 +58,12 @@ type Stage =
   | { name: "error"; message: string };
 
 export function PhotoScanCard({
+  date,
   hasRecents,
   onSaved,
 }: {
+  /** The diary day to save to. */
+  date: string;
   /** Whether the page has recent foods, so error states can offer "הוסף שוב". */
   hasRecents: boolean;
   /** Called after a confirmed save, with how many entries were added. */
@@ -112,14 +115,14 @@ export function PhotoScanCard({
   };
 
   const handleConfirm = (logs: FoodLog[]) => {
-    logs.forEach((log) => addFoodLog(log));
+    logs.forEach((log) => addFoodLog({ ...log, date }));
     close();
     onSaved(logs.length);
   };
 
   const goManual = () => {
     close();
-    router.push("/nutrition/add");
+    router.push(addFoodHref(date));
   };
 
   return (
@@ -285,9 +288,9 @@ export function PhotoScanCard({
                   <div
                     className={hasRecents ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}
                   >
-                    <Link href="/nutrition/add" onClick={close}>
+                    <Link href={addFoodHref(date)} onClick={close}>
                       <Button type="button" variant="secondary" size="md" className="w-full">
-                        <PencilIcon className="h-4 w-4" /> הוסף ידנית
+                        <PencilIcon className="h-4 w-4" /> הוסף אוכל
                       </Button>
                     </Link>
                     {hasRecents && (
@@ -321,7 +324,7 @@ export function PhotoScanCard({
  * It mirrors the active card's shape so the feature reads as a real, planned part
  * of the app, but it is fully inert — a plain `<div>` with no inputs, no overlay,
  * no click handler, and no fetch. It can never open upload or call the analyze
- * route, and it never blocks the manual / "from recipe" / "add again" actions.
+ * route, and it never blocks adding food.
  *
  * `showSetupHint` is a dev/admin-only helper (off for normal users): in
  * non-production it explains that the feature is built but no AI key is wired in
@@ -360,7 +363,7 @@ export function PhotoScanCardDisabled({
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-faint">
           <ShieldIcon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">בינתיים אפשר להוסיף ידנית, ממתכון או מפריט קיים</span>
+          <span className="truncate">בינתיים אפשר להוסיף ממאגר האוכל</span>
         </span>
         {/* A real disabled button: never fires, shows the not-interactive cursor. */}
         <button

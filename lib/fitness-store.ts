@@ -12,6 +12,7 @@ import {
   DEFAULT_WATER_PRESETS,
   type CustomExercise,
   type Exercise,
+  type CustomFood,
   type FavoriteFood,
   type FoodLog,
   type SavedFoodValue,
@@ -39,6 +40,7 @@ import {
   rearmWaterCelebration,
 } from "./water-goal-events";
 import { maybeCelebrateSupplementTaken } from "./supplement-events";
+import { todayISO } from "./utils";
 import { maybeCelebrateProteinGoalCrossing } from "./protein-goal-events";
 
 /** Today's total ml for a date from a logs array (0 when none). */
@@ -58,6 +60,7 @@ const EMPTY_WORKOUTS: WorkoutSession[] = [];
 const EMPTY_FOODLOGS: FoodLog[] = [];
 const EMPTY_TEMPLATES: WorkoutTemplate[] = [];
 const EMPTY_SAVED_VALUES: Record<string, SavedFoodValue> = {};
+const EMPTY_CUSTOM_FOODS: CustomFood[] = [];
 const EMPTY_FAVORITES: Record<string, FavoriteFood> = {};
 const EMPTY_WATER_LOGS: WaterLog[] = [];
 const EMPTY_SUPPLEMENTS: Supplement[] = [];
@@ -71,6 +74,7 @@ let settingsCache: Settings | null = null;
 let templatesCache: WorkoutTemplate[] | null = null;
 let weeklyPlanCache: WeeklyPlan | null = null;
 let savedValuesCache: Record<string, SavedFoodValue> | null = null;
+let customFoodsCache: CustomFood[] | null = null;
 let favoritesCache: Record<string, FavoriteFood> | null = null;
 let waterLogsCache: WaterLog[] | null = null;
 let supplementsCache: Supplement[] | null = null;
@@ -92,6 +96,7 @@ function invalidate(): void {
   weeklyPlanCache = null;
   savedValuesCache = null;
   favoritesCache = null;
+  customFoodsCache = null;
   waterLogsCache = null;
   supplementsCache = null;
   supplementLogsCache = null;
@@ -143,6 +148,11 @@ function weeklyPlanSnapshot(): WeeklyPlan {
 function savedValuesSnapshot(): Record<string, SavedFoodValue> {
   if (!savedValuesCache) savedValuesCache = storage.getSavedFoodValues();
   return savedValuesCache;
+}
+
+function customFoodsSnapshot(): CustomFood[] {
+  if (!customFoodsCache) customFoodsCache = storage.getCustomFoods();
+  return customFoodsCache;
 }
 
 function favoritesSnapshot(): Record<string, FavoriteFood> {
@@ -240,6 +250,11 @@ export function useFavoriteFoods(): Record<string, FavoriteFood> {
   return useSyncExternalStore(subscribe, favoritesSnapshot, () => EMPTY_FAVORITES);
 }
 
+/** Foods the user added to the database, newest first. */
+export function useCustomFoods(): CustomFood[] {
+  return useSyncExternalStore(subscribe, customFoodsSnapshot, () => EMPTY_CUSTOM_FOODS);
+}
+
 /** All daily water logs, newest day first. */
 export function useWaterLogs(): WaterLog[] {
   return useSyncExternalStore(subscribe, waterLogsSnapshot, () => EMPTY_WATER_LOGS);
@@ -333,6 +348,9 @@ export function addFoodLog(log: FoodLog): void {
   foodLogsCache = storage.getFoodLogs();
   notify();
 
+  // Filling in an earlier day isn't reaching today's goal.
+  if (date !== todayISO()) return;
+
   // App-wide celebration when this food log crossed today's protein goal (fires
   // only on the below→at-or-above edge; see lib/protein-goal-events.ts).
   // Centralized here so every add surface — manual add, the food library, the
@@ -407,6 +425,25 @@ export function removeFoodValue(sourceFoodId: string): void {
 export function clearAllFoodValues(): void {
   storage.clearSavedFoodValues();
   savedValuesCache = storage.getSavedFoodValues();
+  notify();
+}
+
+/** Add or change a personal food. False when it could not be stored. */
+export function saveCustomFood(food: Omit<CustomFood, "createdAt">): boolean {
+  const before = storage.getCustomFoods().find((f) => f.id === food.id);
+  const saved = storage.saveCustomFood({
+    ...food,
+    createdAt: before?.createdAt ?? new Date().toISOString(),
+  });
+  customFoodsCache = null;
+  notify();
+  return saved;
+}
+
+export function removeCustomFood(id: string): void {
+  storage.deleteCustomFood(id);
+  customFoodsCache = null;
+  favoritesCache = null;
   notify();
 }
 

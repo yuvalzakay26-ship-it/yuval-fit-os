@@ -1,5 +1,8 @@
 # Recipe Library V1 — Protein Sweets / Personal Recipes
 
+> **Retired (2026-12-22).** The screens described here were removed; the data and photos
+> stay. See [`NUTRITION_SYSTEM_CONTRACT.md`](NUTRITION_SYSTEM_CONTRACT.md).
+
 A local-first, no-AI recipe library: a browsable list of protein-focused sweet
 recipes (plus two savory ones), each with factual nutrition, ingredients, optional
 toppings, and clean app-voice preparation steps — with a one-tap "add to the food
