@@ -138,7 +138,7 @@ export function TrendCard({ workouts }: { workouts: WorkoutSession[] }) {
                 <span className="block text-[18px] font-extrabold leading-tight tabular-nums text-foreground">
                   {num(trend[value])}
                 </span>
-                {previous && (
+                {comparable && !partial && (
                   <span
                     dir="ltr"
                     className="block text-end text-[11.5px] font-semibold tabular-nums text-muted"

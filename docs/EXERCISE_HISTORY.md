@@ -12,6 +12,7 @@ from saved workouts; nothing is stored or backed up.
   month's last day when it is shorter.
 - The personal best is the Progress screen's record (`personalRecords`). An exercise done
   only without weight uses the most reps in one set.
+- Training days more than 4 weeks apart are not connected in the chart.
 - The chart shows the heaviest completed set per day, past on the right. Sets without
   weight are left out. The set list is newest first.
 - Exercises that left the library still open, under their stored id.

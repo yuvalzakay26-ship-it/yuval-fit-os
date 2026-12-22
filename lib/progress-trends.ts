@@ -40,7 +40,7 @@ export interface ProgressTrend extends TrendPeriod {
   firstDate: string | null;
 }
 
-// Whole weeks including the current one, so every bar covers seven days and both
+// Whole weeks including the current one, so every point covers seven days and both
 // periods have the same weekdays. 5 and 14 weeks always include a full month / 3 months.
 const WEEKS = { week: 1, month: 5, "3m": 14 } as const;
 

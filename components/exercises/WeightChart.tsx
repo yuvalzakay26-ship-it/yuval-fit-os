@@ -1,13 +1,10 @@
-"use client";
-
-import { useState } from "react";
-import { chartTicks, stepSelection } from "@/lib/chart";
+import { chartTicks } from "@/lib/chart";
 import type { WeightPoint } from "@/lib/exercise-history";
 import { formatHebrewDate, formatSet } from "@/lib/utils";
+import { AreaChart } from "@/components/ui/AreaChart";
 
-const WIDTH = 340;
-const HEIGHT = 170;
-const PLOT = { left: 10, right: 298, top: 12, bottom: 142 };
+/** Training days further apart than this are not connected. */
+const GAP_DAYS = 28;
 
 const dayNumber = (iso: string) => {
   const [year, month, day] = iso.split("-").map(Number);
@@ -21,131 +18,36 @@ function shortDate(iso: string, withYear: boolean): string {
 
 /** Heaviest completed set per training day. The set list below it is its table view. */
 export function WeightChart({ points, color }: { points: WeightPoint[]; color: string }) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const lastIndex = points.length - 1;
-  const selected = Math.min(picked ?? lastIndex, lastIndex);
-  const point = points[selected];
-
-  const first = dayNumber(points[0].date);
-  const days = dayNumber(points[lastIndex].date) - first;
-  // RTL like the rest of the app: the past is on the right.
-  const x = (p: WeightPoint) =>
-    days === 0
-      ? (PLOT.left + PLOT.right) / 2
-      : PLOT.right - 8 - ((dayNumber(p.date) - first) / days) * (PLOT.right - PLOT.left - 16);
+  const oldest = points[0].date;
+  const newest = points[points.length - 1].date;
+  const days = dayNumber(newest) - dayNumber(oldest);
+  const position = (date: string) =>
+    days === 0 ? 0.5 : (dayNumber(date) - dayNumber(oldest)) / days;
   const weights = points.map((p) => p.weightKg);
-  const ticks = chartTicks(Math.min(...weights), Math.max(...weights));
-  const low = ticks[0];
-  const high = ticks[ticks.length - 1];
-  const y = (kg: number) =>
-    PLOT.bottom - ((kg - low) / (high - low)) * (PLOT.bottom - PLOT.top);
-
-  const withYear = points[0].date.slice(0, 4) !== points[lastIndex].date.slice(0, 4);
-  const label = `${formatHebrewDate(point.date)} ${point.date.slice(0, 4)}: ${formatSet(point)}`;
-
-  const pickNearest = (e: React.PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const at = ((e.clientX - box.left) / box.width) * WIDTH;
-    let nearest = 0;
-    points.forEach((p, i) => {
-      if (Math.abs(x(p) - at) < Math.abs(x(points[nearest]) - at)) nearest = i;
-    });
-    setPicked(nearest);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const next = stepSelection(e.key, selected, lastIndex);
-    if (next === null) return;
-    e.preventDefault();
-    setPicked(next);
-  };
+  const withYear = oldest.slice(0, 4) !== newest.slice(0, 4);
+  const areaPoints = points.map((p, i) => ({
+    position: position(p.date),
+    value: p.weightKg,
+    gap: i > 0 && dayNumber(p.date) - dayNumber(points[i - 1].date) > GAP_DAYS,
+    tooltip: { value: formatSet(p), when: `${formatHebrewDate(p.date)} ${p.date.slice(0, 4)}` },
+  }));
 
   return (
-    <div>
-      <p data-testid="weight-chart-value" className="text-[13px] text-muted">
-        <span className="block text-[20px] font-extrabold tabular-nums text-foreground">
-          {formatSet(point)}
-        </span>
-        {formatHebrewDate(point.date)} {point.date.slice(0, 4)}
-      </p>
-      <svg
-        data-testid="weight-chart"
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        role="slider"
-        tabIndex={0}
-        aria-label="התקדמות במשקל, לפי תאריך"
-        aria-valuemin={1}
-        aria-valuemax={points.length}
-        aria-valuenow={selected + 1}
-        aria-valuetext={label}
-        onPointerDown={pickNearest}
-        onPointerMove={pickNearest}
-        onKeyDown={onKeyDown}
-        // Numbers only, so LTR text anchoring.
-        style={{ direction: "ltr", touchAction: "pan-y" }}
-        className="mt-2 block w-full cursor-pointer select-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]"
-      >
-        {ticks.map((kg) => (
-          <g key={kg}>
-            <line
-              x1={PLOT.left}
-              x2={PLOT.right}
-              y1={y(kg)}
-              y2={y(kg)}
-              stroke="var(--border)"
-            />
-            <text
-              x={PLOT.right + 8}
-              y={y(kg) + 4}
-              fill="var(--muted)"
-              className="text-[11px] tabular-nums"
-            >
-              {kg}
-            </text>
-          </g>
-        ))}
-        <line
-          x1={x(point)}
-          x2={x(point)}
-          y1={PLOT.top}
-          y2={PLOT.bottom}
-          stroke="var(--border-strong)"
-        />
-        <polyline
-          points={points.map((p) => `${x(p)},${y(p.weightKg)}`).join(" ")}
-          fill="none"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        {points.map((p, i) =>
-          // Past a couple of dozen days, dots would only smear the line.
-          i === selected || points.length <= 24 ? (
-            <circle
-              key={p.date}
-              cx={x(p)}
-              cy={y(p.weightKg)}
-              r={i === selected ? 6 : 4}
-              fill={color}
-              stroke="var(--surface)"
-              strokeWidth={2}
-            />
-          ) : null,
-        )}
-        {(days === 0 ? [points[0]] : [points[0], points[lastIndex]]).map((p, i) => (
-          <text
-            key={p.date}
-            x={days === 0 ? x(p) : i === 0 ? PLOT.right : PLOT.left}
-            y={HEIGHT - 8}
-            textAnchor={days === 0 ? "middle" : i === 0 ? "end" : "start"}
-            fill="var(--muted)"
-            className="text-[11px] tabular-nums"
-          >
-            {shortDate(p.date, withYear)}
-          </text>
-        ))}
-      </svg>
-    </div>
+    <>
+      <AreaChart
+        testId="weight-chart"
+        name="התקדמות במשקל, לפי תאריך"
+        color={color}
+        points={areaPoints}
+        ticks={chartTicks(Math.min(...weights), Math.max(...weights))}
+        labels={[...new Set([oldest, newest])].map((date) => ({
+          position: position(date),
+          text: shortDate(date, withYear),
+        }))}
+      />
+      {areaPoints.some((p) => p.gap) && (
+        <p className="mt-2 text-[11.5px] text-muted">הקו נקטע בהפסקות של יותר מ־4 שבועות.</p>
+      )}
+    </>
   );
 }

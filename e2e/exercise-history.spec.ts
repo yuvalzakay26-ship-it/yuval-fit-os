@@ -119,6 +119,10 @@ test("opens from the library; filters, chart and history agree", async ({ page }
   const value = page.getByTestId("weight-chart-value");
   await expect(value).toContainText('62.5 ק"ג × 6');
   const chart = page.getByTestId("weight-chart");
+  // Five days, but only the last three are close enough to connect.
+  await expect(chart.locator("circle")).toHaveCount(5);
+  await expect(chart.locator("[data-part=area]")).toHaveCount(1);
+  await expect(page.getByText("הקו נקטע בהפסקות של יותר מ־4 שבועות.")).toBeVisible();
   await chart.press("ArrowRight");
   await expect(value).toContainText('57.5 ק"ג × 8');
   // The oldest day is on the right.
@@ -163,6 +167,7 @@ test("fits 360px in both themes", async ({ page }) => {
   for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width: 360, height: 1500 });
     await open(page, "/exercises/bench-press", { "yfos:settings": { theme } });
+    await page.getByRole("button", { name: "הכל", exact: true }).click();
     await expect(page.getByTestId("weight-chart")).toBeVisible();
     await page.screenshot({
       path: `qa/screens/exercise-history-${theme}.png`,

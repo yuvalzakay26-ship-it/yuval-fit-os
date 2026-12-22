@@ -27,3 +27,28 @@ export function stepSelection(key: string, selected: number, last: number): numb
             : null;
   return next === null ? null : Math.max(0, Math.min(last, next));
 }
+
+/**
+ * Bézier segments of a smooth line through the points, one per gap between them. Monotone
+ * (Fritsch–Carlson), so the curve never rises above or dips below the values it connects.
+ */
+export function monotoneSegments(points: Array<[x: number, y: number]>): string[] {
+  const slopes = points
+    .slice(1)
+    .map(([x, y], i) => (y - points[i][1]) / (x - points[i][0]));
+  const tangents = points.map((_, i) => {
+    const before = slopes[i - 1];
+    const after = slopes[i];
+    if (before === undefined) return after;
+    if (after === undefined) return before;
+    // Flat at peaks and valleys; otherwise the harmonic mean, which can't overshoot.
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  });
+  const n = (value: number) => +value.toFixed(2);
+  return slopes.map((_, i) => {
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    const third = (x1 - x0) / 3;
+    return `C${n(x0 + third)},${n(y0 + tangents[i] * third)} ${n(x1 - third)},${n(y1 - tangents[i + 1] * third)} ${n(x1)},${n(y1)}`;
+  });
+}

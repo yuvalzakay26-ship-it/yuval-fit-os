@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { monotoneSegments } from "../lib/chart";
 import type { WorkoutSession } from "../lib/fitness-types";
 import { progressTrend } from "../lib/progress-trends";
 import { seedWelcomeSeen } from "./fixtures";
@@ -75,6 +76,28 @@ test("buckets add up, and missing data is not zero", () => {
   expect(progressTrend([], "all", NOW)).toMatchObject({ workouts: 0, firstDate: null });
 });
 
+test("the smooth line never leaves the range of the values it connects", () => {
+  // Right to left, with a peak, a plateau and a steep rise.
+  const ys = [140, 20, 20, 135, 130, 10];
+  const segments = monotoneSegments(ys.map((y, i) => [300 - i * 50, y]));
+  expect(segments).toHaveLength(ys.length - 1);
+  segments.forEach((segment, i) => {
+    const [, y1, , y2, , y3] = segment.slice(1).split(/[ ,]/).map(Number);
+    expect(y3).toBe(ys[i + 1]);
+    for (const y of [y1, y2]) {
+      expect(y).toBeGreaterThanOrEqual(Math.min(ys[i], ys[i + 1]));
+      expect(y).toBeLessThanOrEqual(Math.max(ys[i], ys[i + 1]));
+    }
+  });
+});
+
+test("a single period is a dot, without a line or area", async ({ page }) => {
+  await open(page, [workout("2026-12-22", 3)]);
+  const chart = page.getByTestId("trend-chart");
+  await expect(chart.locator("circle")).toHaveCount(1);
+  await expect(chart.locator("[data-part]")).toHaveCount(0);
+});
+
 async function open(page: Page, workouts: unknown[], extra: Record<string, unknown> = {}) {
   await page.clock.setFixedTime(NOW);
   await seedWelcomeSeen(page);
@@ -90,7 +113,7 @@ async function open(page: Page, workouts: unknown[], extra: Record<string, unkno
 
 test("ranges, metrics and the chart are interactive and read-only", async ({ page }) => {
   const card = await open(page, HISTORY);
-  const value = page.getByTestId("trend-value");
+  const value = page.getByTestId("trend-chart-value");
   const chart = page.getByTestId("trend-chart");
   const comparison = page.getByTestId("trend-comparison");
   await expect(card.locator("[data-metric=sets]")).toContainText("18");
@@ -113,7 +136,7 @@ test("ranges, metrics and the chart are interactive and read-only", async ({ pag
   await expect(value).toContainText("3 סטים");
 
   await card.locator("[data-metric=volumeKg]").click();
-  await expect(chart).toHaveAttribute("data-kind", "line");
+  await expect(chart.locator("[data-part=area]")).toHaveCount(1);
   await expect(card.locator("[data-metric=volumeKg]")).toContainText("+250%");
   await page.getByRole("button", { name: "הכל", exact: true }).click();
   await expect(comparison).toContainText("מאז האימון השמור הראשון, 10.11");
