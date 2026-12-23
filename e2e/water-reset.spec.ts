@@ -4,8 +4,7 @@ import { seedWater } from "./fixtures";
 // QA for the Water Reset UX (docs/WATER_TRACKING.md, docs/WATER_GOAL_GLOBAL_CELEBRATION.md).
 // Runs against the :3939 server. We seed today's water log + a clean 2000ml
 // goal in localStorage before load (shared seedWater fixture), then assert the
-// reset action is reachable near the top of the detail screen and on the
-// Nutrition card (not on Today), that it is confirm-gated, and that it clears only today's
+// reset action is reachable near the top of the detail screen (not on Today), that it is confirm-gated, and that it clears only today's
 // entries while leaving the goal, presets and settings untouched.
 
 const GOAL_ML = 2000;
@@ -114,26 +113,6 @@ test("Today water card has no reset action", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("50%", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /אפס/ })).toHaveCount(0);
-});
-
-test("Nutrition card reset clears today's water and drops the rose caution state", async ({
-  page,
-}) => {
-  await seedWater(page, 3000); // 150% → caution
-  await page.goto("/nutrition");
-  await expect(page.locator('[data-water-status="caution"]')).toBeVisible();
-  await page
-    .getByRole("button", { name: "אפס את שתיית המים של היום" })
-    .click();
-  await page
-    .getByRole("dialog", { name: CONFIRM_TITLE })
-    .getByRole("button", { name: "אפס", exact: true })
-    .click();
-  await expect(page.locator("[data-water-status]")).toHaveCount(0);
-  // The reset control disappears once intake is back to 0.
-  await expect(
-    page.getByRole("button", { name: "אפס את שתיית המים של היום" }),
-  ).toHaveCount(0);
 });
 
 test("goal celebration still fires after a reset when re-crossing the goal", async ({

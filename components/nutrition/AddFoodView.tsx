@@ -96,7 +96,6 @@ export function AddFoodView() {
           onQuery={setQuery}
           onFilter={setFilter}
           onStep={go}
-          onAdded={toDiary}
         />
       ) : edited ? (
         <FoodEntryForm

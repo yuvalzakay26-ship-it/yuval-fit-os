@@ -19,6 +19,7 @@ import {
 } from "@/lib/fitness-store";
 import { cn, formatLiters, parseOptionalNumber } from "@/lib/utils";
 import { useTheme } from "@/components/ThemeProvider";
+import { ProteinCalculator } from "@/components/nutrition/ProteinCalculator";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -304,13 +305,14 @@ export function SettingsView() {
             </div>
           </div>
           <p className="text-[12px] text-faint">יחידת משקל: קילוגרם (ק&quot;ג)</p>
-          <Link
-            href="/nutrition"
-            className="tap block text-[12.5px] font-semibold text-accent"
-          >
-            אפשר גם לחשב יעד חלבון מותאם לפי משקל גוף ←
-          </Link>
         </Card>
+        <div
+          id="protein-calculator"
+          className="mt-2.5"
+          style={{ scrollMarginTop: "calc(var(--app-header-height) + 16px)" }}
+        >
+          <ProteinCalculator defaultOpen={false} showArticleLink />
+        </div>
       </section>
 
       {/* ------------------------ Training profile -------------------------- */}

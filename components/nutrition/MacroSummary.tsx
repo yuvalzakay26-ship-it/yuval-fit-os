@@ -1,117 +1,92 @@
 import type { NutritionTotals } from "@/lib/analytics";
-import { Card } from "@/components/ui/Card";
-import { ProgressRing } from "@/components/ui/ProgressRing";
-import { FlameIcon } from "@/components/ui/icons";
 
-function MacroPill({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: number;
-  accent?: boolean;
-}) {
+/** "נותרו X" up to the goal, "X מעל היעד" past it. */
+function remainingLabel(value: number, goal: number, unit: string): string {
+  const diff = Math.round(goal) - Math.round(value);
+  if (diff > 0) return `נותרו ${diff.toLocaleString("he-IL")} ${unit}`;
+  if (diff === 0) return "היעד הושלם";
+  return `${Math.abs(diff).toLocaleString("he-IL")} ${unit} מעל היעד`;
+}
+
+function GoalTrack({ value, goal }: { value: number; goal: number }) {
+  const pct = Math.min(100, Math.round((value / goal) * 100));
   return (
-    <div className="rounded-2xl bg-surface-2 px-2 py-2.5 text-center">
-      <p
-        className={`text-[17px] font-extrabold tabular-nums leading-none ${
-          accent ? "text-accent" : "text-foreground"
-        }`}
-      >
-        {Math.round(value)}
-        <span className="text-[11px] font-semibold text-faint">ג</span>
-      </p>
-      <p className="mt-1 text-[11px] font-medium text-faint">{label}</p>
+    <div
+      className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2"
+      aria-hidden="true"
+    >
+      <div
+        className="h-full rounded-full bg-[color:var(--accent-nutrition)] transition-[width] duration-500"
+        style={{ width: `${pct}%` }}
+      />
     </div>
   );
 }
 
-function GoalBar({
+function Macro({
   label,
   value,
   goal,
-  unit,
 }: {
   label: string;
   value: number;
-  goal: number;
-  unit: string;
+  /** Only protein has a user-set goal today; carbs and fat show intake only. */
+  goal?: number;
 }) {
-  const pct = goal > 0 ? Math.min(100, Math.round((value / goal) * 100)) : 0;
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between text-[12px]">
-        <span className="font-medium text-muted">{label}</span>
-        {/* "מתוך" (out of) instead of "/" so the value→goal order reads
-            correctly in RTL — a bare "X / Y" flips visually to "Y / X". */}
-        <span className="font-bold tabular-nums text-foreground">
-          {Math.round(value)}{" "}
-          <span className="font-medium text-faint">
-            מתוך {goal} {unit}
-          </span>
+    <div className="min-w-0">
+      <p className="text-[12px] text-muted">{label}</p>
+      <p className="mt-0.5 text-[16px] font-bold leading-tight tabular-nums text-foreground">
+        {Math.round(value)}{" "}
+        <span className="text-[12px] font-medium text-muted">
+          {goal ? `מתוך ${Math.round(goal)} ג׳` : "ג׳"}
         </span>
-      </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
-        <div
-          className="nutrition-gradient h-full rounded-full transition-[width] duration-700 ease-out"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      </p>
+      {goal ? (
+        <>
+          <GoalTrack value={value} goal={goal} />
+          <p className="mt-1 text-[11.5px] leading-tight text-muted">
+            {remainingLabel(value, goal, "ג׳")}
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }
 
+/** A day's intake against the user's own goals. Shared by Today and Nutrition. */
 export function MacroSummary({
   totals,
   proteinGoal,
   calorieGoal,
-  isToday = true,
 }: {
   totals: NutritionTotals;
   proteinGoal?: number;
   calorieGoal?: number;
-  isToday?: boolean;
 }) {
   return (
-    <Card variant="raised" className="space-y-4 p-4">
-      <div className="flex items-center gap-5">
-        <ProgressRing value={totals.protein} goal={proteinGoal ?? 0} size={88} stroke={9}>
-          <span className="text-[21px] font-extrabold leading-none text-foreground">
-            {Math.round(totals.protein)}
-          </span>
-          <span className="mt-0.5 text-[10px] font-semibold text-faint">חלבון</span>
-        </ProgressRing>
-
-        <div className="flex-1">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[color:var(--accent-nutrition-soft)] text-[color:var(--accent-nutrition)]">
-              <FlameIcon className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-              <p className="text-[20px] font-extrabold leading-none text-foreground">
-                {Math.round(totals.calories)}
-              </p>
-              <p className="text-[11px] font-medium text-faint">{isToday ? "קלוריות היום" : "קלוריות"}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <MacroPill label="פחמימות" value={totals.carbs} />
-            <MacroPill label="שומן" value={totals.fat} />
-          </div>
-        </div>
+    <div data-testid="macro-summary">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] text-muted">
+          <span className="text-[26px] font-extrabold leading-none tabular-nums text-foreground">
+            {Math.round(totals.calories).toLocaleString("he-IL")}
+          </span>{" "}
+          {calorieGoal ? `מתוך ${calorieGoal.toLocaleString("he-IL")} ` : ""}
+          קלוריות
+        </p>
+        {calorieGoal ? (
+          <p className="shrink-0 text-[13px] font-semibold text-foreground">
+            {remainingLabel(totals.calories, calorieGoal, "קל׳")}
+          </p>
+        ) : null}
       </div>
+      {calorieGoal ? <GoalTrack value={totals.calories} goal={calorieGoal} /> : null}
 
-      {(proteinGoal || calorieGoal) && (
-        <div className="space-y-3 border-t border-border pt-4">
-          {proteinGoal ? (
-            <GoalBar label="יעד חלבון" value={totals.protein} goal={proteinGoal} unit="גרם" />
-          ) : null}
-          {calorieGoal ? (
-            <GoalBar label="יעד קלוריות" value={totals.calories} goal={calorieGoal} unit="קלוריות" />
-          ) : null}
-        </div>
-      )}
-    </Card>
+      <div className="mt-3 grid grid-cols-[1.7fr_1fr_1fr] gap-4">
+        <Macro label="חלבון" value={totals.protein} goal={proteinGoal} />
+        <Macro label="פחמימות" value={totals.carbs} />
+        <Macro label="שומן" value={totals.fat} />
+      </div>
+    </div>
   );
 }

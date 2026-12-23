@@ -171,7 +171,7 @@ const SECTIONS: HubSection[] = [
         tone: "learn",
       },
       {
-        href: "/nutrition",
+        href: "/settings#protein-calculator",
         title: "מחשבון חלבון",
         description: "כמה חלבון ביום מתאים לך",
         icon: TargetIcon,

@@ -82,11 +82,11 @@ export function WaterTracker() {
   return (
     <div>
       <Link
-        href="/nutrition"
+        href="/"
         className="tap mb-4 inline-flex items-center gap-1 text-[13px] font-semibold text-[color:var(--accent-water)]"
       >
         <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
-        תזונה
+        היום
       </Link>
 
       <PageHeader

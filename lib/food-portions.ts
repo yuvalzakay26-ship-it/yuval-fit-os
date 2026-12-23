@@ -62,6 +62,9 @@ export function formatQuantity(amount: number, unit: FoodUnit): string {
   return `${round2(amount)} ${amount > 1 ? FOOD_UNITS[unit].many : FOOD_UNITS[unit].one}`;
 }
 
+export const formatOneDecimal = (n: number) =>
+  (Math.round(n * 10) / 10).toLocaleString("en-US");
+
 /** "200 גרם", "2 פרוסות", "כוס" or "מנה אחת". Null for other words. */
 export function parseQuantity(text: string): { amount: number; unit: FoodUnit } | null {
   const match = /^(\d+(?:[.,]\d+)?)?\s*(\D+?)( אחת)?$/.exec(text.trim());

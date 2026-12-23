@@ -41,7 +41,7 @@
 
   /* Feature accents — a controlled secondary palette so light mode isn't
      one uniform teal. Each area gets one hue: strength (workouts) deep blue,
-     energy (progress/PRs) burnt amber, nutrition fresh green, learn indigo.
+     energy (progress/PRs) and nutrition burnt amber, learn indigo.
      Each keeps its own dark-tuned variant in `.dark` (see below) so the app
      stays module-distinct in dark instead of collapsing to one emerald wash. */
   --accent-strength: #2456a8;
@@ -54,10 +54,12 @@
   --gradient-energy: linear-gradient(135deg, #f59e0b 0%, #ea670c 50%, #c2410c 100%);
   --shadow-energy: 0 8px 24px rgba(194, 65, 12, 0.24);
 
-  --accent-nutrition: #0c7a51;
-  --accent-nutrition-soft: rgba(12, 122, 81, 0.1);
-  --gradient-nutrition: linear-gradient(135deg, #16a06b 0%, #108d5e 50%, #0c7a51 100%);
-  --shadow-nutrition: 0 8px 24px rgba(12, 122, 81, 0.24);
+  /* Nutrition shares the energy orange, on Today and on its own screens. The gradient
+     stays dark enough for white text. */
+  --accent-nutrition: var(--accent-energy);
+  --accent-nutrition-soft: var(--accent-energy-soft);
+  --gradient-nutrition: linear-gradient(135deg, #cf4a0e 0%, #c2410c 100%);
+  --shadow-nutrition: var(--shadow-energy);
 
   --accent-learn: #4f46e5;
   --accent-learn-soft: rgba(79, 70, 229, 0.1);
@@ -75,7 +77,7 @@
   --water-to: #0c8ec9;
 
   /* Supplements (wellness habit) — a refined violet, the one hue not yet used by
-     a feature area (strength blue, energy amber, nutrition green, learn indigo,
+     a feature area (strength blue, energy and nutrition amber, learn indigo,
      water cyan). Sits calmly beside the teal brand. */
   --accent-supplement: #6d4bd1;
   --accent-supplement-soft: rgba(109, 75, 209, 0.1);
@@ -83,8 +85,8 @@
   --shadow-supplement: 0 8px 24px rgba(109, 75, 209, 0.24);
 
   /* Protein goal (nutrition goal moment) — a warm amber/gold, gold-leaning so it
-     reads as a premium "goal reached" glow distinct from the green nutrition
-     module and the orange energy accent. Used only by the protein-goal
+     reads as a premium "goal reached" glow distinct from the orange nutrition
+     and energy accent. Used only by the protein-goal
      celebration overlay (UX feedback; no diet/medical meaning). */
   --accent-protein: #b45309;
   --accent-protein-soft: rgba(180, 83, 9, 0.1);
@@ -195,12 +197,7 @@
   --gradient-energy: linear-gradient(135deg, #fbbf24 0%, #f59336 50%, #ea7a1e 100%);
   --shadow-energy: 0 10px 30px rgba(245, 150, 40, 0.28);
 
-  /* Nutrition (food) → a fresh grass green, kept yellower/limier than the teal
-     brand emerald so food reads as its own green rather than the brand accent. */
-  --accent-nutrition: #56d96a;
-  --accent-nutrition-soft: rgba(86, 217, 106, 0.15);
-  --gradient-nutrition: linear-gradient(135deg, #86efac 0%, #4ade80 50%, #22c55e 100%);
-  --shadow-nutrition: 0 10px 30px rgba(74, 222, 128, 0.28);
+  --gradient-nutrition: var(--gradient-energy);
 
   /* Learn (knowledge) → calm indigo-periwinkle, cooler than supplement violet. */
   --accent-learn: #8b9bff;

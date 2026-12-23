@@ -9,14 +9,14 @@ const BOTTOM_CLEARANCE = 240;
 
 /**
  * A button that opens a small menu, so destructive actions take a second, deliberate
- * tap. `replace` adds an action above the destructive one. Opens upwards near the bottom of the screen; Escape or a tap
+ * tap. `first` adds an action above the destructive one. Opens upwards near the bottom of the screen; Escape or a tap
  * elsewhere closes it.
  */
 export function ActionMenu({
   label,
   actionLabel,
   onAction,
-  replace,
+  first,
   align = "end",
   className,
   children,
@@ -25,12 +25,17 @@ export function ActionMenu({
   label: string;
   actionLabel: string;
   onAction: () => void;
-  replace?: { label: string; onAction: () => void };
+  first?: {
+    label: string;
+    onAction: () => void;
+    icon?: (props: { className?: string }) => React.ReactElement;
+  };
   /** Which edge of the trigger the menu lines up with. */
   align?: "start" | "end";
   className?: string;
   children: React.ReactNode;
 }) {
+  const FirstIcon = first?.icon ?? RefreshIcon;
   const [open, setOpen] = useState<"up" | "down" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -94,18 +99,18 @@ export function ActionMenu({
             open === "up" ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >
-          {replace && (
+          {first && (
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 setOpen(null);
-                replace.onAction();
+                first.onAction();
               }}
               className="tap flex h-11 w-full items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[14px] font-semibold text-foreground outline-none hover:bg-surface-2 focus-visible:bg-surface-2"
             >
-              <RefreshIcon className="h-4 w-4" />
-              {replace.label}
+              <FirstIcon className="h-4 w-4" />
+              {first.label}
             </button>
           )}
           <button

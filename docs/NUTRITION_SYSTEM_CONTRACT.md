@@ -26,7 +26,7 @@ new feature must map onto one of them or it does not belong here.
 - **Type:** `FoodLog` (`lib/fitness-types.ts`), stored in `localStorage` via the
   `foodLogs` module of `lib/fitness-store.ts`. **This schema is frozen.**
 - The journal section is the source of truth for the day selected at the top.
-  The **"תזונה היום"** summary (`MacroSummary`) is a read-only roll-up of it.
+  The day's summary (`MacroSummary`) is a read-only roll-up of it.
 - Written only through `addFoodLog`. Every add path ends here.
 
 ### 2. Food Database — the one way to add food
@@ -45,9 +45,8 @@ new feature must map onto one of them or it does not belong here.
   saving**. Titled **"חלץ ערכים מתמונה או טקסט"**.
 - **Today:** the photo flow exists as a real but **dormant** server route
   (`/api/nutrition/analyze-photo`, gated by `isNutritionAiConfigured()`). With no
-  key configured (the production default) the UI shows an inert **"בקרוב"**
-  placeholder (`PhotoScanCardDisabled`) — no inputs, no overlay, no fetch. With a
-  key/mock it becomes the active `PhotoScanCard` capture → review → confirm flow.
+  key configured (the production default) the UI doesn't mention it. With a key/mock
+  `PhotoScanCard` appears: capture → review → confirm.
 - It is **extraction, not advice** (see below).
 
 ### The recipe library is retired (2026-12-22)
@@ -58,10 +57,12 @@ keep working.
 
 ## Screen hierarchy (`components/nutrition/NutritionView.tsx`)
 
-1. The diary day, its summary (`MacroSummary`) and **הוסף אוכל**.
-2. The day's journal: tap to edit, add again, delete.
-3. Water and supplements ("מעקבים נוספים").
-4. "כלים נוספים": protein calculator and the value extractor (active card or "בקרוב").
+1. The diary day, its summary (`MacroSummary`, shared with Today) and **הוסף אוכל**.
+2. The day's entries by meal (`DiaryMeals`): tap to edit; the menu duplicates and deletes.
+3. The value extractor, only when AI is configured.
+
+Water and supplements are on Today and their own screens. The protein calculator is in
+Settings. The accent is orange, the same as Today (`--accent-nutrition`).
 
 ## What AI is and is NOT allowed to do
 

@@ -5,7 +5,7 @@ import { seedWelcomeSeen, todayISO } from "./fixtures";
 // (docs/PROTEIN_GOAL_CELEBRATION.md). Runs against the :3939 server. We seed a
 // configured protein goal + some of today's food logs into localStorage before
 // load, then drive the real add paths (manual add form + the journal's
-// "הוסף שוב") and assert the one-shot overlay.
+// "שכפול") and assert the one-shot overlay.
 //
 // The celebration fires only on the below→at-or-above crossing of the configured
 // goal, computed from the real food-log totals at add time — so it must NOT play
@@ -64,13 +64,18 @@ async function manualAdd(page: Page, foodName: string, protein: number) {
   await page.getByRole("button", { name: "שמירה ליומן" }).click();
 }
 
+async function duplicate(page: Page, foodName: string) {
+  await page.getByRole("button", { name: `פעולות — ${foodName}` }).click();
+  await page.getByRole("menuitem", { name: "שכפול" }).click();
+}
+
 test("no celebration on load when the goal is already reached", async ({
   page,
 }) => {
   // 130g / 120g already logged — a plain page load must never celebrate.
   await seed(page, [{ id: "f1", foodName: "עוף", protein: 130 }]);
   await page.goto("/nutrition");
-  await expect(page.getByRole("heading", { name: "יומן האוכל של היום · 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "פעולות — עוף" })).toBeVisible();
   await expect(page.locator(CELEBRATION)).toHaveCount(0);
 });
 
@@ -117,7 +122,7 @@ test("the journal add-again (recent food) path can trigger the celebration", asy
   await page.goto("/nutrition");
   await expect(page.locator(CELEBRATION)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "הוסף שוב — חזה עוף" }).click();
+  await duplicate(page, "חזה עוף");
 
   await expect(page.locator(CELEBRATION)).toBeVisible();
 });
@@ -126,7 +131,7 @@ test("removing food below the goal then re-adding can celebrate again", async ({
   page,
 }) => {
   // Start at 130g (90 + 40), over the 120g goal. Remove the 40g item → 90g
-  // (below), then re-add the 90g item via "הוסף שוב" → 180g, a fresh crossing.
+  // (below), then re-add the 90g item via "שכפול" → 180g, a fresh crossing.
   await seed(page, [
     { id: "f1", foodName: "חזה עוף", protein: 90 },
     { id: "f2", foodName: "גבינה", protein: 40 },
@@ -134,14 +139,11 @@ test("removing food below the goal then re-adding can celebrate again", async ({
   await page.goto("/nutrition");
 
   // Removing an item never crosses *into* the goal, so it must not celebrate.
-  // Logs render in seed order (sorted by date only), so the 2nd row is "גבינה".
-  await page
-    .locator('[aria-label="מחיקת פריט"]')
-    .nth(1)
-    .click();
+  await page.getByRole("button", { name: "פעולות — גבינה" }).click();
+  await page.getByRole("menuitem", { name: "מחיקה" }).click();
   await expect(page.locator(CELEBRATION)).toHaveCount(0);
 
   // Back below the goal at 90g — re-adding the 90g item crosses again.
-  await page.getByRole("button", { name: "הוסף שוב — חזה עוף" }).click();
+  await duplicate(page, "חזה עוף");
   await expect(page.locator(CELEBRATION)).toBeVisible();
 });

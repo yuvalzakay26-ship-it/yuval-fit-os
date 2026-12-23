@@ -10,14 +10,13 @@ auth, database, sync, AI, or external APIs. Hebrew RTL, light + dark.
 - **A premium hydration gauge** (`WaterGauge`) — a circular vessel that fills from
   the bottom with a living, drifting water surface. Reused at multiple sizes.
 - **An editable daily goal** in Settings (in litres; stored as millilitres).
-- **Integration points** on Today, Nutrition, and Progress.
+- **Integration points** on Today and Progress.
 
 ## Where water appears
 
 | Surface | What's shown | Component |
 | --- | --- | --- |
 | **Today** (`/`) | compact card (gauge + litres-of-goal + quick-add, no reset) | `components/water/WaterCard.tsx` |
-| **Nutrition** (`/nutrition`) | "מעקב מים" compact card (same component, different title) | `components/water/WaterCard.tsx` |
 | **Water detail** (`/nutrition/water`) | Full screen: header with an "אפס את היום" reset action, hero gauge, a graduated goal-completion / over-goal banner ([`WATER_GOAL_UX_UPGRADE.md`](WATER_GOAL_UX_UPGRADE.md)), preset quick-add, custom amount, "עריכת קיצורים", today's entries, delete, empty/success states | `components/water/WaterTracker.tsx`, `components/water/WaterGoalBanner.tsx` |
 | **Water presets** (`/nutrition/water/presets`) | Edit personal cup/bottle presets (Phase 3.26) | `components/water/WaterPresetsEditor.tsx`, [`WATER_PRESETS.md`](WATER_PRESETS.md) |
 | **Settings** (`/settings`) | "יעד מים יומי" — edit the daily goal in litres, plus a "ערוך קיצורי מים" shortcut | `components/settings/SettingsView.tsx` |
@@ -79,7 +78,7 @@ type WaterLog = {
 
 - **Quick-add** is driven by personal **water presets** (Phase 3.26) — cups and
   bottles the user can rename/resize. The shared `WaterPresetChips` renders them
-  on the Today/Nutrition card (3 leading presets) and the detail screen (full
+  on the Today card (3 leading presets) and the detail screen (full
   set). See [`WATER_PRESETS.md`](WATER_PRESETS.md). The legacy fixed
   `WATER_QUICK_ADD_ML = [250, 500, 750]` constant is retained for reference but is
   no longer the source of the chips.
@@ -87,16 +86,13 @@ type WaterLog = {
 - **Delete** removes a single entry (trash icon per row).
 - **Reset today** is confirm-gated and only offered when today has intake; it
   clears the day and never touches other days. It is now **surfaced near the top**
-  of both surfaces so the user never has to scroll to find it:
+  so the user never has to scroll to find it:
   - **Detail screen** (`WaterTracker`): an "אפס את היום" action in the page header,
     right beside the title — visible without scrolling past today's entries.
-  - **Nutrition card** (`WaterCard`, not on Today): a small, quiet "אפס" button in the card
-    header (aria-label "אפס את שתיית המים של היום"), shown only when intake > 0 so
-    it never competes with the quick-add buttons.
-  - Both use the shared `ConfirmDialog` (RTL, danger tone) with the same wording —
+  - It uses the shared `ConfirmDialog` (RTL, danger tone) with the same wording —
     title "לאפס את שתיית המים של היום?", body "הפעולה תמחק את רישומי המים של היום
     בלבד. יעד המים והקיצורים יישארו ללא שינוי.", confirm "אפס", cancel "ביטול".
-  - Both call the same `resetWaterDay(today)` store action, which clears only
+  - It calls the `resetWaterDay(today)` store action, which clears only
     today's entries and **re-arms the goal celebration** (see
     [`WATER_GOAL_GLOBAL_CELEBRATION.md`](WATER_GOAL_GLOBAL_CELEBRATION.md)), so
     reaching the goal again later still celebrates. The water **goal**, **presets**
@@ -121,8 +117,6 @@ keeps a true brighter blue in dark mode so "water reads as water".
 ## UI / UX decisions
 
 - One reusable gauge across all sizes keeps the visual language consistent.
-- The same compact `WaterCard` serves Today and Nutrition (title prop only),
-  avoiding divergence and keeping Nutrition uncompacted.
 - Status copy is centralized (`water-copy.ts`) and calm/motivating, never
   childish or medical.
 - Quick-add chips use generous touch targets; the custom-add button uses the
@@ -154,5 +148,5 @@ The **reset UX** is covered by `e2e/water-reset.spec.ts` (`npm run test:e2e`):
 the header "אפס את היום" action shows when water is logged (and hides at 0); the
 confirmation dialog opens; cancel keeps entries; confirm clears today's water back
 to 0% and removes the amber/rose over-goal state; the goal and presets stay intact;
-the Nutrition card reset clears today's water; and the goal celebration still
+and the goal celebration still
 fires after a reset when re-crossing the goal.

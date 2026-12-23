@@ -8,6 +8,7 @@ in [`NUTRITION_SYSTEM_CONTRACT.md`](NUTRITION_SYSTEM_CONTRACT.md).
 | `lib/food-portions.ts` | Units, reading quantities, scaling (pure) |
 | `lib/foods.ts` | Catalog + personal foods, search, recents, known values (pure) |
 | `lib/diary.ts` | Diary day and steps as URLs |
+| `components/nutrition/DiaryMeals.tsx` | The day's entries by meal |
 | `components/nutrition/AddFoodView.tsx` | Chooses the step from the URL |
 | `components/nutrition/FoodPicker.tsx`, `FoodEntryForm.tsx`, `CustomFoodForm.tsx` | The steps |
 
@@ -34,6 +35,10 @@ the values once, for 100 g or for one portion. Either way they scale with the qu
   future date or an invalid one means today.
 - Editing keeps the entry's id, day and other fields, and never changes the food's saved
   values. Deleting a personal food leaves its diary entries.
+- Entries are grouped by meal; one with an unknown meal is listed under נשנוש.
+- Quick add logs an earlier entry again, to the meal of the hour, and stays on the list.
+  It and duplicating can be undone for a few seconds.
+- Entries of built-in foods show the food's current photo, not the stored path.
 - The protein-goal celebration is for today only.
 
 ## Storage

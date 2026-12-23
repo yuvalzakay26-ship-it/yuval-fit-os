@@ -30,8 +30,8 @@ export function TodayView() {
 
       <TodayNutritionCard />
       <TodayWorkoutCard />
-      <WaterCard title="מים" compact />
-      <SupplementsCard compact />
+      <WaterCard />
+      <SupplementsCard />
     </div>
   );
 }

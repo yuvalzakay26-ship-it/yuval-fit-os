@@ -707,7 +707,7 @@ export function WorkoutBuilder({
                   label={`אפשרויות לתרגיל ${exercise.nameHe}`}
                   actionLabel="הסרת תרגיל"
                   onAction={() => removeExercise(entry.exerciseId)}
-                  replace={
+                  first={
                     // With every set done there is nothing left to do elsewhere.
                     allDone
                       ? undefined

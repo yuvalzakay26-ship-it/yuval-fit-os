@@ -1,6 +1,6 @@
 # Food database
 
-248 built-in foods: names, categories and photos in `lib/food-library.ts`. 214 of them have
+250 built-in foods: names, categories and photos in `lib/food-library.ts`. 216 of them have
 kcal, protein, carbohydrates and fat per 100 g in `lib/food-nutrition.ts`. It all ships with
 the app (about 25 KB), so there are no requests and it works offline.
 
@@ -27,8 +27,9 @@ fdc.nal.usda.gov, public domain (CC0 1.0). Files used: SR Legacy (2018-04), Surv
 - USDA describes US products. Israeli packaged foods can differ, so the user can type the
   label's values instead.
 
-Judgement calls: "שיבולת שועל" is dry oats, since porridge is its own food, although its photo
-looks cooked. "גבינת קוטג׳" is the 4% record, the closest to 5%. "בטטה צלויה" is baked without oil.
+Judgement calls: `oats` is dry and has no photo, since the only plain photo (`carbs/oats.webp`)
+shows cooked oats and is used for `oatmeal`. Cottage cheese is named by the fat content of its
+record (4%, 2%, 1%); there are no records for the Israeli 3%, 5% and 9%. "בטטה צלויה" is baked without oil.
 
 ## Without values (34)
 

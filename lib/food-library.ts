@@ -32,10 +32,10 @@ export interface FoodLibraryItem {
 /** Hebrew labels for each category, used by the library UI. */
 export const FOOD_CATEGORY_LABELS: Record<FoodCategory, string> = {
   proteins: "חלבונים",
-  carbs: "פחמימות ותוספות",
+  carbs: "פחמימות",
   vegetables: "ירקות",
   fruits: "פירות",
-  fats: "שומנים ותוספות בריאות",
+  fats: "שומנים",
   salads: "סלטים",
   "israeli-food": "אוכל ישראלי",
   "full-meals": "ארוחות מלאות",
@@ -105,10 +105,11 @@ export const FOOD_LIBRARY: FoodLibraryItem[] = [
   },
   {
     id: "oatmeal",
-    nameHe: "דייסת שיבולת שועל",
+    nameHe: "דייסת שיבולת שועל מבושלת",
     nameEn: "Oatmeal",
     category: "breakfast",
-    imagePath: "/food/breakfast/oatmeal.webp",
+    // Plain, like its values. The other oatmeal photo has fruit; old entries still use it.
+    imagePath: "/food/carbs/oats.webp",
   },
   {
     id: "omelet",
@@ -258,8 +259,22 @@ export const FOOD_LIBRARY: FoodLibraryItem[] = [
   },
   {
     id: "cottage-cheese",
-    nameHe: "גבינת קוטג׳",
-    nameEn: "Cottage Cheese",
+    nameHe: "גבינת קוטג׳ 4%",
+    nameEn: "Cottage Cheese, 4% Fat",
+    category: "proteins",
+    imagePath: "/food/proteins/cottage-cheese.webp",
+  },
+  {
+    id: "cottage-cheese-2",
+    nameHe: "גבינת קוטג׳ 2%",
+    nameEn: "Cottage Cheese, 2% Fat",
+    category: "proteins",
+    imagePath: "/food/proteins/cottage-cheese.webp",
+  },
+  {
+    id: "cottage-cheese-1",
+    nameHe: "גבינת קוטג׳ 1%",
+    nameEn: "Cottage Cheese, 1% Fat",
     category: "proteins",
     imagePath: "/food/proteins/cottage-cheese.webp",
   },
@@ -389,10 +404,9 @@ export const FOOD_LIBRARY: FoodLibraryItem[] = [
   },
   {
     id: "oats",
-    nameHe: "שיבולת שועל",
-    nameEn: "Oats",
+    nameHe: "שיבולת שועל יבשה",
+    nameEn: "Dry Oats",
     category: "carbs",
-    imagePath: "/food/carbs/oats.webp",
   },
   {
     id: "pasta",

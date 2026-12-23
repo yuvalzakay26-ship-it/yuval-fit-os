@@ -1,5 +1,8 @@
 # Nutrition Photo Assist — Photo-First Logging (Phase 3.xx)
 
+> **Since 2026-12-23** the inactive card (`PhotoScanCardDisabled`, "בקרוב") is gone: without
+> AI configured, `/nutrition` shows nothing about this feature. Mentions of it below are history.
+
 Photo-first nutrition logging. The user photographs a meal, the server returns an
 **editable draft**, the user reviews/edits, and only on confirmation is the entry
 written to the **existing** nutrition journal.

@@ -25,7 +25,7 @@ export function ProteinCalculator({
   defaultOpen = true,
   showArticleLink = false,
 }: {
-  /** Collapsed-with-CTA mode for busy screens like Nutrition. */
+  /** Collapsed-with-CTA mode for busy screens like Settings. */
   defaultOpen?: boolean;
   /** Adds a contextual link to the protein article in the Knowledge Center. */
   showArticleLink?: boolean;
@@ -149,7 +149,11 @@ export function ProteinCalculator({
             </p>
             <p className="mt-1.5 text-[11px] text-faint">היעד הוא טווח, לא מבחן 🙂</p>
           </div>
-          <Button onClick={saveGoal} className="w-full" size="md">
+          <Button
+            onClick={saveGoal}
+            className="nutrition-gradient w-full shadow-glow-nutrition"
+            size="md"
+          >
             {justSaved ? (
               <>
                 <CheckIcon className="h-[18px] w-[18px]" /> נשמר! היעד היומי עודכן

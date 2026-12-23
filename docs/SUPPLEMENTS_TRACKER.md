@@ -16,14 +16,13 @@ backend, auth, database, sync, AI, or external APIs. Hebrew RTL, light + dark.
 - **A violet completion ring** reusing the shared `ProgressRing` (now accepting
   custom gradient colours + a unique gradient id).
 - **Calm safety copy** on the full screen and the add/edit form.
-- **Integration points** on Today, Nutrition, Settings, and Progress.
+- **Integration points** on Today, Settings, and Progress.
 
 ## Where supplements appear
 
 | Surface | What's shown | Component |
 | --- | --- | --- |
 | **Today** (`/`) | "תוספים" section: compact card with completion ring, "X מתוך Y סומנו", first few items + toggles, or an add prompt when empty | `components/supplements/SupplementsCard.tsx` |
-| **Nutrition** (`/nutrition`) | Same compact card under a "תוספים" section | `components/supplements/SupplementsCard.tsx` |
 | **Supplements screen** (`/nutrition/supplements`) | Full screen: safety note, today's hero ring, active list with toggles + edit, archived list with reactivate, empty state | `components/supplements/SupplementsTracker.tsx` |
 | **Add / edit** (`/nutrition/supplements/add`, `?id=` to edit) | Name, category, free-text dosage/note, timing, active toggle, delete | `components/supplements/SupplementForm.tsx` |
 | **Settings** (`/settings`) | "נתוני תוספים" — confirm-gated "אפס תוספים" + "אפס יומן תוספים" (shown only when data exists) | `components/settings/SettingsView.tsx` |

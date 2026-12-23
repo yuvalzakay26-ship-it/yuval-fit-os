@@ -14,6 +14,7 @@ import { foodReference, referenceUrl } from "@/lib/food-reference";
 import {
   basisFromText,
   FOOD_UNITS,
+  formatOneDecimal,
   formatQuantity,
   missingWeights,
   parseDecimal,
@@ -22,7 +23,7 @@ import {
   type FoodUnit,
   type UnitGrams,
 } from "@/lib/food-portions";
-import { MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
+import { logImagePath, MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
 import { guessMealType } from "@/lib/nutrition-photo";
 import { cn, createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -41,7 +42,6 @@ const QUICK: Record<"gram" | "portion", number[]> = {
 };
 
 const basisLabel = (basis: Basis) => basis.text || formatQuantity(basis.amount, basis.unit);
-const shown = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 
 /** Quantity → preview → save, for a new diary entry or an existing one. */
 export function FoodEntryForm({
@@ -66,6 +66,7 @@ export function FoodEntryForm({
   onSaved: () => void;
 }) {
   const favorites = useFavoriteFoods();
+  const imagePath = food?.imagePath ?? (log && logImagePath(log));
   // Values belong to one quantity. An entry without values keeps its own quantity.
   const [basis, setBasis] = useState<Basis>(() =>
     known ? known.basis : editing && log ? basisFromText(log.quantityText) : HUNDRED_GRAMS,
@@ -143,9 +144,7 @@ export function FoodEntryForm({
       ...macros,
       ...(calories !== undefined ? { calories } : {}),
       ...(referenceId !== undefined ? { referenceId } : {}),
-      ...(!editing && (food?.imagePath ?? log?.imagePath)
-        ? { imagePath: food?.imagePath ?? log?.imagePath }
-        : {}),
+      ...(!editing && imagePath ? { imagePath } : {}),
       ...(!editing && (food?.category ?? log?.category)
         ? { category: food?.category ?? log?.category }
         : {}),
@@ -202,7 +201,7 @@ export function FoodEntryForm({
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="flex items-center gap-3">
         <FoodImage
-          imagePath={food?.imagePath ?? log?.imagePath}
+          imagePath={imagePath}
           alt=""
           category={(food?.category ?? (log?.category || "other")) as FoodCategory}
           label=""
@@ -298,7 +297,7 @@ export function FoodEntryForm({
           {macros.map(({ label, value }) => (
             <div key={label}>
               <p className="text-[17px] font-bold leading-none text-foreground">
-                {value === undefined ? "—" : `${shown(value)} ג׳`}
+                {value === undefined ? "—" : `${formatOneDecimal(value)} ג׳`}
               </p>
               <p className="mt-1.5 text-[11.5px] text-muted">{label}</p>
             </div>
@@ -417,7 +416,7 @@ export function FoodEntryForm({
         ))}
       </div>
 
-      <Button type="submit" size="lg" disabled={!canSave} className="w-full">
+      <Button type="submit" size="lg" disabled={!canSave} className="nutrition-gradient w-full shadow-glow-nutrition">
         {editing ? "שמירת שינויים" : "שמירה ליומן"}
       </Button>
     </form>

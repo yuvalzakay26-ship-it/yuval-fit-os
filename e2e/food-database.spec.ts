@@ -12,7 +12,7 @@ const SAVED = "yfos:saved-food-values:v1";
 test("the dataset is complete, plausible and matches its map", () => {
   const ids = FOOD_LIBRARY.map((f) => f.id);
   expect(new Set(ids).size).toBe(ids.length);
-  expect(ids.length).toBe(248);
+  expect(ids.length).toBe(250);
   expect(Object.keys(FOOD_NUTRITION).sort()).toEqual(Object.keys(usdaMap).sort());
   expect(Object.keys(FOOD_NUTRITION).filter((id) => !ids.includes(id))).toEqual([]);
   expect(ids.length - Object.keys(FOOD_NUTRITION).length).toBe(34);
@@ -65,8 +65,8 @@ test("reference values, then a product label, then back", async ({ page }) => {
   await page.getByLabel("חיפוש במאגר האוכל").fill("אורז לבן");
   const results = page.getByTestId("food-results").getByRole("listitem");
   await expect(results).toHaveCount(2);
-  await expect(results.nth(0)).toContainText("130 קל׳ · 100 גרם · אחרי בישול");
-  await expect(results.nth(1)).toContainText("365 קל׳ · 100 גרם · לפני בישול");
+  await expect(results.nth(0)).toContainText("130 קל׳ · 2.7 ג׳ חלבון · 100 גרםאחרי בישול");
+  await expect(results.nth(1)).toContainText("365 קל׳ · 7.1 ג׳ חלבון · 100 גרםלפני בישול");
   await results.nth(0).getByRole("button").first().click();
 
   const preview = page.getByTestId("food-preview");

@@ -88,6 +88,15 @@ export function findFood(id: string | undefined, customFoods: CustomFood[]): Foo
   return custom ? customFood(custom) : LIBRARY.get(id);
 }
 
+/** The food's current photo, so a corrected one also shows on earlier entries. */
+export function logImagePath(log: FoodLog): string | undefined {
+  const food = log.sourceFoodId ? LIBRARY.get(log.sourceFoodId) : undefined;
+  return food ? food.imagePath : log.imagePath;
+}
+
+/** Phones type קוטג' or קוטג׳; both should match. */
+export const normalizeSearch = (text: string) => text.toLowerCase().replace(/['"׳״’”]/g, "");
+
 /** Personal foods first, then the library in its own order. */
 export function searchFoods(
   query: string,
@@ -95,8 +104,8 @@ export function searchFoods(
   customFoods: CustomFood[],
   isFavorite: (id: string) => boolean,
 ): Food[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = (text: string) => words.every((word) => text.toLowerCase().includes(word));
+  const words = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
+  const matches = (text: string) => words.every((word) => normalizeSearch(text).includes(word));
   const custom =
     filter === "all" || filter === "custom" || filter === "favorites"
       ? customFoods.filter((f) => matches(f.name)).map(customFood)

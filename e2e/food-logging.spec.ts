@@ -116,6 +116,96 @@ const read = (page: Page, key: string) =>
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 
+/** Every entry has one actions button. */
+const diaryEntries = (page: Page) => page.getByRole("button", { name: /^פעולות — / });
+
+test("the diary groups by meal; entries are duplicated, undone and deleted", async ({ page }) => {
+  await open(page, "/nutrition", {
+    "yfos:settings": { proteinGoal: 140, calorieGoal: 2200 },
+    [LOGS]: [
+      log("a", { imagePath: "/food/proteins/grilled-chicken-breast.webp", sourceFoodId: "grilled-chicken-breast" }),
+      RECIPE_LOG,
+      // A restored entry with an unknown meal must still be listed.
+      log("odd", { mealType: "brunch" as FoodLog["mealType"], foodName: "מרק" }),
+    ],
+  });
+  const meal = (name: string) => page.getByRole("region", { name });
+  await expect(meal("ארוחת בוקר")).toContainText("פנקייק פרו");
+  await expect(meal("ארוחת צהריים")).toContainText("עוף200 גרם · 62 ג׳ חלבון");
+  await expect(meal("נשנוש")).toContainText("מרק");
+  await expect(meal("ארוחת ערב")).toHaveCount(0);
+
+  const summary = page.getByTestId("macro-summary");
+  await expect(summary).toContainText("1,060 מתוך 2,200 קלוריות");
+  await expect(summary).toContainText("164 מתוך 140 ג׳");
+  await expect(summary.getByText("חלבון")).toHaveCount(1);
+  // Trackers that live on Today, the calculator, and the unavailable photo card.
+  await expect(page.getByRole("link", { name: /פתח מעקב/ })).toHaveCount(0);
+  await expect(page.getByText("חשב יעד חלבון")).toHaveCount(0);
+
+  await button(page, "פעולות — עוף").click();
+  await page.getByRole("menuitem", { name: "שכפול" }).click();
+  await expect(diaryEntries(page)).toHaveCount(4);
+  await button(page, "ביטול").click();
+  await expect(diaryEntries(page)).toHaveCount(3);
+  await button(page, "פעולות — מרק").click();
+  await page.getByRole("menuitem", { name: "מחיקה" }).click();
+  await expect(diaryEntries(page)).toHaveCount(2);
+  expect((await read(page, LOGS)).map((l: FoodLog) => l.id)).toEqual(["a", "r1"]);
+});
+
+test("search stays in reach, filters combine, and quick adding can be undone", async ({ page }) => {
+  const recents = [
+    log("a", { date: "2026-12-21", foodName: "מרק" }),
+    log("b", { date: "2026-12-20", foodName: "סלט" }),
+  ];
+  await open(page, "/nutrition/add", { [LOGS]: recents });
+  const rows = page.getByTestId("recent-foods").getByRole("listitem");
+  await button(page, "הוספה מהירה — סלט").click();
+  // The order doesn't change under the finger.
+  await expect(rows.first()).toContainText("מרק");
+  expect(await read(page, LOGS)).toHaveLength(3);
+  await button(page, "ביטול").click();
+  expect(await read(page, LOGS)).toEqual(recents);
+
+  await page.evaluate(() => window.scrollTo({ top: 3000, behavior: "instant" }));
+  const search = page.getByLabel("חיפוש במאגר האוכל");
+  await expect(search).toBeInViewport({ ratio: 1 });
+  const header = (await page.locator("header").first().boundingBox())!;
+  expect((await search.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+
+  await button(page, "מוצרי חלב").click();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(button(page, "מאגר")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "הכל").click();
+
+  // A straight apostrophe finds the Hebrew geresh.
+  await search.fill("קוטג'");
+  const results = page.getByTestId("food-results").getByRole("listitem");
+  await expect(results.filter({ hasText: "חסרים ערכים" })).toHaveCount(1);
+  for (const [name, values] of [
+    ["4%", "98 קל׳ · 11.1 ג׳ חלבון · 100 גרם"],
+    ["2%", "81 קל׳ · 10.4 ג׳ חלבון · 100 גרם"],
+    ["1%", "72 קל׳ · 12.4 ג׳ חלבון · 100 גרם"],
+  ]) {
+    await expect(results.filter({ hasText: `קוטג׳ ${name}` })).toContainText(values);
+  }
+  await search.fill("שיבולת שועל");
+  await expect(results.filter({ hasText: "יבשה" })).toContainText("379 קל׳ · 13.2 ג׳ חלבון · 100 גרםלפני בישול");
+  await expect(results.filter({ hasText: "מבושלת" })).toContainText("71 קל׳ · 2.5 ג׳ חלבון · 100 גרםבמים, בלי תוספות");
+});
+
+test("the protein calculator is in Settings", async ({ page }) => {
+  await open(page, "/more");
+  await page.getByRole("link", { name: /מחשבון חלבון/ }).click();
+  await expect(page).toHaveURL(/\/settings#protein-calculator$/);
+  await button(page, /חשב יעד חלבון/).click();
+  await page.getByLabel("משקל גוף (ק״ג)").fill("80");
+  await button(page, /^שמור \d+ גרם כיעד יומי$/).click();
+  const { proteinGoal } = await read(page, "yfos:settings");
+  await expect(page.locator("#protein-goal")).toHaveValue(String(proteinGoal));
+});
+
 test("search, enter values once, preview, save; next time only the quantity", async ({ page }) => {
   await open(page, "/");
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
@@ -132,8 +222,8 @@ test("search, enter values once, preview, save; next time only the quantity", as
   await button(page, "שמירה ליומן").click();
 
   await expect(page).toHaveURL(/\/nutrition$/);
-  await expect(page.getByRole("heading", { name: "יומן האוכל של היום · 1" })).toBeVisible();
-  await expect(page.getByText("קלוריות היום").locator("..")).toContainText("300");
+  await expect(diaryEntries(page)).toHaveCount(1);
+  await expect(page.getByTestId("macro-summary")).toContainText("300 מתוך");
   const [saved] = await read(page, LOGS);
   expect(saved).toMatchObject({
     date: "2026-12-23",
@@ -155,7 +245,7 @@ test("search, enter values once, preview, save; next time only the quantity", as
   await page.getByLabel("כמה גרם יש בפרוסה?").fill("40");
   await expect(preview).toContainText("60");
   await button(page, "שמירה ליומן").click();
-  await expect(page.getByText("קלוריות היום").locator("..")).toContainText("360");
+  await expect(page.getByTestId("macro-summary")).toContainText("360 מתוך");
   expect((await read(page, SAVED)).shakshuka.unitGrams).toEqual({ slice: 40 });
 });
 
@@ -167,19 +257,22 @@ test("the selected day is kept, and entries are edited in place", async ({ page 
   await expect(page.getByText("פנקייק פרו")).toBeVisible();
   await button(page, "היום הקודם").click();
   await expect(page.getByText("אתמול")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "יומן האוכל · 1" })).toBeVisible();
+  await expect(diaryEntries(page)).toHaveCount(1);
 
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
   await expect(page.getByTestId("diary-date")).toContainText("22 בדצמבר");
   await button(page, "הוספה מהירה — פנקייק פרו").click();
+  // Added to the meal of the hour, and the list stays open for more.
+  await expect(page.getByRole("status")).toContainText("פנקייק פרו נוסף לארוחת צהריים");
+  await button(page, "חזרה").click();
   await expect(page).toHaveURL(/\/nutrition\?date=2026-12-22$/);
-  await expect(page.getByRole("heading", { name: "יומן האוכל · 2" })).toBeVisible();
+  await expect(diaryEntries(page)).toHaveCount(2);
 
   await page.getByRole("link", { name: "עריכה — עוף" }).click();
   await page.getByLabel("כמות", { exact: true }).fill("100");
   await button(page, "ארוחת ערב").click();
   await button(page, "שמירת שינויים").click();
-  await expect(page.getByText("קלוריות", { exact: true }).locator("..")).toContainText("565");
+  await expect(page.getByTestId("macro-summary")).toContainText("565 מתוך");
   let logs: FoodLog[] = await read(page, LOGS);
   expect(logs).toHaveLength(3);
   expect(logs.find((l) => l.id === "y1")).toEqual(
@@ -213,7 +306,7 @@ test("personal foods, favorites, Back, and backup", async ({ page }) => {
   // Back keeps the search, and the food is now in the database.
   await button(page, "חזרה").click();
   await expect(page.getByLabel("חיפוש במאגר האוכל")).toHaveValue("לחם של סבתא");
-  await expect(page.getByTestId("food-results")).toContainText("90 קל׳ · 1 פרוסה");
+  await expect(page.getByTestId("food-results")).toContainText("90 קל׳ · 0 ג׳ חלבון · 1 פרוסה");
   await page.getByLabel("חיפוש במאגר האוכל").fill("");
   await button(page, "מועדפים").click();
   await expect(page.getByTestId("food-results").getByRole("listitem")).toHaveCount(1);
