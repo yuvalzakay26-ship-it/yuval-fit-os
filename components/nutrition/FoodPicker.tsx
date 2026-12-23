@@ -34,7 +34,7 @@ import {
 import { repeatFoodLog, suggestMeal } from "@/lib/nutrition-reuse";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/Field";
-import { PlusIcon, StarIcon } from "@/components/ui/icons";
+import { BarcodeIcon, PlusIcon, StarIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/useToast";
 import { FoodImage } from "./FoodImage";
 import { MEAL_TYPE_LABELS } from "./nutrition-labels";
@@ -337,14 +337,24 @@ export function FoodPicker({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => onStep({ create: search })}
-        className="tap flex h-11 max-w-full items-center gap-1.5 text-[13.5px] font-semibold text-[color:var(--accent-nutrition)]"
-      >
-        <PlusIcon className="h-4 w-4 shrink-0" />
-        <span className="truncate">{search ? `מאכל חדש: ${search}` : "מאכל חדש"}</span>
-      </button>
+      <div className="flex items-center justify-between gap-4 text-[13.5px] font-semibold text-[color:var(--accent-nutrition)]">
+        <button
+          type="button"
+          onClick={() => onStep({ create: search })}
+          className="tap flex h-11 min-w-0 items-center gap-1.5"
+        >
+          <PlusIcon className="h-4 w-4 shrink-0" />
+          <span className="truncate">{search ? `מאכל חדש: ${search}` : "מאכל חדש"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onStep({ scan: "" })}
+          className="tap flex h-11 shrink-0 items-center gap-1.5"
+        >
+          <BarcodeIcon className="h-[18px] w-[18px]" />
+          סריקת ברקוד
+        </button>
+      </div>
 
       {shownRecents.length > 0 && (
         <section data-testid="recent-foods">

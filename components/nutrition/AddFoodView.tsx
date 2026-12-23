@@ -8,6 +8,7 @@ import { useCustomFoods, useFoodLogs, useSavedFoodValues } from "@/lib/fitness-s
 import { findFood, recentFoods, valuesOfFood, valuesOfLog, type FoodFilter } from "@/lib/foods";
 import { formatHebrewDate, todayISO } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
+import { BarcodeScanner } from "./BarcodeScanner";
 import { CustomFoodForm } from "./CustomFoodForm";
 import { FoodEntryForm } from "./FoodEntryForm";
 import { FoodPicker } from "./FoodPicker";
@@ -56,9 +57,10 @@ export function AddFoodView() {
   const foodValues = food ? valuesOfFood(food, saved, customFoods, logs) : null;
   const ownValues = edited ? valuesOfLog(edited) : null;
 
-  const picking = !edited && create === null && !editFood && !food && !source;
+  const scanning = params.get("scan") !== null;
+  const picking = !scanning && !edited && create === null && !editFood && !food && !source;
   const back = () => {
-    if (picking || edited) toDiary();
+    if (picking || (edited && !scanning)) toDiary();
     else if (window.history.state?.[STEP]) window.history.back();
     else replace();
   };
@@ -97,6 +99,8 @@ export function AddFoodView() {
           onFilter={setFilter}
           onStep={go}
         />
+      ) : scanning ? (
+        <BarcodeScanner />
       ) : edited ? (
         <FoodEntryForm
           key={edited.id}

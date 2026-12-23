@@ -353,6 +353,9 @@ export const SearchIcon = (p: IconProps) =>
 
 // Camera — the photo-first "סרוק צלחת" affordance. A body with a lens and a
 // small top viewfinder bump; reads as "take a photo", never as video/scan-laser.
+export const BarcodeIcon = (p: IconProps) =>
+  base(<path d="M4 5.5v13M7.5 5.5v13M11 5.5v13M13.5 5.5v13M17 5.5v13M20 5.5v13" />, p);
+
 export const CameraIcon = (p: IconProps) =>
   base(
     <>
