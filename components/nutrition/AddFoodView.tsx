@@ -3,15 +3,17 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useIsClient } from "@/lib/active-workout-draft";
+import { parseBarcode } from "@/lib/barcode";
 import { addFoodHref, diaryDate, diaryHref, type AddFoodStep } from "@/lib/diary";
 import { useCustomFoods, useFoodLogs, useSavedFoodValues } from "@/lib/fitness-store";
-import { findFood, recentFoods, valuesOfFood, valuesOfLog, type FoodFilter } from "@/lib/foods";
+import { findFood, productId, recentFoods, valuesOfFood, valuesOfLog, type FoodFilter } from "@/lib/foods";
 import { formatHebrewDate, todayISO } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { CustomFoodForm } from "./CustomFoodForm";
 import { FoodEntryForm } from "./FoodEntryForm";
 import { FoodPicker } from "./FoodPicker";
+import { ProductLookup } from "./ProductLookup";
 
 /** Marks history entries made here, so the in-page back button can use them. */
 const STEP = "yfosFoodStep";
@@ -51,13 +53,17 @@ export function AddFoodView() {
   const create = params.get("create");
   const editFood = customFoods.find((f) => f.id === params.get("editFood"));
   const edited = editId ? logs.find((l) => l.id === editId) : undefined;
-  const food = findFood(params.get("foodId") ?? edited?.sourceFoodId, customFoods);
+  // A saved product opens like any other food, without a lookup.
+  const scan = params.get("scan");
+  const barcode = scan ? parseBarcode(scan) : null;
+  const scanned = barcode ? findFood(productId(barcode), customFoods) : undefined;
+  const food = scanned ?? findFood(params.get("foodId") ?? edited?.sourceFoodId, customFoods);
   const source = logs.find((l) => l.id === params.get("log"));
 
   const foodValues = food ? valuesOfFood(food, saved, customFoods, logs) : null;
   const ownValues = edited ? valuesOfLog(edited) : null;
 
-  const scanning = params.get("scan") !== null;
+  const scanning = scan !== null && !scanned;
   const picking = !scanning && !edited && create === null && !editFood && !food && !source;
   const back = () => {
     if (picking || (edited && !scanning)) toDiary();
@@ -100,7 +106,17 @@ export function AddFoodView() {
           onStep={go}
         />
       ) : scanning ? (
-        <BarcodeScanner />
+        barcode ? (
+          <ProductLookup
+            key={barcode}
+            barcode={barcode}
+            onSaved={(id) => replace({ foodId: id })}
+            onRescan={() => replace({ scan: "" })}
+            onManual={() => replace({ create: "" })}
+          />
+        ) : (
+          <BarcodeScanner onBarcode={(code) => replace({ scan: code })} />
+        )
       ) : edited ? (
         <FoodEntryForm
           key={edited.id}

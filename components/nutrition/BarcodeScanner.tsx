@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { createDetector, parseBarcode } from "@/lib/barcode";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Field";
 import { BarcodeIcon } from "@/components/ui/icons";
 
@@ -29,13 +28,12 @@ interface Session {
   ended: boolean;
 }
 
-/** Proof of concept: reads a barcode and shows it. Nothing is looked up, saved or sent. */
-export function BarcodeScanner() {
+/** Reads a product barcode with the camera, or as typed. Images never leave the device. */
+export function BarcodeScanner({ onBarcode }: { onBarcode: (barcode: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const session = useRef<Session | null>(null);
   const [status, setStatus] = useState<"idle" | "starting" | "scanning">("idle");
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ code: string; scanned: boolean } | null>(null);
   const [typed, setTyped] = useState("");
   const [typedError, setTypedError] = useState("");
 
@@ -76,7 +74,6 @@ export function BarcodeScanner() {
     session.current = current;
     setStatus("starting");
     setError("");
-    setResult(null);
 
     const detector = await createDetector();
     if (current.ended) return;
@@ -116,7 +113,7 @@ export function BarcodeScanner() {
         const code = found.map((b) => parseBarcode(b.rawValue)).find((c) => c !== null);
         if (code) {
           finish();
-          setResult({ code, scanned: true });
+          onBarcode(code);
           return;
         }
       } catch {
@@ -136,8 +133,7 @@ export function BarcodeScanner() {
       return;
     }
     finish();
-    setTypedError("");
-    setResult({ code, scanned: false });
+    onBarcode(code);
   };
 
   const active = status !== "idle";
@@ -172,20 +168,6 @@ export function BarcodeScanner() {
         </Button>
       </div>
 
-      {result && (
-        <Card data-testid="barcode-result" role="status" className="text-center">
-          <p className="text-[12.5px] font-semibold text-muted">
-            {result.scanned ? "הברקוד שנסרק" : "הברקוד שהוקלד"}
-          </p>
-          <p
-            dir="ltr"
-            className="mt-1 select-all text-[28px] font-extrabold tabular-nums tracking-wide text-foreground"
-          >
-            {result.code}
-          </p>
-        </Card>
-      )}
-
       {error && (
         <p role="alert" className="rounded-xl bg-surface-2 px-4 py-3 text-[13px] text-foreground">
           {error}
@@ -195,7 +177,7 @@ export function BarcodeScanner() {
       {!active && (
         <Button size="lg" className="w-full" onClick={start}>
           <BarcodeIcon className="h-5 w-5" />
-          {result ? "סריקה נוספת" : "הפעלת מצלמה"}
+          הפעלת מצלמה
         </Button>
       )}
 
@@ -231,7 +213,8 @@ export function BarcodeScanner() {
       </form>
 
       <p className="text-[12px] text-muted">
-        גרסת ניסיון: המספר רק מוצג. דבר לא נשמר, והתמונה לא נשלחת.
+        מוצר ששמרת נפתח מיד, גם בלי אינטרנט. מוצר חדש מחופש ב־Open Food Facts לפי מספר הברקוד
+        בלבד. התמונה לא נשלחת.
       </p>
     </div>
   );

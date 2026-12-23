@@ -25,7 +25,7 @@ import {
 } from "./fitness-types";
 import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
-import { sanitizeCustomFoods } from "./foods";
+import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { muscleGroupsForExercises } from "./seed-exercises";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
 import { createId } from "./utils";
@@ -42,6 +42,7 @@ const KEYS = {
   savedFoodValues: "yfos:saved-food-values:v1",
   favoriteFoods: "yfos:favorite-foods:v1",
   customFoods: "yfos:custom-foods:v1",
+  barcodeProducts: "yfos:barcode-products:v1",
   waterLogs: "yfos:water-logs:v1",
   supplements: "yfos:supplements:v1",
   supplementLogs: "yfos:supplement-logs:v1",
@@ -323,24 +324,33 @@ export function clearSavedFoodValues(): void {
 
 /* --------------------------- Personal foods -------------------------- */
 
+// Foods saved from a barcode have their own key: their data may come from Open Food Facts,
+// whose licence is easier to respect when it isn't mixed with anything else.
+
+const getPersonalFoods = () => sanitizeCustomFoods(readJSON<unknown>(KEYS.customFoods, null));
+const getProducts = () => sanitizeProducts(readJSON<unknown>(KEYS.barcodeProducts, null));
+
+/** Personal foods, then products with a barcode. */
 export function getCustomFoods(): CustomFood[] {
-  return sanitizeCustomFoods(readJSON<unknown>(KEYS.customFoods, null));
+  return [...getPersonalFoods(), ...getProducts()];
 }
 
 /** Add or replace, newest first. Returns whether it was stored. */
 export function saveCustomFood(food: CustomFood): boolean {
-  const foods = getCustomFoods();
+  const foods = food.product ? getProducts() : getPersonalFoods();
   const index = foods.findIndex((f) => f.id === food.id);
   if (index >= 0) foods[index] = food;
   else foods.unshift(food);
-  return writeJSON(KEYS.customFoods, foods);
+  return writeJSON(food.product ? KEYS.barcodeProducts : KEYS.customFoods, foods);
 }
 
 /** Diary entries hold their own name and values, so they are not affected. */
 export function deleteCustomFood(id: string): void {
+  const products = getProducts();
+  const isProduct = products.some((f) => f.id === id);
   writeJSON(
-    KEYS.customFoods,
-    getCustomFoods().filter((f) => f.id !== id),
+    isProduct ? KEYS.barcodeProducts : KEYS.customFoods,
+    (isProduct ? products : getPersonalFoods()).filter((f) => f.id !== id),
   );
   const favorites = getFavoriteFoods();
   if (id in favorites) toggleFavoriteFood(id);

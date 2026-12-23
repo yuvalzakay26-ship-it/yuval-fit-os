@@ -36,7 +36,8 @@ new feature must map onto one of them or it does not belong here.
 - **Values are either USDA reference values or the user's own**, and the app says which.
   Reference values come only from a mapped source record ([`FOOD_DATABASE.md`](FOOD_DATABASE.md));
   foods without a clear match have none, and the user enters them once. The user's values
-  always win. Values are never inferred from a name or a picture.
+  always win. Products added by barcode come from Open Food Facts or the label, are confirmed
+  by the user, and are stored apart ([`BARCODE_SCAN.md`](BARCODE_SCAN.md)). Values are never inferred from a name or a picture.
 
 ### 3. Nutrition Value Extractor — extraction only, user confirms before save
 

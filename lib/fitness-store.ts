@@ -431,8 +431,10 @@ export function clearAllFoodValues(): void {
 /** Add or change a personal food. False when it could not be stored. */
 export function saveCustomFood(food: Omit<CustomFood, "createdAt">): boolean {
   const before = storage.getCustomFoods().find((f) => f.id === food.id);
+  const product = food.product ?? before?.product;
   const saved = storage.saveCustomFood({
     ...food,
+    ...(product ? { product } : {}),
     createdAt: before?.createdAt ?? new Date().toISOString(),
   });
   customFoodsCache = null;

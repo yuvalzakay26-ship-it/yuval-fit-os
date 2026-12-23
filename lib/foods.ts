@@ -1,7 +1,8 @@
 // The food database as the diary uses it: the built-in library plus personal foods, and
 // the values known for each. Pure functions. See docs/FOOD_LOGGING.md.
 
-import type { CustomFood, FoodLog, SavedFoodValue } from "./fitness-types";
+import { parseBarcode } from "./barcode";
+import type { CustomFood, FoodLog, ProductInfo, SavedFoodValue } from "./fitness-types";
 import { filterFoods, FOOD_LIBRARY, type FoodCategory } from "./food-library";
 import { foodReference } from "./food-reference";
 import {
@@ -21,6 +22,7 @@ export interface Food {
   category: FoodCategory;
   imagePath?: string;
   custom: boolean;
+  product?: ProductInfo;
 }
 
 export type FoodFilter = FoodCategory | "all" | "recent" | "favorites" | "custom";
@@ -68,6 +70,34 @@ export function sanitizeCustomFoods(value: unknown): CustomFood[] {
   });
 }
 
+const PRODUCT_ID = "barcode-";
+/** One saved product per barcode. */
+export const productId = (barcode: string) => PRODUCT_ID + barcode;
+
+/** Stored or restored foods with a barcode. */
+export function sanitizeProducts(value: unknown): CustomFood[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  return value.flatMap((raw): CustomFood[] => {
+    const [food] = sanitizeCustomFoods([raw]);
+    const info: unknown = isRecord(raw) ? raw.product : null;
+    if (!food || !isRecord(info) || typeof info.barcode !== "string") return [];
+    const barcode = parseBarcode(info.barcode);
+    if (!barcode || food.id !== productId(barcode) || seen.has(food.id)) return [];
+    seen.add(food.id);
+    return [
+      {
+        ...food,
+        product: {
+          barcode,
+          source: info.source === "openfoodfacts" ? "openfoodfacts" : "user",
+          ...(info.corrected === true ? { corrected: true } : {}),
+        },
+      },
+    ];
+  });
+}
+
 const LIBRARY = new Map<string, Food>(
   FOOD_LIBRARY.map(({ id, nameHe, category, imagePath }) => [
     id,
@@ -75,11 +105,12 @@ const LIBRARY = new Map<string, Food>(
   ]),
 );
 
-const customFood = ({ id, name }: CustomFood): Food => ({
+const customFood = ({ id, name, product }: CustomFood): Food => ({
   id,
   name,
   category: "other",
   custom: true,
+  ...(product ? { product } : {}),
 });
 
 export function findFood(id: string | undefined, customFoods: CustomFood[]): Food | undefined {
@@ -150,14 +181,17 @@ type Stored = NutritionValues & {
   referenceId?: number;
 };
 
-/** Null when everything is empty: no values were entered. */
-function known(stored: Stored): KnownValues | null {
+/**
+ * Null when everything is empty: no values were entered. A product's values were all
+ * confirmed, so its zeros are real (water, diet drinks).
+ */
+function known(stored: Stored, confirmed = false): KnownValues | null {
   const { quantity, unitGrams, referenceId, calories, protein, carbs, fat } = stored;
-  if (!referenceId && !calories && protein + carbs + fat === 0) return null;
+  if (!confirmed && !referenceId && !calories && protein + carbs + fat === 0) return null;
   return {
     // Older saved values stored calories that weren't entered as 0.
     values: {
-      ...(calories || (referenceId && calories === 0) ? { calories } : {}),
+      ...(calories || ((confirmed || referenceId) && calories === 0) ? { calories } : {}),
       protein,
       carbs,
       fat,
@@ -170,7 +204,10 @@ function known(stored: Stored): KnownValues | null {
 
 /** The values of a diary entry, for the quantity it was logged with. */
 export function valuesOfLog(log: FoodLog): KnownValues | null {
-  return known({ ...log, quantity: log.quantityText });
+  return known(
+    { ...log, quantity: log.quantityText },
+    log.sourceFoodId?.startsWith(PRODUCT_ID) && log.calories !== undefined,
+  );
 }
 
 /** The reference values of a built-in food, or null when it has no reliable source. */
@@ -194,7 +231,7 @@ export function valuesOfFood(
   logs: FoodLog[],
 ): KnownValues | null {
   const stored = food.custom ? customFoods.find((f) => f.id === food.id) : saved[food.id];
-  const values = stored && known(stored);
+  const values = stored && known(stored, food.product !== undefined);
   // Saved together with portion weights only: the values themselves are still the reference's.
   if (values?.referenceId) return valuesOfReference(food.id, values.unitGrams) ?? values;
   if (values) return values;

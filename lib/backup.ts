@@ -25,7 +25,7 @@ import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
-import { sanitizeCustomFoods } from "./foods";
+import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { toISODate } from "./utils";
 import { sanitizeWeeklyPlan } from "./weekly-plan";
 
@@ -87,6 +87,11 @@ export const BACKUP_MODULES: BackupModule[] = [
     label: "מאכלים מועדפים",
   },
   { field: "customFoods", storageKey: STORAGE_KEYS.customFoods, label: "מאכלים אישיים" },
+  {
+    field: "barcodeProducts",
+    storageKey: STORAGE_KEYS.barcodeProducts,
+    label: "מוצרים עם ברקוד",
+  },
   { field: "waterLogs", storageKey: STORAGE_KEYS.waterLogs, label: "יומני מים" },
   { field: "supplements", storageKey: STORAGE_KEYS.supplements, label: "תוספים" },
   {
@@ -280,6 +285,7 @@ export interface BackupPreview {
   weeklyPlanIncluded: boolean;
   customExercises: number;
   customFoods: number;
+  barcodeProducts: number;
   exerciseNotes: number;
   /** True when no module carries any user data — a friendly "empty backup" hint. */
   isEmpty: boolean;
@@ -320,8 +326,10 @@ export function previewBackup(backup: Backup): BackupPreview {
   const customExercises = allCustom.filter((e) => !e.archivedAt).length;
   const exerciseNotes = Object.keys(sanitizeExerciseNotes(d.exerciseNotes)).length;
   const customFoods = sanitizeCustomFoods(d.customFoods).length;
+  const barcodeProducts = sanitizeProducts(d.barcodeProducts).length;
   const isEmpty =
     customFoods +
+      barcodeProducts +
           allCustom.length +
       exerciseNotes +
       workouts +
@@ -358,6 +366,7 @@ export function previewBackup(backup: Backup): BackupPreview {
     weeklyPlanIncluded,
     customExercises,
     customFoods,
+    barcodeProducts,
     exerciseNotes,
     isEmpty,
   };

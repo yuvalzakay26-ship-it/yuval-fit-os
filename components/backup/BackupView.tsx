@@ -334,6 +334,10 @@ export function BackupView() {
                   value={pending.preview.customFoods}
                 />
                 <PreviewRow
+                  label="מוצרים עם ברקוד"
+                  value={pending.preview.barcodeProducts}
+                />
+                <PreviewRow
                   label="הערות לתרגילים"
                   value={pending.preview.exerciseNotes}
                 />

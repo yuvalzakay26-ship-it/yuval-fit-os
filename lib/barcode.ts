@@ -1,16 +1,24 @@
-// Barcode numbers and the browser's native reader. A proof of concept: see docs/BARCODE_SCAN.md.
+// Barcode numbers and the browser's native reader. See docs/BARCODE_SCAN.md.
 
 /** Retail product codes: EAN-13, EAN-8 and UPC-A. */
 const FORMATS = ["ean_13", "ean_8", "upc_a"];
 
-/** The digits of a valid product barcode, or null. The last digit is a checksum. */
+/**
+ * The digits of a valid product barcode, or null. The last digit is a checksum. UPC-A gets
+ * its leading zero, so one product has one number however it was read.
+ */
 export function parseBarcode(text: string): string | null {
   const digits = text.replace(/[\s-]/g, "");
   if (!/^(\d{8}|\d{12,13})$/.test(digits)) return null;
   // Weights 3 and 1 alternate, starting with 1 at the check digit.
   const sum = [...digits].reverse().reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0);
-  return sum % 10 === 0 ? digits : null;
+  if (sum % 10 !== 0) return null;
+  return digits.length === 12 ? `0${digits}` : digits;
 }
+
+/** Numbers a shop gives itself, often holding the weight or price of one package. */
+export const isStoreBarcode = (barcode: string) =>
+  barcode.length === 8 ? /^[02]/.test(barcode) : /^(2|02|04)/.test(barcode);
 
 // Not in TypeScript's DOM types yet.
 interface Detector {

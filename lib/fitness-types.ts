@@ -200,6 +200,16 @@ export interface SavedFoodValue {
   updatedAt: string;
 }
 
+/** Where a food saved from a barcode came from. */
+export interface ProductInfo {
+  /** EAN-13 or EAN-8. */
+  barcode: string;
+  /** "user" when it was entered from the label. */
+  source: "openfoodfacts" | "user";
+  /** The user changed or completed the data of the source. */
+  corrected?: true;
+}
+
 /** A food the user added to the database, with its values for `quantity`. */
 export interface CustomFood {
   id: string;
@@ -213,6 +223,8 @@ export interface CustomFood {
   fat: number;
   unitGrams?: SavedFoodValue["unitGrams"];
   createdAt: string;
+  /** Foods with a barcode. They are stored apart from the other personal foods. */
+  product?: ProductInfo;
 }
 
 /**

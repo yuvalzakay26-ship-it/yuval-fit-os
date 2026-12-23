@@ -26,7 +26,7 @@ export type AddFoodStep =
   /** A new personal food, optionally with its name. */
   | { create: string }
   | { editFood: string }
-  /** The barcode proof of concept. */
+  /** The barcode scanner, or with a number, that product. */
   | { scan: string };
 
 export const addFoodHref = (date: string, step?: AddFoodStep) =>

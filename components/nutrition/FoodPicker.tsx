@@ -241,7 +241,9 @@ export function FoodPicker({
           known?.referenceId
             ? foodReference(food.id)?.form
             : food.custom
-              ? undefined
+              ? food.product?.source === "openfoodfacts"
+                ? "Open Food Facts"
+                : undefined
               : "הערכים שלך"
         }
         imagePath={food.imagePath}

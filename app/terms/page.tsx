@@ -71,6 +71,30 @@ export default function TermsPage() {
           </p>
         </InfoSection>
 
+        <InfoSection title="מידע על מוצרים">
+          <p>
+            פרטי מוצרים שנסרקו מגיעים מ־
+            <a
+              href="https://world.openfoodfacts.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-accent underline"
+            >
+              Open Food Facts
+            </a>
+            , מאגר שיתופי ברישיון{" "}
+            <a
+              href="https://opendatacommons.org/licenses/odbl/1-0/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-accent underline"
+            >
+              Open Database License (ODbL)
+            </a>
+            . ייתכנו בהם טעויות, ולכן יש לבדוק אותם מול התווית.
+          </p>
+        </InfoSection>
+
         <InfoSection title="גישה למערכת">
           <p>
             Fit OS היא פרויקט אישי שפתוח כרגע לשימוש ללא הרשמה או התחברות. אין

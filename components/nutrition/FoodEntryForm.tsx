@@ -23,6 +23,7 @@ import {
   type FoodUnit,
   type UnitGrams,
 } from "@/lib/food-portions";
+import { parseValueText, toValueText } from "@/lib/food-values";
 import { logImagePath, MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
 import { suggestMeal } from "@/lib/nutrition-reuse";
 import { cn, createId } from "@/lib/utils";
@@ -32,7 +33,8 @@ import { Input } from "@/components/ui/Field";
 import { PencilIcon, StarIcon } from "@/components/ui/icons";
 import { FoodImage } from "./FoodImage";
 import { MEAL_ORDER, MEAL_TYPE_LABELS } from "./nutrition-labels";
-import { NutritionFields, parseValueText, toValueText } from "./NutritionFields";
+import { NutritionFields } from "./NutritionFields";
+import { OffCredit } from "./OffCredit";
 import { QuantityField } from "./QuantityField";
 
 const HUNDRED_GRAMS: Basis = { amount: 100, unit: "gram" };
@@ -393,6 +395,9 @@ export function FoodEntryForm({
                 <PencilIcon className="h-3.5 w-3.5" /> עריכת ערכים
               </span>
             </button>
+          )}
+          {food?.product?.source === "openfoodfacts" && (
+            <OffCredit barcode={food.product.barcode} corrected={food.product.corrected} />
           )}
         </div>
       </Card>

@@ -2,50 +2,91 @@
 
 import { useState } from "react";
 import { removeCustomFood, saveCustomFood } from "@/lib/fitness-store";
-import type { CustomFood } from "@/lib/fitness-types";
+import type { CustomFood, ProductInfo } from "@/lib/fitness-types";
 import { basisFromText, formatQuantity, parseDecimal } from "@/lib/food-portions";
-import { MAX_FOOD_NAME } from "@/lib/foods";
+import { looksWrong, parseValueText, toValueText, type ValueText } from "@/lib/food-values";
+import { MAX_FOOD_NAME, productId } from "@/lib/foods";
 import { createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input, Label } from "@/components/ui/Field";
-import { NutritionFields, parseValueText, toValueText } from "./NutritionFields";
+import { NutritionFields } from "./NutritionFields";
+import { OffCredit } from "./OffCredit";
 import { QuantityField } from "./QuantityField";
 
-/** Create or edit a personal food. */
+/** A product that isn't saved yet, with what is known about it. */
+export interface ProductDraft {
+  product: ProductInfo;
+  name: string;
+  brand: string;
+  values: ValueText;
+  /** Grams or ml in one serving. */
+  serving: string;
+}
+
+/**
+ * Create or edit a personal food. For a product with a barcode the values are per 100 g, as
+ * on its label, and all of them are required: an unknown value must not be saved as 0.
+ */
 export function CustomFoodForm({
   food,
+  draft,
   initialName = "",
   onSaved,
   onDeleted,
 }: {
   food?: CustomFood;
+  draft?: ProductDraft;
   initialName?: string;
   onSaved: (id: string) => void;
-  onDeleted: () => void;
+  /** Needed with `food`. */
+  onDeleted?: () => void;
 }) {
-  const [name, setName] = useState(food?.name ?? initialName);
+  const [name, setName] = useState(food?.name ?? draft?.name ?? initialName);
   const [initial] = useState(() => basisFromText(food?.quantity ?? "100 גרם"));
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState(initial.unit);
-  const [values, setValues] = useState(() => toValueText(food));
+  const [values, setValues] = useState(() => draft?.values ?? toValueText(food));
+  const [serving, setServing] = useState(
+    draft?.serving ?? String(food?.unitGrams?.serving ?? ""),
+  );
+  // As they were on opening, to tell whether the source's data was changed.
+  const [before] = useState(() => JSON.stringify([name, values]));
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const quantity = parseDecimal(amount) ?? 0;
   const parsed = parseValueText(values);
-  const canSave = name.trim() !== "" && quantity > 0 && parsed !== null;
+  const product = food?.product ?? draft?.product;
+  const imported = product?.source === "openfoodfacts";
+  const incomplete = product !== undefined && Object.values(values).some((t) => !t.trim());
+  const servingGrams = parseDecimal(serving);
+  const servingValid = serving.trim() === "" || (servingGrams !== undefined && servingGrams > 0);
+  const canSave =
+    name.trim() !== "" &&
+    quantity > 0 &&
+    parsed !== null &&
+    !incomplete &&
+    (!product || servingValid);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave) return;
-    const id = food?.id ?? createId("cfood");
+    const id = food?.id ?? (product ? productId(product.barcode) : createId("cfood"));
+    const corrected =
+      imported && (product.corrected || JSON.stringify([name, values]) !== before);
+    const weights = { ...food?.unitGrams };
+    if (product) {
+      if (servingGrams) weights.serving = servingGrams;
+      else delete weights.serving;
+    }
     const saved = saveCustomFood({
       id,
       name: name.trim(),
       quantity: formatQuantity(quantity, unit),
-      unitGrams: food?.unitGrams,
+      unitGrams: weights,
+      ...(product ? { product: { ...product, ...(corrected ? { corrected: true } : {}) } } : {}),
       ...(parsed === "empty" ? { protein: 0, carbs: 0, fat: 0 } : parsed),
     });
     if (saved) onSaved(id);
@@ -55,8 +96,17 @@ export function CustomFoodForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <h1 className="text-[20px] font-extrabold text-foreground">
-        {food ? "עריכת מאכל" : "מאכל חדש"}
+        {food ? "עריכת מאכל" : imported ? "בדיקה מול התווית" : product ? "מוצר חדש" : "מאכל חדש"}
       </h1>
+      {product && (
+        <p data-testid="barcode" className="text-[12.5px] text-muted">
+          {draft?.brand && `${draft.brand} · `}
+          ברקוד{" "}
+          <span dir="ltr" className="tabular-nums">
+            {product.barcode}
+          </span>
+        </p>
+      )}
       <Card className="space-y-4 p-3.5">
         <div>
           <Label htmlFor="custom-food-name">שם המאכל</Label>
@@ -68,18 +118,63 @@ export function CustomFoodForm({
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <QuantityField
-          id="custom-food-amount"
-          label="הערכים הם עבור"
-          amount={amount}
-          unit={unit}
-          onAmount={setAmount}
-          onUnit={(next) => {
-            if ((next === "gram") !== (unit === "gram")) setAmount(next === "gram" ? "100" : "1");
-            setUnit(next);
-          }}
-        />
-        <NutritionFields value={values} onChange={setValues} />
+        {product ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-[12.5px] font-semibold text-foreground">
+                ערכים ל־100 גרם, ובמשקה ל־100 מ״ל
+              </p>
+              <NutritionFields value={values} onChange={setValues} />
+              {incomplete ? (
+                <p className="text-[12px] text-muted">
+                  {imported && "חלק מהערכים חסרים במקור. "}
+                  יש למלא את כל הערכים מהתווית, גם אם רשום 0.
+                </p>
+              ) : (
+                parsed !== null &&
+                parsed !== "empty" &&
+                looksWrong(parsed) && (
+                  <p role="status" className="text-[12px] font-semibold text-foreground">
+                    הקלוריות לא מתאימות לשאר הערכים. כדאי לבדוק שוב בתווית.
+                  </p>
+                )
+              )}
+            </div>
+            <label className="flex items-center justify-between gap-3 text-[12.5px]">
+              <span className="text-muted">
+                <span className="block font-semibold text-foreground">גרם או מ״ל במנה אחת</span>
+                לא חובה. למשל גביע או בקבוק שלם
+              </span>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                maxLength={6}
+                value={serving}
+                aria-invalid={!servingValid}
+                onChange={(e) => setServing(e.target.value)}
+                className="h-11 w-20 shrink-0 rounded-xl border border-border bg-surface-2 text-center text-[16px] font-bold tabular-nums text-foreground outline-none focus:border-[color:var(--accent-nutrition)] aria-invalid:border-red-500"
+              />
+            </label>
+            {imported && <OffCredit barcode={product.barcode} corrected={product.corrected} />}
+          </>
+        ) : (
+          <>
+            <QuantityField
+              id="custom-food-amount"
+              label="הערכים הם עבור"
+              amount={amount}
+              unit={unit}
+              onAmount={setAmount}
+              onUnit={(next) => {
+                if ((next === "gram") !== (unit === "gram")) {
+                  setAmount(next === "gram" ? "100" : "1");
+                }
+                setUnit(next);
+              }}
+            />
+            <NutritionFields value={values} onChange={setValues} />
+          </>
+        )}
       </Card>
       {failed && (
         <p role="alert" className="text-[13px] font-semibold text-red-500">
@@ -87,7 +182,7 @@ export function CustomFoodForm({
         </p>
       )}
       <Button type="submit" size="lg" disabled={!canSave} className="w-full">
-        {food ? "שמירת המאכל" : "שמירה והמשך לכמות"}
+        {food ? "שמירת המאכל" : imported ? "הערכים נכונים, המשך לכמות" : "שמירה והמשך לכמות"}
       </Button>
       {food && (
         <Button
@@ -108,7 +203,7 @@ export function CustomFoodForm({
         onCancel={() => setDeleting(false)}
         onConfirm={() => {
           removeCustomFood(food!.id);
-          onDeleted();
+          onDeleted?.();
         }}
       />
     </form>
