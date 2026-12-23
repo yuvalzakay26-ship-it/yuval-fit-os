@@ -56,6 +56,11 @@ function addDays(iso: string, days: number): string {
   return toISODate(date);
 }
 
+/** The first day of a range that ends today. */
+export function rangeStart(range: Exclude<ProgressRange, "all">, now: Date): string {
+  return addDays(startOfWeekISO(now), 7 - WEEKS[range] * 7);
+}
+
 function period(workouts: WorkoutSession[], start: string, end: string): TrendPeriod {
   const totals = workoutTotals(workouts.filter((w) => w.date >= start && w.date <= end));
   return {
@@ -67,14 +72,14 @@ function period(workouts: WorkoutSession[], start: string, end: string): TrendPe
   };
 }
 
-function stepStart(iso: string, step: TrendStep): string {
+export function stepStart(iso: string, step: TrendStep): string {
   if (step === "week") return startOfWeekISO(parse(iso));
   if (step === "month") return `${iso.slice(0, 7)}-01`;
   if (step === "year") return `${iso.slice(0, 4)}-01-01`;
   return iso;
 }
 
-function nextStart(iso: string, step: TrendStep): string {
+export function nextStart(iso: string, step: TrendStep): string {
   if (step === "day") return addDays(iso, 1);
   if (step === "week") return addDays(iso, 7);
   const [year, month] = iso.split("-").map(Number);
@@ -105,7 +110,7 @@ export function progressTrend(
     step = allTimeStep(start, today);
   } else {
     const days = WEEKS[range] * 7;
-    start = addDays(startOfWeekISO(now), 7 - days);
+    start = rangeStart(range, now);
     step = range === "week" ? "day" : "week";
     previous = period(workouts, addDays(start, -days), addDays(end, -days));
   }

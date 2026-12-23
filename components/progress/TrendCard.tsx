@@ -10,14 +10,8 @@ import {
 } from "@/lib/progress-trends";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
+import { dayMonth, span } from "./period";
 import { TrendChart } from "./TrendChart";
-
-const RANGES: Array<{ value: ProgressRange; label: string }> = [
-  { value: "week", label: "שבוע" },
-  { value: "month", label: "חודש" },
-  { value: "3m", label: "3 חודשים" },
-  { value: "all", label: "הכל" },
-];
 
 const METRICS: Array<{ value: TrendMetric; label: string }> = [
   { value: "workouts", label: "אימונים" },
@@ -33,14 +27,6 @@ function metricText(metric: TrendMetric, n: number): string {
   return `${num(n)} ק"ג`;
 }
 
-function dayMonth(iso: string): string {
-  const [year, month, day] = iso.split("-").map(Number);
-  return `${day}.${month}${year === new Date().getFullYear() ? "" : `.${year}`}`;
-}
-
-const span = ({ start, end }: { start: string; end: string }) =>
-  start === end ? dayMonth(start) : `${dayMonth(start)} – ${dayMonth(end)}`;
-
 /** Counts change by a number, volume by a percentage. Null when there is no base. */
 function deltaText(metric: TrendMetric, now: number, before: number): string | null {
   if (metric === "volumeKg" && before === 0) return null;
@@ -51,8 +37,13 @@ function deltaText(metric: TrendMetric, now: number, before: number): string | n
 }
 
 /** Workouts, completed sets and volume over a chosen period. Derived, never stored. */
-export function TrendCard({ workouts }: { workouts: WorkoutSession[] }) {
-  const [range, setRange] = useState<ProgressRange>("month");
+export function TrendCard({
+  workouts,
+  range,
+}: {
+  workouts: WorkoutSession[];
+  range: ProgressRange;
+}) {
   const [metric, setMetric] = useState<TrendMetric>("workouts");
   const trend = progressTrend(workouts, range);
   const { previous, firstDate } = trend;
@@ -85,93 +76,69 @@ export function TrendCard({ workouts }: { workouts: WorkoutSession[] }) {
           : null;
 
   return (
-    <div className="space-y-3">
-      <div
-        role="group"
-        aria-label="טווח זמן"
-        className="grid grid-cols-4 gap-1 rounded-2xl border border-border bg-surface-2 p-1"
-      >
-        {RANGES.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={range === value}
-            onClick={() => setRange(value)}
-            className={cn(
-              "tap h-11 rounded-xl text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]",
-              range === value
-                ? "bg-surface font-bold text-foreground shadow-soft dark:bg-[color:var(--border-strong)]"
-                : "font-semibold text-muted",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <Card data-testid="progress-trend" className="space-y-3 p-3">
-        <div role="group" aria-label="מדד" className="grid grid-cols-3 gap-1">
-          {METRICS.map(({ value, label }) => {
-            const delta =
-              comparable && !partial ? deltaText(value, trend[value], previous[value]) : null;
-            const active = metric === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                data-metric={value}
-                onClick={() => setMetric(value)}
+    <Card data-testid="progress-trend" className="space-y-3 p-3">
+      <div role="group" aria-label="מדד" className="grid grid-cols-3 gap-1">
+        {METRICS.map(({ value, label }) => {
+          const delta =
+            comparable && !partial ? deltaText(value, trend[value], previous[value]) : null;
+          const active = metric === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={active}
+              data-metric={value}
+              onClick={() => setMetric(value)}
+              className={cn(
+                "tap min-w-0 rounded-xl px-2 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]",
+                active && "bg-[color:var(--accent-strength-soft)]",
+              )}
+            >
+              <span
                 className={cn(
-                  "tap min-w-0 rounded-xl px-2 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]",
-                  active && "bg-[color:var(--accent-strength-soft)]",
+                  "block text-[11px] font-semibold",
+                  active ? "text-foreground" : "text-muted",
                 )}
               >
+                {label}
+              </span>
+              <span className="block text-[18px] font-extrabold leading-tight tabular-nums text-foreground">
+                {num(trend[value])}
+              </span>
+              {comparable && !partial && (
                 <span
-                  className={cn(
-                    "block text-[11px] font-semibold",
-                    active ? "text-foreground" : "text-muted",
-                  )}
+                  dir="ltr"
+                  className="block text-end text-[11.5px] font-semibold tabular-nums text-muted"
                 >
-                  {label}
+                  {delta ?? "\u00a0"}
                 </span>
-                <span className="block text-[18px] font-extrabold leading-tight tabular-nums text-foreground">
-                  {num(trend[value])}
-                </span>
-                {comparable && !partial && (
-                  <span
-                    dir="ltr"
-                    className="block text-end text-[11.5px] font-semibold tabular-nums text-muted"
-                  >
-                    {delta ?? "\u00a0"}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-        {empty ? (
-          <p className="rounded-xl bg-surface-2 px-4 py-8 text-center text-[13px] text-muted">
-            {empty}
-          </p>
-        ) : (
-          <TrendChart
-            key={range}
-            buckets={trend.buckets}
-            metric={metric}
-            step={trend.step}
-            color="var(--accent-strength)"
-            name={`${METRICS.find((m) => m.value === metric)!.label}, לפי תאריך`}
-            describe={describe}
-          />
-        )}
-        {firstDate !== null && (
-          <p data-testid="trend-comparison" className="text-[11.5px] tabular-nums text-muted">
-            {comparison}
-          </p>
-        )}
-      </Card>
-    </div>
+      {empty ? (
+        <p className="rounded-xl bg-surface-2 px-4 py-8 text-center text-[13px] text-muted">
+          {empty}
+        </p>
+      ) : (
+        <TrendChart
+          key={range}
+          buckets={trend.buckets}
+          value={(bucket) => (bucket.state === "tracked" ? bucket[metric] : null)}
+          integer={metric !== "volumeKg"}
+          step={trend.step}
+          color="var(--accent-strength)"
+          name={`${METRICS.find((m) => m.value === metric)!.label}, לפי תאריך`}
+          describe={describe}
+        />
+      )}
+      {firstDate !== null && (
+        <p data-testid="trend-comparison" className="text-[11.5px] tabular-nums text-muted">
+          {comparison}
+        </p>
+      )}
+    </Card>
   );
 }

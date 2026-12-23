@@ -157,11 +157,13 @@ test("the diary groups by meal; entries are duplicated, undone and deleted", asy
 test("search stays in reach, filters combine, and quick adding can be undone", async ({ page }) => {
   const recents = [
     log("a", { date: "2026-12-21", foodName: "מרק" }),
-    log("b", { date: "2026-12-20", foodName: "סלט" }),
+    log("b", { date: "2026-12-20", foodName: "סלט", mealType: "dinner" }),
   ];
   await open(page, "/nutrition/add", { [LOGS]: recents });
   const rows = page.getByTestId("recent-foods").getByRole("listitem");
   await button(page, "הוספה מהירה — סלט").click();
+  // Today, the meal is the one of the hour: noon.
+  await expect(page.getByRole("status")).toContainText("סלט נוסף לארוחת צהריים");
   // The order doesn't change under the finger.
   await expect(rows.first()).toContainText("מרק");
   expect(await read(page, LOGS)).toHaveLength(3);
@@ -262,8 +264,9 @@ test("the selected day is kept, and entries are edited in place", async ({ page 
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
   await expect(page.getByTestId("diary-date")).toContainText("22 בדצמבר");
   await button(page, "הוספה מהירה — פנקייק פרו").click();
-  // Added to the meal of the hour, and the list stays open for more.
-  await expect(page.getByRole("status")).toContainText("פנקייק פרו נוסף לארוחת צהריים");
+  // It is noon, but on a past day the entry keeps its own meal. The list stays open.
+  await expect(page.getByRole("status")).toContainText("פנקייק פרו נוסף לארוחת בוקר");
+  expect((await read(page, LOGS)).at(-1)).toMatchObject({ date: "2026-12-22", mealType: "breakfast" });
   await button(page, "חזרה").click();
   await expect(page).toHaveURL(/\/nutrition\?date=2026-12-22$/);
   await expect(diaryEntries(page)).toHaveCount(2);

@@ -36,7 +36,8 @@ the values once, for 100 g or for one portion. Either way they scale with the qu
 - Editing keeps the entry's id, day and other fields, and never changes the food's saved
   values. Deleting a personal food leaves its diary entries.
 - Entries are grouped by meal; one with an unknown meal is listed under נשנוש.
-- Quick add logs an earlier entry again, to the meal of the hour, and stays on the list.
+- Quick add logs an earlier entry again and stays on the list. Today it goes to the meal
+  of the hour; on a past day it keeps the meal of the earlier entry.
   It and duplicating can be undone for a few seconds.
 - Entries of built-in foods show the food's current photo, not the stored path.
 - The protein-goal celebration is for today only.

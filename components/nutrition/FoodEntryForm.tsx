@@ -24,7 +24,7 @@ import {
   type UnitGrams,
 } from "@/lib/food-portions";
 import { logImagePath, MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
-import { guessMealType } from "@/lib/nutrition-photo";
+import { suggestMeal } from "@/lib/nutrition-reuse";
 import { cn, createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -98,7 +98,7 @@ export function FoodEntryForm({
     ),
   );
   const [meal, setMeal] = useState<MealType>(
-    () => (editing && log ? log.mealType : guessMealType()),
+    () => (editing && log ? log.mealType : suggestMeal(date, log)),
   );
   const askWeights = missingWeights(basis, unit, {});
 

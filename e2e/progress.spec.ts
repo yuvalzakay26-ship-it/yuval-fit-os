@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { monotoneSegments } from "../lib/chart";
-import type { WorkoutSession } from "../lib/fitness-types";
+import type { FoodLog, WorkoutSession } from "../lib/fitness-types";
+import { entryValue, nutritionTrend } from "../lib/nutrition-trends";
 import { progressTrend } from "../lib/progress-trends";
 import { seedWelcomeSeen } from "./fixtures";
 
@@ -160,6 +161,80 @@ test("missing data is named, and other metrics stay available", async ({ page })
   await expect(habits).toContainText('משקל 72 ק"ג · גובה 178 ס"מ');
 });
 
+const food = (date: string, values: Partial<FoodLog> = {}): FoodLog => ({
+  id: `f-${date}-${JSON.stringify(values)}`,
+  date,
+  mealType: "lunch",
+  foodName: "אוכל",
+  quantityText: "מנה",
+  protein: 0,
+  carbs: 0,
+  fat: 0,
+  ...values,
+});
+
+const FOOD = [
+  food("2026-12-23", { calories: 300, protein: 30 }), // today, still open
+  food("2026-12-22", { calories: 1500, protein: 100, fat: 50 }),
+  food("2026-12-22", { calories: 500, protein: 20 }),
+  food("2026-12-21", { calories: 0 }), // a genuine zero
+  // 2026-12-20: nothing logged
+  food("2026-12-10", { calories: 1000, protein: 60 }),
+  food("2026-12-10"), // logged without values
+  food("2026-12-08"),
+  food("2026-08-01", { protein: 90 }), // calories never entered
+];
+
+test("nutrition averages use logged days; missing, unknown and zero differ", () => {
+  expect(entryValue(food("x"), "protein")).toBeNull();
+  expect(entryValue(food("x", { calories: 200 }), "protein")).toBeNull();
+  expect(entryValue(food("x", { calories: 0 }), "protein")).toBe(0);
+  expect(entryValue(food("x", { protein: 5 }), "carbs")).toBe(0);
+  expect(entryValue(food("x", { protein: 5 }), "calories")).toBeNull();
+
+  const week = nutritionTrend(FOOD, "week", NOW);
+  expect(week).toMatchObject({ start: "2026-12-20", totalDays: 4, loggedDays: 3, todayLogged: true });
+  expect(week.points.calories.map((p) => p.value)).toEqual([null, 0, 2000, 300, null, null, null]);
+  expect(week.points.calories.map((p) => p.open)).toEqual([false, false, false, true, false, false, false]);
+  // Today isn't over, so it isn't averaged.
+  expect(week.averages).toEqual({ calories: 1000, protein: 60, carbs: 0, fat: 25 });
+
+  const month = nutritionTrend(FOOD, "month", NOW);
+  expect(month).toMatchObject({ start: "2026-11-22", step: "day", totalDays: 32, loggedDays: 5 });
+  // 8.12 has no values at all: a logged day, but not a zero in the average.
+  expect(month.averages).toMatchObject({ calories: 1000, protein: 60 });
+  expect(month.incompleteDays.calories).toBe(2);
+
+  expect(nutritionTrend(FOOD, "all", NOW)).toMatchObject({ start: "2026-08-01", step: "day", loggedDays: 6 });
+  // Long histories average the logged days of each week.
+  const long = nutritionTrend([...FOOD, food("2025-12-01", { calories: 900 })], "all", NOW);
+  expect(long.step).toBe("week");
+  expect(long.points.calories.at(-1)).toMatchObject({ start: "2026-12-20", end: "2026-12-23", value: 1000, days: 2, open: true });
+  expect(long.points.calories.filter((p) => p.value !== null)).toHaveLength(3);
+  expect(nutritionTrend([], "all", NOW)).toMatchObject({ totalDays: 1, loggedDays: 0 });
+});
+
+test("the nutrition trend follows the period and names what is missing", async ({ page }) => {
+  await open(page, HISTORY, { "yfos:foodLogs": FOOD });
+  const card = page.getByTestId("nutrition-trend");
+  const chart = page.getByTestId("nutrition-chart");
+  const value = page.getByTestId("nutrition-chart-value");
+  await expect(page.getByTestId("logged-days")).toHaveText("5 מתוך 32 ימים מתועדים");
+  await expect(page.getByTestId("nutrition-notes")).toContainText("ב־2 ימים יש מאכלים בלי ערך של קלוריות");
+  await expect(value).toContainText("300 קל׳23.12 · עד עכשיו");
+
+  await page.getByRole("button", { name: "שבוע", exact: true }).click();
+  await expect(page.getByTestId("logged-days")).toHaveText("3 מתוך 4 ימים מתועדים");
+  await expect(card.locator("[data-metric=calories]")).toContainText("1,000");
+  await expect(chart.locator("circle")).toHaveCount(3);
+  await chart.press("Home");
+  await expect(value).toContainText("0 קל׳21.12");
+  await card.locator("[data-metric=protein]").click();
+  await chart.press("ArrowLeft");
+  await expect(value).toContainText("120 ג׳22.12");
+  expect(await page.evaluate(() => localStorage.getItem("yfos:foodLogs"))).toBe(JSON.stringify(FOOD));
+});
+
 test("fits 360px in both themes", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 2000 });
   const history = Array.from({ length: 40 }, (_, i) => {
@@ -170,6 +245,13 @@ test("fits 360px in both themes", async ({ page }) => {
   for (const theme of ["light", "dark"]) {
     const card = await open(page, history, {
       "yfos:settings": { theme, bodyWeightKg: 70 },
+      "yfos:foodLogs": Array.from({ length: 60 }, (_, i) => i)
+        .filter((i) => i % 9 !== 4 && i % 13 !== 6)
+        .map((i) => {
+          const date = new Date(2026, 11, 23 - i);
+          const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+          return food(iso, { calories: 1700 + ((i * 137) % 700), protein: 110 + ((i * 17) % 50), carbs: 180, fat: 60 });
+        }),
       "yfos:water-logs:v1": [{ date: "2026-12-22", totalMl: 1500, entries: [] }],
       "yfos:gym-visits:v1": [
         {
@@ -182,6 +264,7 @@ test("fits 360px in both themes", async ({ page }) => {
       ],
     });
     await page.screenshot({ path: `qa/screens/progress-${theme}.png`, animations: "disabled" });
+    await page.getByTestId("nutrition-trend").screenshot({ path: `qa/screens/progress-nutrition-${theme}.png`, animations: "disabled" });
     await page.getByRole("button", { name: "3 חודשים" }).click();
     await card.locator("[data-metric=volumeKg]").click();
     await card.screenshot({ path: `qa/screens/progress-volume-${theme}.png`, animations: "disabled" });

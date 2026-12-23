@@ -133,7 +133,7 @@ export function HabitsCard() {
         >
           {proteinDailyAverage === null
             ? "עדיין לא נרשמו ארוחות"
-            : `ממוצע ${proteinDailyAverage} גרם חלבון ליום מתועד`}
+            : `ממוצע ${proteinDailyAverage} גרם חלבון ליום מתועד, מכל הזמנים`}
         </Row>
         {supplements.length > 0 && (
           <Row icon={<PillIcon className={ICON} />} accent="supplement" title="תוספים">

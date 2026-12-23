@@ -1,18 +1,15 @@
 import Link from "next/link";
 import { sumNutrition } from "@/lib/analytics";
 import { addFoodHref } from "@/lib/diary";
-import type { FoodLog, MealType } from "@/lib/fitness-types";
+import type { FoodLog } from "@/lib/fitness-types";
 import type { FoodCategory } from "@/lib/food-library";
 import { logImagePath, valuesOfLog } from "@/lib/foods";
+import { mealOf } from "@/lib/nutrition-reuse";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Card } from "@/components/ui/Card";
 import { CopyIcon, MoreIcon } from "@/components/ui/icons";
 import { FoodImage } from "./FoodImage";
 import { MEAL_ORDER, MEAL_TYPE_LABELS } from "./nutrition-labels";
-
-/** Restored entries may hold anything; they must never disappear from the diary. */
-const mealOf = (log: FoodLog): MealType =>
-  MEAL_ORDER.includes(log.mealType) ? log.mealType : "snack";
 
 function Entry({
   log,

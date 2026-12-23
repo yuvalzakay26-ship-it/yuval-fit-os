@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   useFoodLogs,
@@ -8,11 +9,14 @@ import {
   useWorkouts,
 } from "@/lib/fitness-store";
 import { useGymVisits } from "@/lib/gym-attendance";
+import type { ProgressRange } from "@/lib/progress-trends";
 import { EmptyState, SectionHeader } from "@/components/ui/PageHeader";
 import { ChartIcon } from "@/components/ui/icons";
 import { LastWorkoutSummary } from "@/components/workouts/LastWorkoutSummary";
 import { HabitsCard } from "./HabitsCard";
 import { MuscleGroupCard } from "./MuscleGroupCard";
+import { NutritionTrendCard } from "./NutritionTrendCard";
+import { RangeFilter } from "./period";
 import { RecordsCard } from "./RecordsCard";
 import { TrendCard } from "./TrendCard";
 
@@ -23,6 +27,7 @@ export function ProgressView() {
   const waterLogs = useWaterLogs();
   const supplements = useSupplements();
   const gymVisits = useGymVisits();
+  const [range, setRange] = useState<ProgressRange>("month");
 
   if (
     [workouts, foodLogs, waterLogs, supplements, gymVisits].every((list) => list.length === 0)
@@ -40,7 +45,16 @@ export function ProgressView() {
 
   return (
     <div className="space-y-6">
-      <TrendCard workouts={workouts} />
+      <div className="space-y-3">
+        <RangeFilter range={range} onRange={setRange} />
+        <TrendCard workouts={workouts} range={range} />
+        {foodLogs.length > 0 && (
+          <section className="pt-3">
+            <SectionHeader title="תזונה" accent="var(--accent-nutrition)" />
+            <NutritionTrendCard logs={foodLogs} range={range} />
+          </section>
+        )}
+      </div>
 
       <section>
         <SectionHeader title="סטים לפי קבוצת שריר" accent="var(--accent-strength)" />

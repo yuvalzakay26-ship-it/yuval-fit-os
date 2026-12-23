@@ -31,8 +31,7 @@ import {
   type FoodFilter,
   type KnownValues,
 } from "@/lib/foods";
-import { guessMealType } from "@/lib/nutrition-photo";
-import { repeatFoodLog } from "@/lib/nutrition-reuse";
+import { repeatFoodLog, suggestMeal } from "@/lib/nutrition-reuse";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/Field";
 import { PlusIcon, StarIcon } from "@/components/ui/icons";
@@ -194,7 +193,7 @@ export function FoodPicker({
         : [];
 
   const addAgain = (log: FoodLog) => {
-    const meal = guessMealType();
+    const meal = suggestMeal(date, log);
     const entry = { ...repeatFoodLog(log, date), mealType: meal };
     addFoodLog(entry);
     showToast(`${log.foodName} נוסף ל${MEAL_TYPE_LABELS[meal]}`, () => removeFoodLog(entry.id));
