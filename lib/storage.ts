@@ -23,7 +23,7 @@ import {
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
-import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
+import { ACTIVE_WORKOUT_DRAFT_KEY, getUnsavedWorkoutDraft } from "./active-workout-draft";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
 import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { muscleGroupsForExercises } from "./seed-exercises";
@@ -180,9 +180,12 @@ export function saveCustomExercise(exercise: CustomExercise): boolean {
 export function removeCustomExercise(id: string): boolean {
   const referenced =
     isBrowser() &&
-    [KEYS.workouts, KEYS.workoutTemplates, ACTIVE_WORKOUT_DRAFT_KEY].some((key) =>
-      window.localStorage.getItem(key)?.includes(JSON.stringify(id)),
-    );
+    [
+      ...[KEYS.workouts, KEYS.workoutTemplates, ACTIVE_WORKOUT_DRAFT_KEY].map((key) =>
+        window.localStorage.getItem(key),
+      ),
+      JSON.stringify(getUnsavedWorkoutDraft()),
+    ].some((stored) => stored?.includes(JSON.stringify(id)));
   const archivedAt = new Date().toISOString();
   const exercises = getCustomExercises().flatMap((e) =>
     e.id !== id ? [e] : referenced ? [{ ...e, archivedAt }] : [],

@@ -22,6 +22,24 @@ All data lives in this browser's `localStorage`. These rules keep it intact.
   chosen when the workout starts and kept in the draft (`sessionId`), so saving it again
   replaces it instead of adding a second one.
 
+## A workout the device can't store
+
+When the draft is refused, `lib/active-workout-draft.ts` keeps it in memory and every
+reader of the draft gets that copy, so links, Back and other screens never lose it. Only
+closing or reloading the app does:
+
+- The browser is asked to confirm closing or reloading (phones may ignore this).
+- The builder, and `StorageNotice` on every other screen, offer a retry and an export.
+  Hiding the app also retries.
+- The export is a normal backup file that holds only the draft. Restoring it brings the
+  workout back and changes nothing else. A full backup includes the draft too.
+
+## Unreadable data
+
+The backup screen lists everything under `yfos:unreadable:`, and any module that can't be
+read right now, and downloads each one as a text file, exactly as stored. Nothing
+restores this data automatically, and the restore screen rejects such a file.
+
 ## The current day (`lib/use-today.ts`)
 
 `useToday()` updates at midnight and when the app is opened again. Use it in any

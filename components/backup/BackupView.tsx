@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Field";
@@ -23,14 +23,18 @@ import {
   type BackupPreview,
   backupFilename,
   createBackup,
+  downloadUnreadable,
   markExported,
   parseBackupJson,
   previewBackup,
   restoreBackup,
   serializeBackup,
+  unreadableData,
   unreadableModules,
   useBackupMeta,
 } from "@/lib/backup";
+import { useIsClient } from "@/lib/active-workout-draft";
+import { downloadText } from "@/lib/download";
 import { refreshAfterRestore } from "@/lib/fitness-store";
 
 /** Map a typed error to a calm Hebrew message (no panic language). */
@@ -104,6 +108,13 @@ export function BackupView() {
   const [confirming, setConfirming] = useState(false);
   const [restored, setRestored] = useState(false);
 
+  // A restore can set more data aside.
+  const isClient = useIsClient();
+  const unreadable = useMemo(
+    () => (isClient && !pending ? unreadableData() : []),
+    [isClient, pending],
+  );
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /* ------------------------------ Export ------------------------------- */
@@ -115,17 +126,7 @@ export function BackupView() {
     setLeftOut(unreadableModules().map((mod) => mod.label).join(", "));
     // Blob download — supported on modern mobile browsers; the copy/text
     // fallback below covers installed WebViews that block downloads.
-    try {
-      const blob = new Blob([text], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = backupFilename();
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch {
+    if (!downloadText(backupFilename(), text)) {
       // Download blocked — the user can still copy the text below.
       setShowExportText(true);
     }
@@ -491,6 +492,39 @@ export function BackupView() {
           </p>
         </Card>
       </section>
+
+      {/* ------------------------- Unreadable data ------------------------ */}
+      {unreadable.length > 0 && (
+        <section data-testid="unreadable-data">
+          <SectionHeader title="נתונים לא קריאים" accent="#ef4444" />
+          <Card className="space-y-3">
+            <p className="text-[12.5px] leading-relaxed text-muted">
+              האפליקציה לא הצליחה לקרוא את הנתונים האלה, ולכן הם שמורים בצד כמו שהם. אפשר
+              להוריד אותם ולנסות לשחזר ידנית. הם לא משוחזרים אוטומטית.
+            </p>
+            <ul className="divide-y divide-border">
+              {unreadable.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-bold text-foreground">{item.label}</p>
+                    <p className="text-[12px] text-muted">
+                      {item.setAside ? `הועתק בצד: ${formatStamp(item.setAside)}` : "עדיין במקום המקורי"}
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`הורדת הנתונים: ${item.label}`}
+                    onClick={() => downloadUnreadable(item)}
+                  >
+                    <DownloadIcon className="h-4 w-4" /> הורדה
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+      )}
 
       {/* ----------------------------- Data trust ------------------------- */}
       <section>

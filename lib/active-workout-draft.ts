@@ -85,8 +85,52 @@ function isValidDraft(value: unknown): value is ActiveWorkoutDraft {
 }
 defineStored(ACTIVE_WORKOUT_DRAFT_KEY, isValidDraft);
 
+/* ------------------------- A draft that isn't stored -------------------------
+   When the device refuses the draft it is kept here, and everything that reads the
+   draft gets this newer copy. So moving around the app never loses it; only closing or
+   reloading does, which is why the browser is asked to confirm that. */
+
+let unsaved: ActiveWorkoutDraft | null = null;
+/** The builder that wrote `unsaved` is closed, so no screen shows its state. */
+let unsavedLeft = false;
+
+const confirmUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+/** Last chance before a phone ends the hidden app. */
+const retryWhenHidden = () => {
+  if (document.visibilityState === "hidden") retryUnsavedWorkoutDraft();
+};
+
+function setUnsaved(draft: ActiveWorkoutDraft | null, left: boolean): void {
+  if (draft && !unsaved) {
+    window.addEventListener("beforeunload", confirmUnload);
+    document.addEventListener("visibilitychange", retryWhenHidden);
+  } else if (!draft && unsaved) {
+    window.removeEventListener("beforeunload", confirmUnload);
+    document.removeEventListener("visibilitychange", retryWhenHidden);
+  }
+  unsaved = draft;
+  unsavedLeft = draft !== null && left;
+}
+
+/** The draft that exists only in memory, or null when the current one is stored. */
+export function getUnsavedWorkoutDraft(): ActiveWorkoutDraft | null {
+  return unsaved;
+}
+
+export function retryUnsavedWorkoutDraft(): boolean {
+  return !unsaved || saveActiveWorkoutDraft(unsaved, unsavedLeft);
+}
+
+/** The stored draft was replaced from outside (a restored backup): use that one. */
+export function reloadActiveWorkoutDraft(): void {
+  setUnsaved(null, false);
+  invalidate();
+  notify();
+}
+
 /** Read the current draft, or null when absent/unreadable/invalid. Never throws. */
 export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
+  if (unsaved) return unsaved;
   const parsed = readJSON<ActiveWorkoutDraft | null>(ACTIVE_WORKOUT_DRAFT_KEY, null);
   if (!parsed) return null;
   return {
@@ -104,10 +148,11 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
 
 /**
  * Persist the draft. Fail-safe: a full/blocked storage never crashes the screen,
- * it returns false.
+ * it returns false and the draft stays in memory. `left`: the builder is closing.
  */
-export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
+export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft, left = false): boolean {
   const saved = writeJSON(ACTIVE_WORKOUT_DRAFT_KEY, draft);
+  setUnsaved(saved ? null : draft, left);
   invalidate();
   notify();
   return saved;
@@ -115,6 +160,7 @@ export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
 
 /** Delete the draft slot. Used after a successful final save or explicit discard. */
 export function clearActiveWorkoutDraft(): void {
+  setUnsaved(null, false);
   writeJSON(ACTIVE_WORKOUT_DRAFT_KEY, null);
   invalidate();
   notify();
@@ -227,6 +273,15 @@ function subscribe(callback: () => void): () => void {
  */
 export function useActiveWorkoutDraft(): ActiveWorkoutDraft | null {
   return useSyncExternalStore(subscribe, snapshot, () => null);
+}
+
+/** An unstored draft whose builder is closed, for the app-wide notice. */
+export function useLeftUnsavedDraft(): ActiveWorkoutDraft | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => (unsavedLeft ? unsaved : null),
+    () => null,
+  );
 }
 
 const NOOP_SUBSCRIBE = () => () => {};

@@ -15,6 +15,7 @@ import {
 } from "@/lib/seed-exercises";
 import { addWorkout, useExerciseLibrary, useSettings, useWorkouts } from "@/lib/fitness-store";
 import { lastFilledSets, lastPerformance } from "@/lib/analytics";
+import { exportWorkoutDraft } from "@/lib/backup";
 import { replaceExercise, suggestAlternatives } from "@/lib/exercise-library";
 import { unlockRestSound } from "@/lib/rest-alert";
 import { type RestTimer, clampRestSeconds, startRest } from "@/lib/rest-timer";
@@ -438,19 +439,21 @@ export function WorkoutBuilder({
   // is nulled on final save / discard, so those intentional clears are never
   // resurrected by this flush.
   useEffect(() => {
-    const flush = () => {
-      if (latestDraftRef.current) saveActiveWorkoutDraft(latestDraftRef.current);
+    const flush = (left = false) => {
+      if (latestDraftRef.current) saveActiveWorkoutDraft(latestDraftRef.current, left);
     };
+    const onPageHide = () => flush();
     // iOS may end a hidden app without a pagehide event.
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
     };
-    window.addEventListener("pagehide", flush);
+    window.addEventListener("pagehide", onPageHide);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
-      flush();
+      // If it isn't stored even now, it stays in memory and the app keeps saying so.
+      flush(true);
     };
   }, []);
 
@@ -541,6 +544,15 @@ export function WorkoutBuilder({
     onCancel();
   };
 
+  const retryDraft = () => {
+    if (!latestDraftRef.current) return;
+    setSaveStatus(saveActiveWorkoutDraft(latestDraftRef.current) ? "saved" : "failed");
+  };
+
+  const exportWorkout = () => {
+    if (latestDraftRef.current) exportWorkoutDraft(latestDraftRef.current);
+  };
+
   const leaveDiscardingDraft = () => {
     clearActiveWorkoutDraft();
     latestDraftRef.current = null;
@@ -586,6 +598,27 @@ export function WorkoutBuilder({
         saveStatus={saveStatus}
         onExit={handleCancel}
       />
+
+      {saveStatus === "failed" && (
+        <div
+          data-testid="draft-not-saved"
+          className="flex items-center gap-2 rounded-2xl border border-red-500/40 bg-surface py-1 pe-2 ps-3.5 text-[13px] font-semibold text-foreground"
+        >
+          <span className="min-w-0 flex-1 leading-snug">
+            המכשיר לא מאפשר לשמור את האימון. אל תסגור את האפליקציה.
+          </span>
+          <button type="button" onClick={retryDraft} className="tap h-11 px-2 font-bold text-accent">
+            נסה שוב
+          </button>
+          <button
+            type="button"
+            onClick={exportWorkout}
+            className="tap h-11 px-2 font-bold text-accent"
+          >
+            ייצוא
+          </button>
+        </div>
+      )}
 
       {/* ===== Reorder control =====
           A small secondary pill above the exercise list, sitting next to the
@@ -951,6 +984,7 @@ export function WorkoutBuilder({
           retry();
         }}
         onCancel={() => setSaveError(null)}
+        extraAction={{ label: "ייצוא האימון לקובץ", onClick: exportWorkout, safe: true }}
       />
 
       {/* Leaving the builder. The draft is auto-saved, so the default is a safe

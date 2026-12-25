@@ -33,8 +33,8 @@ export function ConfirmDialog({
   tone?: "default" | "danger";
   onConfirm: () => void;
   onCancel: () => void;
-  /** Optional quiet destructive action (e.g. "מחק טיוטה וצא"). */
-  extraAction?: { label: string; onClick: () => void };
+  /** Optional quiet action, destructive unless `safe` (e.g. "מחק טיוטה וצא"). */
+  extraAction?: { label: string; onClick: () => void; safe?: boolean };
 }) {
   // Escape always resolves to the safe (cancel) choice while the dialog is open.
   useEffect(() => {
@@ -92,7 +92,10 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={extraAction.onClick}
-            className="tap mt-3 w-full rounded-xl py-1.5 text-center text-[12.5px] font-bold text-red-500 hover:bg-red-500/10"
+            className={cn(
+              "tap mt-3 w-full rounded-xl py-1.5 text-center text-[12.5px] font-bold",
+              extraAction.safe ? "text-accent" : "text-red-500 hover:bg-red-500/10",
+            )}
           >
             {extraAction.label}
           </button>

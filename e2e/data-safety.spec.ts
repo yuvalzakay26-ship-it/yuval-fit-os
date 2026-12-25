@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { malformedModule } from "../lib/backup-validation";
 import { finishWorkout, seedWelcomeSeen, todayISO } from "./fixtures";
@@ -188,6 +189,156 @@ test("settings that weren't stored stay on screen and are retried", async ({ pag
   await button(page, "נסה שוב").click();
   await expect(notice(page)).toHaveCount(0);
   expect(await read(page, SETTINGS)).toMatchObject({ calorieGoal: 2750, waterGoalMl: 3000 });
+});
+
+/** Click something that downloads a file, and return the file. */
+async function download(page: Page, click: () => Promise<void>) {
+  const [file] = await Promise.all([page.waitForEvent("download"), click()]);
+  return { name: file.suggestedFilename(), text: await readFile(await file.path(), "utf8") };
+}
+const unsavedNotice = (page: Page) =>
+  page.getByRole("alert").filter({ hasText: "האימון הפתוח לא נשמר" });
+
+test("a workout that can't be stored survives links and Back", async ({ page }) => {
+  await open(page, "/");
+  await page.locator('nav a[href="/workouts"]').click();
+  await button(page, "אימון חופשי").first().click();
+  await fill(page);
+  const title = page.locator("#workout-title");
+  await title.fill("בלי מקום");
+  // Before the autosave has even tried.
+  await page.locator('nav a[href="/nutrition"]').click();
+  await expect(page).toHaveURL(/\/nutrition$/);
+  await expect(unsavedNotice(page)).toBeVisible();
+  expect(await raw(page, DRAFT_KEY)).toBeNull();
+
+  await page.goBack();
+  await button(page, "המשך אימון").click();
+  await expect(title).toHaveValue("בלי מקום");
+  await expect(page.getByTestId("draft-not-saved")).toBeVisible();
+  await expect(unsavedNotice(page)).toHaveCount(0);
+
+  // Starting another workout still finds it, and Back out of the builder keeps it.
+  await title.fill("עדיין כאן");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("עדיין כאן")).toBeVisible();
+  await button(page, "נסה שוב").click();
+  await expect(unsavedNotice(page)).toBeVisible();
+  await free(page);
+  await button(page, "נסה שוב").click();
+  await expect(unsavedNotice(page)).toHaveCount(0);
+  expect((await read(page, DRAFT_KEY)).title).toBe("עדיין כאן");
+});
+
+test("closing asks only while the workout isn't stored", async ({ page }) => {
+  await open(page, "/workouts?new=1");
+  const asks = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  await page.locator("#workout-title").fill("א");
+  await expect.poll(async () => (await read(page, DRAFT_KEY))?.title).toBe("א");
+  expect(await asks()).toBe(false);
+  await fill(page);
+  await page.locator("#workout-title").fill("ב");
+  const bar = page.getByTestId("draft-not-saved");
+  await expect(bar).toBeVisible();
+  expect(await asks()).toBe(true);
+  await free(page);
+  await bar.getByRole("button", { name: "נסה שוב" }).click();
+  await expect(bar).toHaveCount(0);
+  expect(await asks()).toBe(false);
+  expect((await read(page, DRAFT_KEY)).title).toBe("ב");
+});
+
+test("an emergency export restores the workout and nothing else", async ({ page }) => {
+  await open(page, "/workouts?start=tpl-legs", { [WORKOUTS]: [workout("old", "2026-01-05")] });
+  await fill(page);
+  await page.getByLabel('משקל (ק"ג), סט 1').first().fill("100");
+  const bar = page.getByTestId("draft-not-saved");
+  await expect(bar).toBeVisible();
+  const fromBar = await download(page, () => bar.getByRole("button", { name: "ייצוא" }).click());
+  expect(fromBar.name).toMatch(/^fit-os-workout-.*\.json$/);
+
+  // The same from the failed save, and from another screen.
+  await finishWorkout(page);
+  const failed = page.getByRole("dialog", { name: "האימון לא נשמר" });
+  const fromDialog = await download(page, () =>
+    failed.getByRole("button", { name: "ייצוא האימון לקובץ" }).click(),
+  );
+  await failed.getByRole("button", { name: "חזרה לאימון" }).click();
+  await page.locator('nav a[href="/nutrition"]').click();
+  const fromNotice = await download(page, () =>
+    unsavedNotice(page).getByRole("button", { name: "ייצוא" }).click(),
+  );
+  for (const { text } of [fromBar, fromDialog, fromNotice]) {
+    const { data } = JSON.parse(text);
+    expect(Object.keys(data)).toEqual(["activeWorkoutDraft"]);
+    expect(data.activeWorkoutDraft.entries[0].sets[0].weightKg).toBe(100);
+  }
+
+  // On a device with room, as if the app had been closed.
+  await free(page);
+  await page.evaluate((k) => localStorage.removeItem(k), DRAFT_KEY);
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/privacy");
+  await page.evaluate((k) => localStorage.removeItem(k), DRAFT_KEY);
+  await loadBackup(page, JSON.parse(fromNotice.text).data);
+  await button(page, "שחזר עכשיו").click();
+  await page.getByRole("dialog").getByRole("button", { name: "שחזר עכשיו" }).click();
+  await expect.poll(() => raw(page, DRAFT_KEY)).not.toBeNull();
+  expect(await read(page, WORKOUTS)).toEqual([workout("old", "2026-01-05")]);
+  await page.goto("/workouts");
+  await button(page, "המשך אימון").click();
+  await expect(page.getByLabel('משקל (ק"ג), סט 1').first()).toHaveValue("100");
+  await finishWorkout(page);
+  await expect(page.getByTestId("workout-completion")).toBeVisible();
+  expect(await read(page, WORKOUTS)).toHaveLength(2);
+});
+
+test("a full backup includes a workout that isn't stored", async ({ page }) => {
+  await open(page, "/workouts?new=1");
+  await fill(page, [DRAFT_KEY]);
+  await page.locator("#workout-title").fill("רק בזיכרון");
+  await page.locator('nav a[href="/more"]').click();
+  await page.locator('a[href="/backup"]').first().click();
+  const { text } = await download(page, () => button(page, "ייצא גיבוי").click());
+  expect(JSON.parse(text).data.activeWorkoutDraft.title).toBe("רק בזיכרון");
+});
+
+test("unreadable data can be downloaded as it is, and is never restored", async ({ page }) => {
+  const live = '[{"id":"a","date":"2026-01-01"';
+  const copy = '{"half":"נתון';
+  await open(page, "/backup", {
+    [WORKOUTS]: live,
+    [`yfos:unreadable:${LOGS}:2026-12-01T10:00:00.000Z`]: copy,
+  });
+  const before = await page.evaluate(() => JSON.stringify(localStorage));
+  const section = page.getByTestId("unreadable-data");
+  await expect(section.getByRole("listitem")).toHaveCount(2);
+  const items = section.getByRole("button", { name: /הורדת הנתונים/ });
+  const first = await download(page, () => items.nth(0).click());
+  expect(first.text).toBe(live);
+  expect(first.name).toMatch(/^fit-os-unreadable-workouts-.*\.txt$/);
+  const second = await download(page, () => items.nth(1).click());
+  expect(second).toEqual({ name: "fit-os-unreadable-foodLogs-2026-12-01.txt", text: copy });
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "x.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(first.text),
+  });
+  await expect(page.getByText("קובץ הגיבוי לא תקין")).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(before);
+});
+
+test("the recovery section is absent when everything is readable", async ({ page }) => {
+  await open(page, "/backup", { [WORKOUTS]: [workout("a", "2026-01-05")] });
+  await expect(button(page, "ייצא גיבוי")).toBeVisible();
+  await expect(page.getByTestId("unreadable-data")).toHaveCount(0);
 });
 
 /* ---------------------------- Unreadable data --------------------------- */

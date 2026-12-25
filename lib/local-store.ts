@@ -118,6 +118,47 @@ export function writeMany(changes: ReadonlyArray<readonly [key: string, value: u
   return true;
 }
 
+export interface UnreadableData {
+  /** Where it is stored now, which also identifies it. */
+  id: string;
+  /** The key the data belongs to. */
+  key: string;
+  /** When it was set aside, or null while it is still in its original place. */
+  setAside: string | null;
+  /** The stored text, exactly as it is. */
+  raw: string;
+}
+
+/** Every copy set aside, and whatever in `keys` can't be read right now. Read only. */
+export function listUnreadable(keys: readonly string[]): UnreadableData[] {
+  const storage = browserStorage();
+  if (!storage) return [];
+  const found: UnreadableData[] = [];
+  try {
+    for (const key of keys) {
+      const raw = storage.getItem(key);
+      if (raw !== null && parse(key, raw, "readable").state === "unreadable") {
+        found.push({ id: key, key, setAside: null, raw });
+      }
+    }
+    for (let i = 0; i < storage.length; i++) {
+      const id = storage.key(i);
+      if (!id?.startsWith(UNREADABLE_PREFIX)) continue;
+      const [, key, setAside] =
+        /^(.*):(\d{4}-\d\d-\d\dT[\d:.]+Z)$/.exec(id.slice(UNREADABLE_PREFIX.length)) ?? [];
+      found.push({
+        id,
+        key: key ?? id.slice(UNREADABLE_PREFIX.length),
+        setAside: setAside ?? null,
+        raw: storage.getItem(id) ?? "",
+      });
+    }
+  } catch {
+    // Storage is unavailable: there is nothing to offer.
+  }
+  return found;
+}
+
 export const writeJSON = (key: string, value: unknown): boolean => writeMany([[key, value]]);
 
 /** Delete for good, unreadable data and its copies included. Only for "reset all". */

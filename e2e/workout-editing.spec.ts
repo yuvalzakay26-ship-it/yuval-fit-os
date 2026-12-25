@@ -230,7 +230,9 @@ test("statistics and records follow an edit without a reload", async ({ page }) 
   const summary = page.getByTestId("last-workout-summary");
   await expect(summary).toContainText("Push");
   await expect(summary).toContainText("1,560");
-  await expect(summary).toContainText(/1,960\s*ק"ג/);
+  // The total over all time, which includes the older 400 kg workout.
+  await button(page, "הכל").click();
+  await expect(page.locator("[data-metric=volumeKg]")).toContainText("1,960");
   await expect(page.getByText(/^120\s*ק"ג$/)).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { alive: boolean }).alive)).toBe(true);
 });

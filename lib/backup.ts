@@ -21,9 +21,15 @@
 
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "./storage";
-import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
+import {
+  ACTIVE_WORKOUT_DRAFT_KEY,
+  type ActiveWorkoutDraft,
+  getUnsavedWorkoutDraft,
+  reloadActiveWorkoutDraft,
+} from "./active-workout-draft";
+import { downloadText } from "./download";
 import { malformedModule } from "./backup-validation";
-import { isRecord, readStored, writeMany } from "./local-store";
+import { isRecord, listUnreadable, readStored, writeMany, type UnreadableData } from "./local-store";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
@@ -180,7 +186,12 @@ function isMeaningfulDraft(value: unknown): boolean {
  */
 export function createBackup(now: Date = new Date()): Backup {
   const data: Record<string, unknown> = {};
+  const unsavedDraft = getUnsavedWorkoutDraft();
   for (const mod of BACKUP_MODULES) {
+    if (mod.field === "activeWorkoutDraft" && unsavedDraft) {
+      data[mod.field] = unsavedDraft;
+      continue;
+    }
     const stored = readStored(mod.storageKey);
     if (stored.state === "unreadable") continue;
     const value = stored.state === "ok" ? stored.value : null;
@@ -190,6 +201,10 @@ export function createBackup(now: Date = new Date()): Backup {
       data[mod.field] = value;
     }
   }
+  return wrapBackup(data, now);
+}
+
+function wrapBackup(data: Record<string, unknown>, now: Date): Backup {
   return {
     app: BACKUP_APP_NAME,
     backupVersion: BACKUP_VERSION,
@@ -197,6 +212,34 @@ export function createBackup(now: Date = new Date()): Backup {
     source: "local",
     data,
   };
+}
+
+/**
+ * Save one unfinished workout to a file, for when the device can't store it. The file is
+ * a backup holding only the draft, so restoring it brings the workout back and leaves
+ * everything else alone.
+ */
+export function exportWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
+  const now = new Date();
+  return downloadText(
+    `fit-os-workout-${toISODate(now)}.json`,
+    serializeBackup(wrapBackup({ activeWorkoutDraft: draft }, now)),
+  );
+}
+
+/** Unreadable data on this device, set aside or still in place, with a name to show. */
+export function unreadableData(): Array<UnreadableData & { label: string }> {
+  return listUnreadable(BACKUP_MODULES.map((mod) => mod.storageKey)).map((item) => ({
+    ...item,
+    label: BACKUP_MODULES.find((mod) => mod.storageKey === item.key)?.label ?? item.key,
+  }));
+}
+
+/** Save it exactly as stored. A plain text file, so it isn't mistaken for a backup. */
+export function downloadUnreadable(item: UnreadableData): boolean {
+  const name = item.key.replace(/^yfos:/, "").replace(/[^\w-]+/g, "-");
+  const date = item.setAside?.slice(0, 10) ?? toISODate(new Date());
+  return downloadText(`fit-os-unreadable-${name}-${date}.txt`, item.raw, "text/plain");
 }
 
 /** Pretty-print a backup as the exact JSON text that gets downloaded/copied. */
@@ -398,6 +441,7 @@ export function restoreBackup(backup: Backup): RestoreResult {
     ),
   );
   if (!restored) return { ok: false, error: "write-failed" };
+  if (Object.hasOwn(backup.data, "activeWorkoutDraft")) reloadActiveWorkoutDraft();
   updateBackupMeta({
     lastRestoredAt: new Date().toISOString(),
     lastRestoredBackupCreatedAt: backup.createdAt || undefined,
