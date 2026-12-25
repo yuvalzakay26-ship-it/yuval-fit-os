@@ -3,12 +3,14 @@
 
 import { parseBarcode } from "./barcode";
 import { MAX_FOOD_NAME } from "./foods";
-import { toValueText, type ValueText } from "./food-values";
+import type { Measure } from "./food-portions";
+import { maxPer100, toValueText, type ValueText } from "./food-values";
 
 /** Reads must identify the app. Browsers can't set User-Agent; the API accepts this one. */
 const APP = "FitOS/1.0 (https://yuval-fit-os.vercel.app)";
 const FIELDS =
-  "code,product_name,product_name_he,brands,serving_quantity,serving_quantity_unit,nutriments";
+  "code,product_name,product_name_he,brands,quantity,product_quantity,product_quantity_unit," +
+  "serving_size,serving_quantity,serving_quantity_unit,nutriments";
 const TIMEOUT_MS = 10_000;
 /** Their limit is 15 a minute for each user; this stays below it. */
 const MAX_PER_MINUTE = 10;
@@ -17,14 +19,21 @@ export const productUrl = (barcode: string) =>
   `https://world.openfoodfacts.org/product/${barcode}`;
 export const ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/";
 
+export interface Size {
+  amount: number;
+  measure: Measure;
+}
+
 export interface OffProduct {
   /** Empty when the record has none. */
   name: string;
   brand: string;
-  /** Per 100 g or 100 ml. Missing or impossible values are empty, never 0. */
+  /** Per 100 of `measure`. Missing or impossible values are empty, never 0. */
   values: ValueText;
-  /** Grams or ml in one serving, as text. */
-  serving: string;
+  /** Null when the record doesn't tell, or contradicts itself. */
+  measure: Measure | null;
+  serving: Size | null;
+  package: Size | null;
 }
 
 export type LookupResult =
@@ -47,28 +56,55 @@ function amount(value: unknown, max: number): number | undefined {
   return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 100) / 100 : undefined;
 }
 
+/** The measure in words like "33 cl" or "1 portion (30 g)"; undefined if none or both. */
+function measureInText(words: string): Measure | undefined {
+  const volume = /\d\s*(ml|cl|dl|l)\b/i.test(words);
+  const mass = /\d\s*(mg|g|gr|kg)\b/i.test(words);
+  return volume === mass ? undefined : volume ? "ml" : "gram";
+}
+
+/**
+ * A size, which they normalize to g or ml. Older records lack the unit, so it is then read
+ * from the label's words. Without a unit the number is useless.
+ */
+function size(quantity: unknown, unit: unknown, words: unknown, max: number): Size | null {
+  const n = amount(quantity, max);
+  const name = text(unit).toLowerCase();
+  const measure =
+    name === "g" ? "gram" : name === "ml" ? "ml" : name ? undefined : measureInText(text(words));
+  return n && measure ? { amount: n, measure } : null;
+}
+
 /** The parts of a record the app uses. Null when it is for another product. */
 export function readProduct(barcode: string, raw: unknown): OffProduct | null {
   if (!isRecord(raw) || parseBarcode(String(raw.code ?? "")) !== barcode) return null;
   const nutriments = isRecord(raw.nutriments) ? raw.nutriments : {};
-  // Always per 100 g (100 ml for drinks), whatever the label's own basis was.
+  const serving = size(raw.serving_quantity, raw.serving_quantity_unit, raw.serving_size, 2000);
+  const pack = size(raw.product_quantity, raw.product_quantity_unit, raw.quantity, 20_000);
+  // The `_100g` values are per 100 ml for products sold by volume, and nothing in the record
+  // says so (`nutrition_data_per` is "100g" for cola too). Only its sizes tell.
+  const measure =
+    serving && pack && serving.measure !== pack.measure
+      ? null
+      : (pack?.measure ?? serving?.measure ?? null);
   const per100 = (key: string, max: number) => {
     const n = amount(nutriments[`${key}_100g`], max);
     return n === undefined ? "" : String(n);
   };
-  const unit = text(raw.serving_quantity_unit).toLowerCase();
-  const serving = ["", "g", "ml"].includes(unit) ? amount(raw.serving_quantity, 2000) : undefined;
+  const max = maxPer100(measure);
   return {
     name: (text(raw.product_name_he) || text(raw.product_name)).slice(0, MAX_FOOD_NAME),
     brand: text(raw.brands).split(",")[0].slice(0, MAX_FOOD_NAME),
     values: {
       ...toValueText(),
       calories: per100("energy-kcal", 900),
-      protein: per100("proteins", 100),
-      carbs: per100("carbohydrates", 100),
-      fat: per100("fat", 100),
+      protein: per100("proteins", max),
+      carbs: per100("carbohydrates", max),
+      fat: per100("fat", max),
     },
-    serving: serving ? String(serving) : "",
+    measure,
+    serving,
+    package: pack,
   };
 }
 

@@ -21,7 +21,8 @@ the values once, for 100 g or for one portion. Either way they scale with the qu
 - Order: the user's saved values (or the personal food), the reference, the latest entry.
 - `referenceId` on an entry or a saved value means the values are the reference's own.
   Typing other values, e.g. from a label, removes it; "חזרה לערכי USDA" brings them back.
-- Units: גרם, מנה, כוס, פרוסה, יחידה. Going between units needs the weight of a portion,
+- Units: גרם, מנה, כוס, פרוסה, יחידה. Barcode products also have אריזה, and מ״ל instead of
+  גרם when measured by volume ([`BARCODE_SCAN.md`](BARCODE_SCAN.md)). Going between units needs the weight of a portion,
   which is asked for once and remembered. Without it the entry can't be saved.
 - Saved quantity words that can't be read ("חצי צלחת") count as one serving and are kept
   as written while the quantity is unchanged.

@@ -23,7 +23,14 @@ leaving and in the background. Images are never stored or sent.
 
 ## Values
 
-- Per 100 g, or 100 ml for drinks, which are logged as grams: 340 ml is "340 גרם".
+- Per 100 g or per 100 ml, kept in the product's `quantity` ("100 גרם", "100 מ״ל"). Portion
+  sizes (`unitGrams`: serving, package, cup…) are in that same measure.
+- Grams and ml never convert into each other. Changing a product's measure clears its sizes,
+  and an entry logged in the other measure keeps its own quantity and values.
+- Open Food Facts names every value `_100g`, also for drinks, and `nutrition_data_per` doesn't
+  tell either. The measure comes from the units of the package and the serving. If they are
+  missing or disagree, the user has to choose from the label.
+- Products saved before this, all as "100 גרם", stay so until the user changes them.
 - All four are required. A value the source lacks, or an impossible one, stays empty; it is
   never saved as 0. A typed 0 is real, so diet drinks count as having values.
 - Calories that don't fit the macros show a hint; they can still be saved.

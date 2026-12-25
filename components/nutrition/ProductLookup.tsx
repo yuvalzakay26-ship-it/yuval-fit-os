@@ -97,7 +97,9 @@ export function ProductLookup({
           name: product?.name ?? "",
           brand: product?.brand ?? "",
           values: product?.values ?? toValueText(),
-          serving: product?.serving ?? "",
+          measure: product?.measure ?? null,
+          serving: product?.serving ?? null,
+          package: product?.package ?? null,
         }}
         onSaved={onSaved}
       />

@@ -8,8 +8,10 @@ import { foodReference } from "./food-reference";
 import {
   basisFromText,
   FOOD_UNITS,
+  isMeasure,
   type Basis,
   type FoodUnit,
+  type Measure,
   type NutritionValues,
   type UnitGrams,
 } from "./food-portions";
@@ -32,13 +34,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isAmount = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-/** Weights per unit without anything that isn't a positive number. */
+/** Sizes per unit without anything that isn't a positive number. */
 export function sanitizeUnitGrams(value: unknown): UnitGrams {
   if (!isRecord(value)) return {};
   return Object.fromEntries(
     Object.entries(value).filter(
       ([unit, grams]) =>
-        unit !== "gram" && Object.hasOwn(FOOD_UNITS, unit) && isAmount(grams) && grams > 0,
+        Object.hasOwn(FOOD_UNITS, unit) &&
+        !isMeasure(unit as FoodUnit) &&
+        isAmount(grams) &&
+        grams > 0,
     ),
   ) as Partial<Record<FoodUnit, number>>;
 }
@@ -73,6 +78,7 @@ export function sanitizeCustomFoods(value: unknown): CustomFood[] {
 const PRODUCT_ID = "barcode-";
 /** One saved product per barcode. */
 export const productId = (barcode: string) => PRODUCT_ID + barcode;
+export const isProductId = (id?: string) => Boolean(id?.startsWith(PRODUCT_ID));
 
 /** Stored or restored foods with a barcode. */
 export function sanitizeProducts(value: unknown): CustomFood[] {
@@ -170,7 +176,9 @@ export function recentFoods(logs: FoodLog[], limit = 8): FoodLog[] {
 export interface KnownValues {
   values: NutritionValues;
   basis: Basis;
+  /** Sizes of portions, in `measure`. */
   unitGrams: UnitGrams;
+  measure: Measure;
   /** Set for reference values (see lib/food-reference.ts), not for the user's own. */
   referenceId?: number;
 }
@@ -185,8 +193,9 @@ type Stored = NutritionValues & {
  * Null when everything is empty: no values were entered. A product's values were all
  * confirmed, so its zeros are real (water, diet drinks).
  */
-function known(stored: Stored, confirmed = false): KnownValues | null {
+function known(stored: Stored, product: boolean, confirmed = product): KnownValues | null {
   const { quantity, unitGrams, referenceId, calories, protein, carbs, fat } = stored;
+  const basis = basisFromText(quantity, product);
   if (!confirmed && !referenceId && !calories && protein + carbs + fat === 0) return null;
   return {
     // Older saved values stored calories that weren't entered as 0.
@@ -196,18 +205,35 @@ function known(stored: Stored, confirmed = false): KnownValues | null {
       carbs,
       fat,
     },
-    basis: basisFromText(quantity),
+    basis,
     unitGrams: sanitizeUnitGrams(unitGrams),
+    measure: basis.unit === "ml" ? "ml" : "gram",
     ...(referenceId ? { referenceId } : {}),
   };
 }
 
+export const basisOfLog = (log: FoodLog): Basis =>
+  basisFromText(log.quantityText, isProductId(log.sourceFoodId));
+
 /** The values of a diary entry, for the quantity it was logged with. */
 export function valuesOfLog(log: FoodLog): KnownValues | null {
+  const product = isProductId(log.sourceFoodId);
   return known(
     { ...log, quantity: log.quantityText },
-    log.sourceFoodId?.startsWith(PRODUCT_ID) && log.calories !== undefined,
+    product,
+    product && log.calories !== undefined,
   );
+}
+
+/**
+ * An entry's own values, with the portion sizes of its food. Not when the entry is in grams
+ * and the food is now in ml, or the reverse: those sizes are in the other measure.
+ */
+export function valuesForEditing(log: FoodLog, food: KnownValues | null): KnownValues | null {
+  const own = valuesOfLog(log);
+  if (!own) return null;
+  const measure = isMeasure(own.basis.unit) ? own.basis.unit : (food?.measure ?? "gram");
+  return { ...own, measure, unitGrams: food?.measure === measure ? food.unitGrams : {} };
 }
 
 /** The reference values of a built-in food, or null when it has no reliable source. */
@@ -218,6 +244,7 @@ export function valuesOfReference(foodId: string, unitGrams: UnitGrams = {}): Kn
         values: reference.values,
         basis: { amount: 100, unit: "gram" },
         unitGrams,
+        measure: "gram",
         referenceId: reference.fdcId,
       }
     : null;

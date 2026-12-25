@@ -1,4 +1,10 @@
-import { FOOD_UNITS, parseDecimal, UNIT_ORDER, type FoodUnit } from "@/lib/food-portions";
+import {
+  FOOD_UNITS,
+  isMeasure,
+  parseDecimal,
+  UNIT_ORDER,
+  type FoodUnit,
+} from "@/lib/food-portions";
 import { cn } from "@/lib/utils";
 
 /** An amount with −/+ and the unit it is in. */
@@ -7,6 +13,7 @@ export function QuantityField({
   label,
   amount,
   unit,
+  units = UNIT_ORDER,
   onAmount,
   onUnit,
 }: {
@@ -15,10 +22,12 @@ export function QuantityField({
   /** As typed. */
   amount: string;
   unit: FoodUnit;
+  /** The units to choose from. */
+  units?: FoodUnit[];
   onAmount: (amount: string) => void;
   onUnit: (unit: FoodUnit) => void;
 }) {
-  const size = unit === "gram" ? 10 : 0.5;
+  const size = isMeasure(unit) ? 10 : 0.5;
   const current = parseDecimal(amount) ?? 0;
   const step = (by: number) => onAmount(String(+Math.max(0, current + by).toFixed(2)));
   const button =
@@ -56,9 +65,12 @@ export function QuantityField({
       <div
         role="group"
         aria-label="יחידת מידה"
-        className="mt-2 grid grid-cols-5 gap-1 rounded-xl bg-surface-2 p-1"
+        className={cn(
+          "mt-2 grid gap-1 rounded-xl bg-surface-2 p-1",
+          units.length > 5 ? "grid-cols-6" : "grid-cols-5",
+        )}
       >
-        {UNIT_ORDER.map((value) => (
+        {units.map((value) => (
           <button
             key={value}
             type="button"

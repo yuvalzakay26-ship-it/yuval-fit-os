@@ -1,7 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { isStoreBarcode, parseBarcode } from "../lib/barcode";
+import type { FoodLog } from "../lib/fitness-types";
+import { basisFromText, scaleNutrition } from "../lib/food-portions";
 import { looksWrong } from "../lib/food-values";
-import { sanitizeProducts } from "../lib/foods";
+import { sanitizeProducts, valuesForEditing, valuesOfLog } from "../lib/foods";
 import { readProduct } from "../lib/open-food-facts";
 import { seedWelcomeSeen } from "./fixtures";
 
@@ -45,7 +47,9 @@ test("a record is read strictly: unknown isn't zero, and units are per 100", () 
     name: "משקה חלבון בטעם וניל",
     brand: "Tnuva",
     values: { calories: "67", protein: "7.4", carbs: "5", fat: "1.9" },
-    serving: "340",
+    measure: "gram",
+    serving: { amount: 340, measure: "gram" },
+    package: null,
   });
   expect(readProduct(CODE, { ...RECORD, code: "3017620422003" })).toBeNull();
   const odd = readProduct(CODE, {
@@ -54,9 +58,48 @@ test("a record is read strictly: unknown isn't zero, and units are per 100", () 
     serving_quantity_unit: "bottle",
     nutriments: { "energy-kcal_100g": 2800, energy_100g: 280, proteins_100g: "4.30000019", carbohydrates_100g: 0, fat_serving: 3 },
   })!;
-  expect(odd).toEqual({ name: "", brand: "", values: { calories: "", protein: "4.3", carbs: "0", fat: "" }, serving: "" });
+  expect(odd).toEqual({ name: "", brand: "", values: { calories: "", protein: "4.3", carbs: "0", fat: "" }, measure: null, serving: null, package: null });
   expect(looksWrong({ calories: 67, protein: 7.4, carbs: 5, fat: 1.9 })).toBe(false);
   expect(looksWrong({ calories: 280, protein: 7.4, carbs: 5, fat: 1.9 })).toBe(true);
+});
+
+test("the measure comes from the record's sizes, and is never guessed", () => {
+  const of = (extra: object) => {
+    const { measure, serving, package: pack } = readProduct(CODE, { code: CODE, nutrition_data_per: "100g", ...extra })!;
+    return [measure, serving?.amount, pack?.amount];
+  };
+  expect(of({ product_quantity: 330, product_quantity_unit: "ml", serving_quantity: "250", serving_quantity_unit: "ml" })).toEqual(["ml", 250, 330]);
+  expect(of({ product_quantity: 400, product_quantity_unit: "g" })).toEqual(["gram", undefined, 400]);
+  // Older records have no unit fields.
+  expect(of({ product_quantity: 1500, quantity: "1.5 L" })).toEqual(["ml", undefined, 1500]);
+  expect(of({ serving_quantity: 30, serving_size: "1 portion (30 g)" })).toEqual(["gram", 30, undefined]);
+  // A unit without a size, no unit, both, or a contradiction: unknown.
+  expect(of({ serving_quantity_unit: "g" })).toEqual([null, undefined, undefined]);
+  expect(of({ product_quantity: 330 })).toEqual([null, undefined, undefined]);
+  expect(of({ serving_quantity: 30, serving_size: "30 g (200 ml)" })).toEqual([null, undefined, undefined]);
+  expect(of({ product_quantity: 330, product_quantity_unit: "ml", serving_quantity: 340, serving_quantity_unit: "g" })).toEqual([null, 340, 330]);
+});
+
+test("grams and millilitres never convert into each other", () => {
+  const values = { calories: 42, protein: 0, carbs: 10.6, fat: 0 };
+  const per100 = { amount: 100, unit: "ml" } as const;
+  expect(scaleNutrition(values, per100, 330, "ml", {}, "ml")).toMatchObject({ calories: 138.6 });
+  expect(scaleNutrition(values, per100, 2, "package", { package: 330 }, "ml")).toMatchObject({ calories: 277.2 });
+  for (const measure of ["gram", "ml"] as const) {
+    expect(scaleNutrition(values, per100, 330, "gram", { serving: 330 }, measure)).toBeNull();
+    expect(scaleNutrition(values, { amount: 100, unit: "gram" }, 330, "ml", { serving: 330 }, measure)).toBeNull();
+  }
+
+  const log = (quantityText: string, sourceFoodId?: string) =>
+    ({ id: "l", date: "2026-01-01", mealType: "snack", foodName: "x", quantityText, ...values, sourceFoodId }) as FoodLog;
+  const id = `barcode-${CODE}`;
+  const food = { values, basis: per100, measure: "ml", unitGrams: { serving: 250 } } as const;
+  // Sizes in ml aren't used for an entry in grams.
+  expect(valuesForEditing(log("340 גרם", id), food)).toMatchObject({ measure: "gram", unitGrams: {} });
+  expect(valuesForEditing(log("1 מנה", id), food)).toMatchObject({ measure: "ml", unitGrams: { serving: 250 } });
+  // Free text of other foods is read as before.
+  expect(valuesOfLog(log("200 מ״ל"))!.basis).toEqual({ amount: 1, unit: "serving", text: "200 מ״ל" });
+  expect(basisFromText("200 מ״ל", true)).toEqual({ amount: 200, unit: "ml", text: "200 מ״ל" });
 });
 
 const PRODUCTS = "yfos:barcode-products:v1";
@@ -213,6 +256,85 @@ test("scan, check, log, then again without a connection", async ({ page, context
   await expect(page.getByRole("searchbox")).toBeVisible();
 });
 
+test("a drink is measured in ml, with its serving and package", async ({ page }) => {
+  const cola = {
+    code: CODE,
+    product_name: "Cola",
+    product_quantity: 1500,
+    product_quantity_unit: "ml",
+    serving_quantity: 250,
+    serving_quantity_unit: "ml",
+    nutriments: { "energy-kcal_100g": 42, proteins_100g: 0, carbohydrates_100g: 10.6, fat_100g: 0 },
+  };
+  answer = { status: 200, json: { status: 1, product: cola } };
+  await open(page, "ok");
+  await type(page, CODE);
+  await expect(button(page, "100 מ״ל")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("מ״ל במנה אחת")).toHaveValue("250");
+  await expect(page.getByLabel("מ״ל באריזה שלמה")).toHaveValue("1500");
+  // The sizes are in ml, so they are gone in grams.
+  await button(page, "100 גרם").click();
+  await expect(page.getByLabel("גרם במנה אחת")).toHaveValue("");
+  await button(page, "100 מ״ל").click();
+  await expect(page.getByLabel("מ״ל במנה אחת")).toHaveValue("250");
+  await button(page, CONFIRM).click();
+
+  const preview = page.getByTestId("food-preview");
+  await expect(preview).toContainText("לפי 100 מ״ל");
+  await expect(button(page, "גרם")).toHaveCount(0);
+  await button(page, "אריזה").click();
+  await expect(preview).toContainText("630");
+  await button(page, "מנה").click();
+  await expect(preview).toContainText("105");
+  await button(page, "כוס").click();
+  await expect(page.getByLabel("כמה מ״ל יש בכוס?")).toBeVisible();
+  await expect(button(page, "שמירה ליומן")).toBeDisabled();
+  await button(page, "מ״ל").click();
+  await button(page, "330").click();
+  await page.screenshot({ path: "qa/screens/barcode-ml.png", animations: "disabled", fullPage: true });
+  await button(page, "שמירה ליומן").click();
+  await expect(page.getByText("330 מ״ל").first()).toBeVisible();
+  expect(await read(page, LOGS)).toMatchObject([{ quantityText: "330 מ״ל", calories: 138.6, carbs: 34.98 }]);
+  const [saved] = await read(page, PRODUCTS);
+  expect(saved).toMatchObject({ quantity: "100 מ״ל", unitGrams: { serving: 250, package: 1500 }, product: { source: "openfoodfacts" } });
+  expect(saved.product.corrected).toBeUndefined();
+});
+
+test("a product saved in grams can move to ml, and its entries stay as they were", async ({ page }) => {
+  await open(page, "ok");
+  const entry = {
+    id: "old", date: "2026-01-05", mealType: "snack", foodName: "משקה וניל", quantityText: "340 גרם",
+    calories: 227.8, protein: 25.16, carbs: 17, fat: 6.46, sourceFoodId: `barcode-${CODE}`,
+  };
+  await page.evaluate(
+    ([p, l, products, logs]) => {
+      localStorage.setItem(p, products);
+      localStorage.setItem(l, logs);
+    },
+    [PRODUCTS, LOGS, JSON.stringify([product({ unitGrams: { serving: 340, cup: 200 } })]), JSON.stringify([entry])],
+  );
+  await page.goto(`/nutrition/add?editFood=barcode-${CODE}`);
+  await expect(button(page, "100 גרם")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "100 מ״ל").click();
+  await page.getByLabel("מ״ל במנה אחת").fill("330");
+  await button(page, "שמירת המאכל").click();
+  await expect.poll(() => read(page, PRODUCTS)).toMatchObject([{ quantity: "100 מ״ל", unitGrams: { serving: 330 } }]);
+  expect((await read(page, PRODUCTS))[0].unitGrams).toEqual({ serving: 330 });
+  expect(await read(page, LOGS)).toEqual([entry]);
+
+  // A new entry doesn't start from the old one's grams.
+  await page.goto(`/nutrition/add?foodId=barcode-${CODE}`);
+  await expect(button(page, "מ״ל")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("100");
+  // The old entry still opens, and saves, in grams.
+  await page.goto("/nutrition/add?edit=old&date=2026-01-05");
+  await expect(button(page, "גרם")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "מ״ל")).toHaveCount(0);
+  await button(page, "שמירת שינויים").click();
+  await expect(page).toHaveURL(/\/nutrition\?date=2026-01-05$/);
+  expect(await read(page, LOGS)).toEqual([entry]);
+});
+
 test("missing values must be completed, and zeros are real", async ({ page }) => {
   answer = { status: 200, json: { status: 1, product: { code: CODE, product_name: "מים בטעמים", nutriments: { proteins_100g: 0 } } } };
   await open(page, "ok");
@@ -222,6 +344,10 @@ test("missing values must be completed, and zeros are real", async ({ page }) =>
   await expect(page.getByText("חלק מהערכים חסרים במקור")).toBeVisible();
   await expect(button(page, CONFIRM)).toBeDisabled();
   for (const key of ["calories", "carbs", "fat"]) await page.locator(`#food-${key}`).fill("0");
+  // Nor is the measure assumed.
+  await expect(page.getByText("יש לבחור לפי התווית")).toBeVisible();
+  await expect(button(page, CONFIRM)).toBeDisabled();
+  await button(page, "100 גרם").click();
   await button(page, CONFIRM).click();
   await expect(page.getByTestId("food-preview")).toContainText("לפי 100 גרם");
   await button(page, "שמירה ליומן").click();
@@ -250,6 +376,7 @@ test("not found, busy or unreachable leads to manual entry, once", async ({ page
   await expect(page.getByText("הקלוריות לא מתאימות")).toBeVisible();
   await page.locator("#food-calories").fill("330");
   await expect(page.getByText("הקלוריות לא מתאימות")).toHaveCount(0);
+  await button(page, "100 גרם").click();
   await button(page, "שמירה והמשך לכמות").click();
   await expect(page.getByTestId("food-preview")).toContainText("330");
   expect((await read(page, PRODUCTS))[0].product).toEqual({ barcode: CODE, source: "user" });

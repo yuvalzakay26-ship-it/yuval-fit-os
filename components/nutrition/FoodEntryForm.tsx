@@ -12,19 +12,28 @@ import type { FoodLog, MealType } from "@/lib/fitness-types";
 import type { FoodCategory } from "@/lib/food-library";
 import { foodReference, referenceUrl } from "@/lib/food-reference";
 import {
-  basisFromText,
   FOOD_UNITS,
   formatOneDecimal,
   formatQuantity,
+  isMeasure,
   missingWeights,
   parseDecimal,
+  productUnits,
   scaleNutrition,
   type Basis,
   type FoodUnit,
   type UnitGrams,
 } from "@/lib/food-portions";
 import { parseValueText, toValueText } from "@/lib/food-values";
-import { logImagePath, MAX_FOOD_NAME, valuesOfReference, type Food, type KnownValues } from "@/lib/foods";
+import {
+  basisOfLog,
+  isProductId,
+  logImagePath,
+  MAX_FOOD_NAME,
+  valuesOfReference,
+  type Food,
+  type KnownValues,
+} from "@/lib/foods";
 import { suggestMeal } from "@/lib/nutrition-reuse";
 import { cn, createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -38,8 +47,9 @@ import { OffCredit } from "./OffCredit";
 import { QuantityField } from "./QuantityField";
 
 const HUNDRED_GRAMS: Basis = { amount: 100, unit: "gram" };
-const QUICK: Record<"gram" | "portion", number[]> = {
+const QUICK: Record<"gram" | "ml" | "portion", number[]> = {
   gram: [50, 100, 150, 200, 250],
+  ml: [100, 200, 250, 330, 500],
   portion: [0.5, 1, 1.5, 2, 3],
 };
 
@@ -69,15 +79,17 @@ export function FoodEntryForm({
 }) {
   const favorites = useFavoriteFoods();
   const imagePath = food?.imagePath ?? (log && logImagePath(log));
+  const measure = known?.measure ?? "gram";
   // Values belong to one quantity. An entry without values keeps its own quantity.
   const [basis, setBasis] = useState<Basis>(() =>
-    known ? known.basis : editing && log ? basisFromText(log.quantityText) : HUNDRED_GRAMS,
+    known ? known.basis : editing && log ? basisOfLog(log) : HUNDRED_GRAMS,
   );
   const [initial] = useState(() => {
     // Start from the last quantity, unless its portion has no known weight.
-    const last = log && basisFromText(log.quantityText);
+    const last = log && basisOfLog(log);
     const usable =
-      last && (editing || missingWeights(basis, last.unit, known?.unitGrams ?? {}).length === 0);
+      last &&
+      (editing || missingWeights(basis, last.unit, known?.unitGrams ?? {}, measure).length === 0);
     const quantity = usable ? last : basis;
     return {
       name: log && !food ? log.foodName : (food?.name ?? ""),
@@ -102,7 +114,7 @@ export function FoodEntryForm({
   const [meal, setMeal] = useState<MealType>(
     () => (editing && log ? log.mealType : suggestMeal(date, log)),
   );
-  const askWeights = missingWeights(basis, unit, {});
+  const askWeights = missingWeights(basis, unit, {}, measure);
 
   const unitGrams: UnitGrams = {};
   for (const [key, text] of Object.entries(weights) as Array<[FoodUnit, string]>) {
@@ -113,8 +125,10 @@ export function FoodEntryForm({
   const parsed = parseValueText(values);
   const empty = parsed === "empty";
   const result =
-    parsed === null || empty ? null : scaleNutrition(parsed, basis, quantity, unit, unitGrams);
-  const needsWeight = !empty && missingWeights(basis, unit, unitGrams).length > 0;
+    parsed === null || empty
+      ? null
+      : scaleNutrition(parsed, basis, quantity, unit, unitGrams, measure);
+  const needsWeight = !empty && missingWeights(basis, unit, unitGrams, measure).length > 0;
   const canSave = name.trim() !== "" && quantity > 0 && parsed !== null && !needsWeight;
 
   const usesReference =
@@ -245,15 +259,16 @@ export function FoodEntryForm({
           label="כמות"
           amount={amount}
           unit={unit}
+          units={isProductId(food?.id ?? log?.sourceFoodId) ? productUnits(measure) : undefined}
           onAmount={setAmount}
           onUnit={(next) => {
             // 150 grams doesn't become 150 slices.
-            if ((next === "gram") !== (unit === "gram")) setAmount(next === "gram" ? "100" : "1");
+            if (isMeasure(next) !== isMeasure(unit)) setAmount(isMeasure(next) ? "100" : "1");
             setUnit(next);
           }}
         />
         <div className="flex gap-1.5">
-          {QUICK[unit === "gram" ? "gram" : "portion"].map((n) => (
+          {QUICK[isMeasure(unit) ? unit : "portion"].map((n) => (
             <button
               key={n}
               type="button"
@@ -274,7 +289,7 @@ export function FoodEntryForm({
           askWeights.map((u) => (
             <label key={u} className="flex items-center justify-between gap-3 text-[13px]">
               <span className="font-semibold text-foreground">
-                כמה גרם יש ב{FOOD_UNITS[u].one}?
+                כמה {FOOD_UNITS[measure].one} יש ב{FOOD_UNITS[u].one}?
               </span>
               <input
                 inputMode="decimal"
@@ -382,7 +397,9 @@ export function FoodEntryForm({
             >
               <span className="min-w-0 text-start">
                 {needsWeight
-                  ? "חסר משקל כדי לחשב"
+                  ? measure === "ml"
+                    ? "חסר נפח כדי לחשב"
+                    : "חסר משקל כדי לחשב"
                   : [
                       usesReference ? "ערכי USDA" : reference ? "הערכים שלך" : "",
                       `לפי ${basisLabel(basis)}`,

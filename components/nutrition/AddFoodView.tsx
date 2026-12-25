@@ -6,7 +6,15 @@ import { useIsClient } from "@/lib/active-workout-draft";
 import { parseBarcode } from "@/lib/barcode";
 import { addFoodHref, diaryDate, diaryHref, type AddFoodStep } from "@/lib/diary";
 import { useCustomFoods, useFoodLogs, useSavedFoodValues } from "@/lib/fitness-store";
-import { findFood, productId, recentFoods, valuesOfFood, valuesOfLog, type FoodFilter } from "@/lib/foods";
+import {
+  findFood,
+  productId,
+  recentFoods,
+  valuesForEditing,
+  valuesOfFood,
+  valuesOfLog,
+  type FoodFilter,
+} from "@/lib/foods";
 import { formatHebrewDate, todayISO } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
 import { BarcodeScanner } from "./BarcodeScanner";
@@ -61,7 +69,6 @@ export function AddFoodView() {
   const source = logs.find((l) => l.id === params.get("log"));
 
   const foodValues = food ? valuesOfFood(food, saved, customFoods, logs) : null;
-  const ownValues = edited ? valuesOfLog(edited) : null;
 
   const scanning = scan !== null && !scanned;
   const picking = !scanning && !edited && create === null && !editFood && !food && !source;
@@ -124,8 +131,7 @@ export function AddFoodView() {
           date={date}
           food={food}
           log={edited}
-          // Its own values, with the weights known for the food.
-          known={ownValues && { ...ownValues, unitGrams: foodValues?.unitGrams ?? {} }}
+          known={valuesForEditing(edited, foodValues)}
           onSaved={toDiary}
         />
       ) : editFood || create !== null ? (
