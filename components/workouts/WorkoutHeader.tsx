@@ -5,12 +5,10 @@ import { useNow } from "@/lib/use-now";
 import { Card } from "@/components/ui/Card";
 import { CheckIcon, PencilIcon } from "@/components/ui/icons";
 
-export type SaveStatus = "none" | "saved" | "waiting" | "failed";
+export type SaveStatus = "none" | "saved" | "failed";
 
 const STATUS_TEXT: Record<Exclude<SaveStatus, "none">, string> = {
   saved: "נשמר",
-  // An older unsaved workout must be resolved before this one may replace it.
-  waiting: "ממתין לבחירה",
   failed: "לא נשמר",
 };
 

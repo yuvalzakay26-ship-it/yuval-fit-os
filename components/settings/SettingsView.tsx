@@ -120,7 +120,7 @@ export function SettingsView() {
     1024;
 
   const updateGoal = (patch: Partial<typeof settings>) => {
-    updateSettings({ ...settings, ...patch });
+    updateSettings(patch);
   };
 
   const handleWaterGoalChange = (raw: string) => {

@@ -382,7 +382,8 @@ test("backup carries the new data; older backups leave it alone; a full device c
   expect(await read(page, CUSTOM_KEY)).toEqual(custom);
   expect(await read(page, NOTES_KEY)).toEqual(notes);
 
-  const tooBig = { ...backup.data, workouts: [], supplements: ["x".repeat(6_000_000)] };
+  const huge = { id: "s", name: "x".repeat(6_000_000), category: "other", isActive: true };
+  const tooBig = { ...backup.data, workouts: [], supplements: [huge] };
   await page.evaluate((k) => localStorage.setItem(k, '[{"id":"keep"}]'), WORKOUTS_KEY);
   await restore(page, { ...backup, data: tooBig });
   await expect(page.getByText("לא הצלחנו לשמור את הנתונים במכשיר")).toBeVisible();

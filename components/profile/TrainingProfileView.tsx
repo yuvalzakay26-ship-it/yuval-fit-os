@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
+import { saveOrRetry } from "@/lib/save-status";
 import { Button } from "@/components/ui/Button";
+import { SaveError } from "@/components/ui/SaveError";
 import { SectionHeader } from "@/components/ui/PageHeader";
 import { Input, Label, Textarea } from "@/components/ui/Field";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -654,6 +656,7 @@ export function TrainingProfileView() {
   // Set when a defensive save is blocked by a missing required answer: shows a
   // calm notice and the wizard jumps back to that step. Cleared on any move.
   const [missingNotice, setMissingNotice] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   // Show the wizard when creating (no saved profile) or when explicitly editing.
   const showWizard = isEditing || !hasProfile;
@@ -742,7 +745,11 @@ export function TrainingProfileView() {
       setMissingNotice(true);
       return;
     }
-    savePersonalProfile(draftToInput(draft));
+    if (!savePersonalProfile(draftToInput(draft))) {
+      setSaveFailed(true);
+      return;
+    }
+    setSaveFailed(false);
     setIsEditing(false);
     setPhase("intro");
     setStepIndex(0);
@@ -755,8 +762,8 @@ export function TrainingProfileView() {
   };
 
   const handleReset = () => {
-    clearPersonalProfile();
     setConfirmingReset(false);
+    if (!saveOrRetry("profile", clearPersonalProfile)) return;
     setIsEditing(false);
     setPhase("intro");
     setStepIndex(0);
@@ -1022,6 +1029,7 @@ export function TrainingProfileView() {
       {/* Action area */}
       {isSummary ? (
         <div className="space-y-2.5 pt-1">
+          <SaveError show={saveFailed} />
           <Button size="lg" className="w-full" onClick={handleSave}>
             <CheckIcon className="h-5 w-5" /> שמור פרופיל
           </Button>

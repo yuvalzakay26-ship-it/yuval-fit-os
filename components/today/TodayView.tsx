@@ -1,7 +1,8 @@
 "use client";
 
 import { useIsClient } from "@/lib/active-workout-draft";
-import { formatHebrewDate, hebrewGreeting, todayISO } from "@/lib/utils";
+import { useToday } from "@/lib/use-today";
+import { formatHebrewDate, hebrewGreeting } from "@/lib/utils";
 import { SupplementsCard } from "@/components/supplements/SupplementsCard";
 import { WaterCard } from "@/components/water/WaterCard";
 import { TodayNutritionCard } from "./TodayNutritionCard";
@@ -16,6 +17,8 @@ export function TodayView() {
   // The page is prerendered, so the date and greeting must come from the
   // visitor's clock after hydration, never from the build machine's.
   const isClient = useIsClient();
+  // Also re-renders the cards, which all show the current day.
+  const today = useToday();
 
   return (
     <div className="space-y-3">
@@ -24,7 +27,7 @@ export function TodayView() {
           {isClient ? `${hebrewGreeting()}, יובל` : "\u00a0"}
         </h1>
         <p className="mt-0.5 text-[13px] text-muted">
-          {isClient ? formatHebrewDate(todayISO()) : "\u00a0"}
+          {isClient ? formatHebrewDate(today) : "\u00a0"}
         </p>
       </div>
 

@@ -7,6 +7,7 @@ import { getExerciseById } from "@/lib/seed-exercises";
 import { cn, formatHebrewDate } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   BookmarkIcon,
   CheckIcon,
@@ -28,11 +29,13 @@ export function WorkoutHistory({
   /** Open the full view, where the workout can be edited. */
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
-  onSaveAsTemplate?: (session: WorkoutSession) => void;
+  /** Returns whether it was stored. */
+  onSaveAsTemplate?: (session: WorkoutSession) => boolean;
 }) {
   // Briefly swap the bookmark for a check after saving a template.
   const [savedTemplateFor, setSavedTemplateFor] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<WorkoutSession | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -42,7 +45,7 @@ export function WorkoutHistory({
   );
 
   const handleSaveAsTemplate = (session: WorkoutSession) => {
-    onSaveAsTemplate?.(session);
+    if (!onSaveAsTemplate?.(session)) return;
     setSavedTemplateFor(session.id);
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setSavedTemplateFor(null), 2000);
@@ -156,7 +159,7 @@ export function WorkoutHistory({
                       size="sm"
                       variant="ghost"
                       className="text-red-600 dark:text-red-400"
-                      onClick={() => onDelete(session.id)}
+                      onClick={() => setDeleting(session)}
                       aria-label="מחיקת אימון"
                     >
                       <TrashIcon className="h-4 w-4" /> מחק
@@ -168,6 +171,22 @@ export function WorkoutHistory({
           );
         })}
       </ul>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="למחוק את האימון?"
+        description={
+          deleting
+            ? `"${deleting.title}", ${formatHebrewDate(deleting.date)}, יימחק מההיסטוריה. לא ניתן לשחזר אותו.`
+            : undefined
+        }
+        confirmLabel="מחק אימון"
+        tone="danger"
+        onConfirm={() => {
+          if (deleting) onDelete(deleting.id);
+          setDeleting(null);
+        }}
+        onCancel={() => setDeleting(null)}
+      />
     </Card>
   );
 }

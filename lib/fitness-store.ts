@@ -31,9 +31,11 @@ import {
 import { customToExercise } from "./exercise-library";
 import { SEED_EXERCISES, setCustomExerciseSource } from "./seed-exercises";
 import * as storage from "./storage";
-import { EMPTY_WEEKLY_PLAN, WEEKDAYS } from "./weekly-plan";
-import { clearAllGymData } from "./gym-attendance";
-import { clearPersonalProfile } from "./personal-profile";
+import { EMPTY_WEEKLY_PLAN } from "./weekly-plan";
+import { clearActiveWorkoutDraft } from "./active-workout-draft";
+import { ACTIVE_GYM_VISIT_KEY, clearAllGymData, GYM_VISITS_KEY } from "./gym-attendance";
+import { clearPersonalProfile, PERSONAL_PROFILE_KEY } from "./personal-profile";
+import { dismissSaveStatus, saveOrRetry } from "./save-status";
 import {
   clearWaterCelebrationFlag,
   maybeCelebrateWaterGoalCrossing,
@@ -71,6 +73,8 @@ const EMPTY_NOTES: Record<string, string> = {};
 let workoutsCache: WorkoutSession[] | null = null;
 let foodLogsCache: FoodLog[] | null = null;
 let settingsCache: Settings | null = null;
+/** Changes the device refused. They stay on screen, and go along with the next save. */
+let unsavedSettings: Partial<Settings> = {};
 let templatesCache: WorkoutTemplate[] | null = null;
 let weeklyPlanCache: WeeklyPlan | null = null;
 let savedValuesCache: Record<string, SavedFoodValue> | null = null;
@@ -131,7 +135,7 @@ function foodLogsSnapshot(): FoodLog[] {
 }
 
 function settingsSnapshot(): Settings {
-  if (!settingsCache) settingsCache = storage.getSettings();
+  if (!settingsCache) settingsCache = { ...storage.getSettings(), ...unsavedSettings };
   return settingsCache;
 }
 
@@ -279,11 +283,16 @@ export function useSupplementLogs(): SupplementLog[] {
 }
 
 /* ------------------------------ Mutations ------------------------------ */
+// All of them return whether the change was stored; when it wasn't, nothing changed.
+// Changes made with a single tap go through `saveOrRetry`, so the app-wide notice offers
+// a retry. Forms keep their input open and show the failure themselves.
 
-export function addWorkout(session: WorkoutSession): void {
-  storage.saveWorkout(session);
-  workoutsCache = storage.getWorkouts();
+/** Add a finished workout, or replace the one with the same id. */
+export function addWorkout(session: WorkoutSession): boolean {
+  const saved = storage.saveWorkout(session);
+  workoutsCache = null;
   notify();
+  return saved;
 }
 
 /** Save changes to an existing workout. False when they could not be stored. */
@@ -309,19 +318,26 @@ export function saveCustomExercise(
 }
 
 /** Remove from the library; saved workouts and templates that use it keep it. */
-export function removeCustomExercise(id: string): void {
-  storage.removeCustomExercise(id);
-  customExercisesCache = null;
-  exerciseNotesCache = null;
-  notify();
+export function removeCustomExercise(id: string): boolean {
+  return saveOrRetry(`exercise:${id}`, () => {
+    const saved = storage.removeCustomExercise(id);
+    customExercisesCache = null;
+    exerciseNotesCache = null;
+    notify();
+    return saved;
+  });
 }
 
 /** Put a removed personal exercise back in the library. */
-export function restoreCustomExercise(id: string): void {
-  const exercise = storage.getCustomExercises().find((e) => e.id === id);
-  if (exercise) storage.saveCustomExercise({ ...exercise, archivedAt: undefined });
-  customExercisesCache = null;
-  notify();
+export function restoreCustomExercise(id: string): boolean {
+  return saveOrRetry(`exercise:${id}`, () => {
+    const exercise = storage.getCustomExercises().find((e) => e.id === id);
+    const saved =
+      !exercise || storage.saveCustomExercise({ ...exercise, archivedAt: undefined });
+    customExercisesCache = null;
+    notify();
+    return saved;
+  });
 }
 
 /** Save a personal note; an empty one is removed. False when it wasn't stored. */
@@ -332,24 +348,31 @@ export function saveExerciseNote(exerciseId: string, note: string): boolean {
   return saved;
 }
 
-export function removeWorkout(id: string): void {
-  storage.deleteWorkout(id);
-  workoutsCache = storage.getWorkouts();
-  notify();
+export function removeWorkout(id: string): boolean {
+  return saveOrRetry(`workout:${id}`, () => {
+    const saved = storage.deleteWorkout(id);
+    workoutsCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function addFoodLog(log: FoodLog): void {
-  // Capture the pre-save protein total for this log's date so we can detect
-  // crossing into the configured daily goal. `saveFoodLog` is an upsert, so this
-  // works for new logs and edits alike (an edit's old value is already in prev).
-  const date = log.date;
+export const addFoodLog = (log: FoodLog): boolean => addFoodLogs([log]);
+
+/** Add or replace diary entries of one day, all of them or none. */
+export function addFoodLogs(logs: FoodLog[]): boolean {
+  if (logs.length === 0) return true;
+  // Capture the pre-save protein total for this date so we can detect crossing into the
+  // configured daily goal. Saving is an upsert, so this works for new logs and edits
+  // alike (an edit's old value is already in prev).
+  const date = logs[0].date;
   const prevProtein = proteinTotalForDate(storage.getFoodLogs(), date);
-  storage.saveFoodLog(log);
-  foodLogsCache = storage.getFoodLogs();
+  const saved = storage.saveFoodLogs(logs);
+  foodLogsCache = null;
   notify();
 
   // Filling in an earlier day isn't reaching today's goal.
-  if (date !== todayISO()) return;
+  if (!saved || date !== todayISO()) return saved;
 
   // App-wide celebration when this food log crossed today's protein goal (fires
   // only on the below→at-or-above edge; see lib/protein-goal-events.ts).
@@ -357,75 +380,84 @@ export function addFoodLog(log: FoodLog): void {
   // add-again / recent-food shortcut, and AI drafts saved through the normal
   // flow — triggers it identically. UX feedback only; no diet/medical claim.
   const goal = storage.getSettings().proteinGoal ?? 0;
-  const nextProtein = proteinTotalForDate(foodLogsCache, date);
   maybeCelebrateProteinGoalCrossing({
     date,
     prevProteinGrams: prevProtein,
-    nextProteinGrams: nextProtein,
+    nextProteinGrams: proteinTotalForDate(foodLogsSnapshot(), date),
     goalGrams: goal,
+  });
+  return true;
+}
+
+export function removeFoodLog(id: string): boolean {
+  return saveOrRetry(`food:${id}`, () => {
+    const saved = storage.deleteFoodLog(id);
+    foodLogsCache = null;
+    notify();
+    return saved;
   });
 }
 
-export function removeFoodLog(id: string): void {
-  storage.deleteFoodLog(id);
-  foodLogsCache = storage.getFoodLogs();
+export function saveTemplate(template: WorkoutTemplate): boolean {
+  const saved = storage.saveWorkoutTemplate(template);
+  templatesCache = null;
   notify();
-}
-
-export function saveTemplate(template: WorkoutTemplate): void {
-  storage.saveWorkoutTemplate(template);
-  templatesCache = storage.getWorkoutTemplates();
-  notify();
+  return saved;
 }
 
 /** Assign a weekday in the recurring plan, or clear it with `null`. */
 export function setWeeklyPlanDay(
   weekday: Weekday,
   day: WeeklyPlanDay | null,
-): void {
-  weeklyPlanCache = storage.saveWeeklyPlanDay(weekday, day);
-  notify();
+): boolean {
+  return saveOrRetry(`plan:${weekday}`, () => {
+    const saved = storage.saveWeeklyPlanDay(weekday, day);
+    weeklyPlanCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function removeTemplate(id: string): void {
-  // Planned days outlive their template; leave them its latest name.
-  const title = storage.getWorkoutTemplates().find((t) => t.id === id)?.title;
-  const { days } = storage.getWeeklyPlan();
-  for (const weekday of WEEKDAYS) {
-    const day = days[weekday];
-    if (title && day?.type === "workout" && day.templateId === id) {
-      weeklyPlanCache = storage.saveWeeklyPlanDay(weekday, { ...day, title });
-    }
-  }
-  storage.deleteWorkoutTemplate(id);
-  templatesCache = storage.getWorkoutTemplates();
-  notify();
+export function removeTemplate(id: string): boolean {
+  return saveOrRetry(`template:${id}`, () => {
+    const saved = storage.deleteWorkoutTemplate(id);
+    weeklyPlanCache = null;
+    templatesCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function addTemplateFromSession(session: WorkoutSession): WorkoutTemplate {
+export function addTemplateFromSession(session: WorkoutSession): boolean {
   const template = storage.templateFromSession(session);
-  storage.saveWorkoutTemplate(template);
-  templatesCache = storage.getWorkoutTemplates();
-  notify();
-  return template;
+  return saveOrRetry(`template-from:${session.id}`, () => saveTemplate(template));
 }
 
-export function saveFoodValue(value: SavedFoodValue): void {
-  storage.saveSavedFoodValue(value);
-  savedValuesCache = storage.getSavedFoodValues();
-  notify();
+export function saveFoodValue(value: SavedFoodValue): boolean {
+  return saveOrRetry(`food-value:${value.sourceFoodId}`, () => {
+    const saved = storage.saveSavedFoodValue(value);
+    savedValuesCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function removeFoodValue(sourceFoodId: string): void {
-  storage.deleteSavedFoodValue(sourceFoodId);
-  savedValuesCache = storage.getSavedFoodValues();
-  notify();
+export function removeFoodValue(sourceFoodId: string): boolean {
+  return saveOrRetry(`food-value:${sourceFoodId}`, () => {
+    const saved = storage.deleteSavedFoodValue(sourceFoodId);
+    savedValuesCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function clearAllFoodValues(): void {
-  storage.clearSavedFoodValues();
-  savedValuesCache = storage.getSavedFoodValues();
-  notify();
+export function clearAllFoodValues(): boolean {
+  return saveOrRetry("clear:food-values", () => {
+    const saved = storage.clearSavedFoodValues();
+    savedValuesCache = null;
+    notify();
+    return saved;
+  });
 }
 
 /** Add or change a personal food. False when it could not be stored. */
@@ -442,136 +474,194 @@ export function saveCustomFood(food: Omit<CustomFood, "createdAt">): boolean {
   return saved;
 }
 
-export function removeCustomFood(id: string): void {
-  storage.deleteCustomFood(id);
-  customFoodsCache = null;
-  favoritesCache = null;
-  notify();
-}
-
-export function toggleFavoriteFood(sourceFoodId: string): void {
-  storage.toggleFavoriteFood(sourceFoodId);
-  favoritesCache = storage.getFavoriteFoods();
-  notify();
-}
-
-export function clearAllFavoriteFoods(): void {
-  storage.clearFavoriteFoods();
-  favoritesCache = storage.getFavoriteFoods();
-  notify();
-}
-
-export function logWater(date: string, amountMl: number): void {
-  // Capture the pre-add total so we can detect crossing into the daily goal.
-  const prevTotal = waterTotalForDate(storage.getWaterLogs(), date);
-  storage.addWaterEntry(date, amountMl);
-  waterLogsCache = storage.getWaterLogs();
-  notify();
-
-  // App-wide celebration when this drink crossed today's goal (fires once/day;
-  // see lib/water-goal-events.ts). Centralized here so every add surface — the
-  // detail screen, Today, any quick-add card — triggers it identically.
-  const goal = storage.getSettings().waterGoalMl ?? DEFAULT_WATER_GOAL_ML;
-  const nextTotal = waterTotalForDate(waterLogsCache, date);
-  maybeCelebrateWaterGoalCrossing({
-    date,
-    prevTotalMl: prevTotal,
-    nextTotalMl: nextTotal,
-    goalMl: goal,
+export function removeCustomFood(id: string): boolean {
+  return saveOrRetry(`custom-food:${id}`, () => {
+    const saved = storage.deleteCustomFood(id);
+    customFoodsCache = null;
+    favoritesCache = null;
+    notify();
+    return saved;
   });
 }
 
-export function removeWaterEntry(date: string, entryId: string): void {
-  storage.deleteWaterEntry(date, entryId);
-  waterLogsCache = storage.getWaterLogs();
-  notify();
-  // Dropping back below the goal re-arms the celebration for that day.
-  const goal = storage.getSettings().waterGoalMl ?? DEFAULT_WATER_GOAL_ML;
-  if (waterTotalForDate(waterLogsCache, date) < goal) rearmWaterCelebration(date);
+export function toggleFavoriteFood(sourceFoodId: string): boolean {
+  return saveOrRetry(`favorite:${sourceFoodId}`, () => {
+    const saved = storage.toggleFavoriteFood(sourceFoodId);
+    favoritesCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function resetWaterDay(date: string): void {
-  storage.resetWaterDay(date);
-  waterLogsCache = storage.getWaterLogs();
+export function clearAllFavoriteFoods(): boolean {
+  return saveOrRetry("clear:favorites", () => {
+    const saved = storage.clearFavoriteFoods();
+    favoritesCache = null;
+    notify();
+    return saved;
+  });
+}
+
+export function logWater(date: string, amountMl: number): boolean {
+  return saveOrRetry(`water:${date}:${amountMl}`, () => {
+    // Capture the pre-add total so we can detect crossing into the daily goal.
+    const prevTotal = waterTotalForDate(storage.getWaterLogs(), date);
+    const saved = storage.addWaterEntry(date, amountMl);
+    waterLogsCache = null;
+    notify();
+    if (!saved) return false;
+
+    // App-wide celebration when this drink crossed today's goal (fires once/day;
+    // see lib/water-goal-events.ts). Centralized here so every add surface — the
+    // detail screen, Today, any quick-add card — triggers it identically.
+    maybeCelebrateWaterGoalCrossing({
+      date,
+      prevTotalMl: prevTotal,
+      nextTotalMl: waterTotalForDate(waterLogsSnapshot(), date),
+      goalMl: storage.getSettings().waterGoalMl ?? DEFAULT_WATER_GOAL_ML,
+    });
+    return true;
+  });
+}
+
+export function removeWaterEntry(date: string, entryId: string): boolean {
+  return saveOrRetry(`water-entry:${entryId}`, () => {
+    const saved = storage.deleteWaterEntry(date, entryId);
+    waterLogsCache = null;
+    notify();
+    if (!saved) return false;
+    // Dropping back below the goal re-arms the celebration for that day.
+    const goal = storage.getSettings().waterGoalMl ?? DEFAULT_WATER_GOAL_ML;
+    if (waterTotalForDate(waterLogsSnapshot(), date) < goal) rearmWaterCelebration(date);
+    return true;
+  });
+}
+
+export function resetWaterDay(date: string): boolean {
+  return saveOrRetry(`water-reset:${date}`, () => {
+    const saved = storage.resetWaterDay(date);
+    waterLogsCache = null;
+    notify();
+    // A reset clears the day, so reaching the goal again should celebrate again.
+    if (saved) rearmWaterCelebration(date);
+    return saved;
+  });
+}
+
+function storeSettings(patch: Partial<Settings>): boolean {
+  const saved = storage.saveSettings({
+    ...storage.getSettings(),
+    ...unsavedSettings,
+    ...patch,
+  });
+  if (saved) unsavedSettings = {};
+  settingsCache = null;
   notify();
-  // A reset clears the day, so reaching the goal again should celebrate again.
-  rearmWaterCelebration(date);
+  return saved;
 }
 
 /** Persist a new set of water presets (stored inside settings). */
-export function saveWaterPresets(presets: WaterPreset[]): void {
-  storage.saveWaterPresets(presets);
-  settingsCache = storage.getSettings();
-  notify();
+export function saveWaterPresets(presets: WaterPreset[]): boolean {
+  return storeSettings({ waterPresets: presets });
 }
 
 /** Restore the default water presets. */
-export function resetWaterPresets(): void {
-  saveWaterPresets([...DEFAULT_WATER_PRESETS]);
+export function resetWaterPresets(): boolean {
+  return saveWaterPresets([...DEFAULT_WATER_PRESETS]);
 }
 
-export function saveSupplement(supplement: Supplement): void {
-  storage.saveSupplement(supplement);
-  supplementsCache = storage.getSupplements();
+export function saveSupplement(supplement: Supplement): boolean {
+  const saved = storage.saveSupplement(supplement);
+  supplementsCache = null;
   notify();
+  return saved;
 }
 
-export function removeSupplement(id: string): void {
-  storage.deleteSupplement(id);
-  supplementsCache = storage.getSupplements();
-  supplementLogsCache = storage.getSupplementLogs();
-  notify();
+export function removeSupplement(id: string): boolean {
+  return saveOrRetry(`supplement:${id}`, () => {
+    const saved = storage.deleteSupplement(id);
+    supplementsCache = null;
+    supplementLogsCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function toggleSupplementTaken(supplementId: string, date: string): void {
-  // Capture the pre-toggle state so we can detect the not-taken → taken edge.
-  const wasTaken = storage.isSupplementTaken(supplementId, date);
-  storage.toggleSupplementTaken(supplementId, date);
-  supplementLogsCache = storage.getSupplementLogs();
-  notify();
+export function toggleSupplementTaken(supplementId: string, date: string): boolean {
+  return saveOrRetry(`supplement:${supplementId}:${date}`, () => {
+    // Capture the pre-toggle state so we can detect the not-taken → taken edge.
+    const wasTaken = storage.isSupplementTaken(supplementId, date);
+    const saved = storage.toggleSupplementTaken(supplementId, date);
+    supplementLogsCache = null;
+    notify();
+    if (!saved) return false;
 
-  // App-wide success celebration when this tap marked the supplement as taken
-  // today (fires only on the false→true edge; see lib/supplement-events.ts).
-  // Centralized here so every surface — Today's card, the Supplements screen,
-  // any quick-action — triggers it identically. UX feedback only; no medical
-  // claim, dosage, or recommendation.
-  const isTaken = storage.isSupplementTaken(supplementId, date);
-  const supplementName =
-    (supplementsCache ?? storage.getSupplements()).find(
-      (s) => s.id === supplementId,
-    )?.name ?? "";
-  maybeCelebrateSupplementTaken({ wasTaken, isTaken, supplementName });
+    // App-wide success celebration when this tap marked the supplement as taken
+    // today (fires only on the false→true edge; see lib/supplement-events.ts).
+    // Centralized here so every surface — Today's card, the Supplements screen,
+    // any quick-action — triggers it identically. UX feedback only; no medical
+    // claim, dosage, or recommendation.
+    const isTaken = storage.isSupplementTaken(supplementId, date);
+    const supplementName =
+      supplementsSnapshot().find((s) => s.id === supplementId)?.name ?? "";
+    maybeCelebrateSupplementTaken({ wasTaken, isTaken, supplementName });
+    return true;
+  });
 }
 
-export function clearAllSupplements(): void {
-  storage.clearSupplements();
-  supplementsCache = storage.getSupplements();
-  notify();
+export function clearAllSupplements(): boolean {
+  return saveOrRetry("clear:supplements", () => {
+    const saved = storage.clearSupplements();
+    supplementsCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function clearAllSupplementLogs(): void {
-  storage.clearSupplementLogs();
-  supplementLogsCache = storage.getSupplementLogs();
-  notify();
+export function clearAllSupplementLogs(): boolean {
+  return saveOrRetry("clear:supplement-logs", () => {
+    const saved = storage.clearSupplementLogs();
+    supplementLogsCache = null;
+    notify();
+    return saved;
+  });
 }
 
-export function updateSettings(settings: Settings): void {
-  storage.saveSettings(settings);
-  settingsCache = settings;
-  notify();
+/** Change some settings. If they can't be stored they stay in effect, to be retried. */
+export function updateSettings(patch: Partial<Settings>): boolean {
+  unsavedSettings = { ...unsavedSettings, ...patch };
+  return saveOrRetry("settings", () => storeSettings({}));
 }
 
-export function resetAll(): void {
-  storage.resetAllData();
-  // Gym attendance lives in its own module/keys (outside STORAGE_KEYS), so clear
-  // it explicitly here — "reset all data" should remove gym visits too.
-  clearAllGymData();
-  // The personal training profile is likewise its own module/key (outside
-  // STORAGE_KEYS) — "reset all data" should remove it as well.
-  clearPersonalProfile();
-  // The water-celebration flag is isolated bookkeeping (not data / not backed
-  // up); clear it so a fresh start can celebrate again the same day.
-  clearWaterCelebrationFlag();
+/** After a restore: nothing from before it may be saved over the restored data. */
+export function refreshAfterRestore(): void {
+  unsavedSettings = {};
+  dismissSaveStatus();
   invalidate();
   notify();
+}
+
+export function resetAll(): boolean {
+  return saveOrRetry("reset", () => {
+    // Gym attendance and the training profile live in their own modules and keys
+    // (outside STORAGE_KEYS); "reset all data" removes them too.
+    const erased = storage.resetAllData([
+      GYM_VISITS_KEY,
+      ACTIVE_GYM_VISIT_KEY,
+      PERSONAL_PROFILE_KEY,
+    ]);
+    if (!erased) return false;
+    unsavedSettings = {};
+    // Nothing is left to clear; these let their own screens know.
+    clearActiveWorkoutDraft();
+    clearAllGymData();
+    clearPersonalProfile();
+    // The water-celebration flag is isolated bookkeeping (not data / not backed
+    // up); clear it so a fresh start can celebrate again the same day.
+    clearWaterCelebrationFlag();
+    dismissSaveStatus();
+    invalidate();
+    notify();
+    return true;
+  });
 }

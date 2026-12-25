@@ -54,10 +54,14 @@ export function ExerciseNote({
           </p>
           <button
             type="button"
-            onClick={() => setDraft(null)}
+            // Closing would drop a note that isn't stored, so this is also the retry.
+            onClick={() => {
+              if (failed && !saveExerciseNote(exerciseId, draft)) return;
+              setDraft(null);
+            }}
             className="tap flex h-11 items-center gap-1.5 rounded-xl px-3 text-[13.5px] font-bold text-foreground"
           >
-            <CheckIcon className="h-4 w-4" /> סיום
+            <CheckIcon className="h-4 w-4" /> {failed ? "נסה שוב" : "סיום"}
           </button>
         </div>
       </div>

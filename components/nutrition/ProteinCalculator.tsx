@@ -44,7 +44,7 @@ export function ProteinCalculator({
 
   const saveGoal = () => {
     if (!range) return;
-    updateSettings({ ...settings, proteinGoal: range.midpointGrams });
+    if (!updateSettings({ proteinGoal: range.midpointGrams })) return;
     setJustSaved(true);
     if (savedTimer.current) clearTimeout(savedTimer.current);
     savedTimer.current = setTimeout(() => setJustSaved(false), 2500);
@@ -93,7 +93,6 @@ export function ProteinCalculator({
           value={weightKg ?? ""}
           onChange={(e) =>
             updateSettings({
-              ...settings,
               bodyWeightKg: parseOptionalNumber(e.target.value),
             })
           }
@@ -109,7 +108,7 @@ export function ProteinCalculator({
               <button
                 key={option.id}
                 onClick={() =>
-                  updateSettings({ ...settings, proteinActivityLevel: option.id })
+                  updateSettings({ proteinActivityLevel: option.id })
                 }
                 className={cn(
                   "tap flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-start",

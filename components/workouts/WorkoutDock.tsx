@@ -246,7 +246,6 @@ export function WorkoutDock({
 
   const save = (patch: Partial<NonNullable<Settings["restTimer"]>>) =>
     updateSettings({
-      ...settings,
       restTimer: { seconds, sound, vibrate, ...patch },
     });
 
@@ -301,7 +300,7 @@ export function WorkoutDock({
             label="השארת המסך דלוק באימון"
             checked={keepAwake}
             disabled={!wakeSupported}
-            onChange={(value) => updateSettings({ ...settings, keepScreenAwake: value })}
+            onChange={(value) => updateSettings({ keepScreenAwake: value })}
           />
           {(!wakeSupported || wakeRefused) && (
             <p role="status" className="text-[12px] leading-snug text-muted">

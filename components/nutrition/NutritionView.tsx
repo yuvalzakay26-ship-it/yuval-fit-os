@@ -8,7 +8,9 @@ import { addFoodHref, diaryDate, diaryHref } from "@/lib/diary";
 import { addFoodLog, removeFoodLog, useFoodLogs, useSettings } from "@/lib/fitness-store";
 import type { FoodLog } from "@/lib/fitness-types";
 import { repeatFoodLog } from "@/lib/nutrition-reuse";
-import { addDaysISO, formatHebrewDate, todayISO } from "@/lib/utils";
+import { saveOrRetry } from "@/lib/save-status";
+import { useToday } from "@/lib/use-today";
+import { addDaysISO, formatHebrewDate } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { ChevronIcon, PlusIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/useToast";
@@ -29,7 +31,7 @@ export function NutritionView({
   const settings = useSettings();
   const isClient = useIsClient();
   const { toast, showToast } = useToast();
-  const today = todayISO();
+  const today = useToday();
   const date = diaryDate(useSearchParams().get("date"));
   const isToday = date === today;
 
@@ -38,8 +40,11 @@ export function NutritionView({
 
   const duplicate = (entry: FoodLog) => {
     const copy = repeatFoodLog(entry, date);
-    addFoodLog(copy);
-    showToast(`${entry.foodName} נוסף שוב`, () => removeFoodLog(copy.id));
+    saveOrRetry(`food-again:${entry.id}`, () => {
+      if (!addFoodLog(copy)) return false;
+      showToast(`${entry.foodName} נוסף שוב`, () => removeFoodLog(copy.id));
+      return true;
+    });
   };
 
   return (

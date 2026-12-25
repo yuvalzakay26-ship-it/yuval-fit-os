@@ -35,9 +35,11 @@ import {
   type KnownValues,
 } from "@/lib/foods";
 import { suggestMeal } from "@/lib/nutrition-reuse";
+import { saveOrRetry } from "@/lib/save-status";
 import { cn, createId } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { SaveError } from "@/components/ui/SaveError";
 import { Input } from "@/components/ui/Field";
 import { PencilIcon, StarIcon } from "@/components/ui/icons";
 import { FoodImage } from "./FoodImage";
@@ -142,6 +144,7 @@ export function FoodEntryForm({
   const source = referenceId !== undefined && reference?.fdcId === referenceId ? reference : null;
 
   const favorite = food ? Boolean(favorites[food.id]) : false;
+  const [failed, setFailed] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +159,7 @@ export function FoodEntryForm({
     delete base.unitSize;
     // A built-in food's portion size may change later; this entry's shouldn't.
     const unitSize = food && !food.custom && !isMeasure(unit) ? unitGrams[unit] : undefined;
-    addFoodLog({
+    const saved = addFoodLog({
       ...base,
       id: editing && log ? log.id : createId("food"),
       date: editing && log ? log.date : date,
@@ -173,6 +176,10 @@ export function FoodEntryForm({
         : {}),
       ...(!editing && food ? { sourceFoodId: food.id } : {}),
     });
+    if (!saved) {
+      setFailed(true);
+      return;
+    }
 
     // Remember new values for next time. Editing an entry changes only that entry.
     const changed =
@@ -193,7 +200,9 @@ export function FoodEntryForm({
         unitGrams: Object.fromEntries(own) as UnitGrams,
       };
       if (food.custom) {
-        saveCustomFood({ id: food.id, name: food.name, ...stored, ...parsed });
+        saveOrRetry(`custom-food:${food.id}`, () =>
+          saveCustomFood({ id: food.id, name: food.name, ...stored, ...parsed }),
+        );
       } else {
         saveFoodValue({
           sourceFoodId: food.id,
@@ -467,6 +476,7 @@ export function FoodEntryForm({
         ))}
       </div>
 
+      <SaveError show={failed} />
       <Button type="submit" size="lg" disabled={!canSave} className="nutrition-gradient w-full shadow-glow-nutrition">
         {editing ? "שמירת שינויים" : "שמירה ליומן"}
       </Button>

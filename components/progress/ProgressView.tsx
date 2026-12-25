@@ -9,6 +9,7 @@ import {
   useWorkouts,
 } from "@/lib/fitness-store";
 import { useGymVisits } from "@/lib/gym-attendance";
+import { useToday } from "@/lib/use-today";
 import type { ProgressRange } from "@/lib/progress-trends";
 import { EmptyState, SectionHeader } from "@/components/ui/PageHeader";
 import { ChartIcon } from "@/components/ui/icons";
@@ -27,6 +28,8 @@ export function ProgressView() {
   const waterLogs = useWaterLogs();
   const supplements = useSupplements();
   const gymVisits = useGymVisits();
+  // The cards below read the current date themselves.
+  useToday();
   const [range, setRange] = useState<ProgressRange>("month");
 
   if (

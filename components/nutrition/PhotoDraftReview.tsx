@@ -22,6 +22,7 @@ import {
 } from "@/lib/nutrition-photo";
 import { cn, parseOptionalNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { SaveError } from "@/components/ui/SaveError";
 import {
   CheckIcon,
   PencilIcon,
@@ -93,8 +94,8 @@ export function PhotoDraftReview({
 }: {
   draft: PhotoDraft;
   initialMealType: MealType;
-  /** Receives the confirmed entries — parent persists via `addFoodLog`. */
-  onConfirm: (logs: FoodLog[]) => void;
+  /** Receives the confirmed entries, and returns whether they were stored. */
+  onConfirm: (logs: FoodLog[]) => boolean;
   onRetry: () => void;
   onManual: () => void;
   onCancel: () => void;
@@ -103,6 +104,7 @@ export function PhotoDraftReview({
   const [rows, setRows] = useState<ReviewRow[]>(initialRows);
   const [mealType, setMealType] = useState<MealType>(initialMealType);
   const [addedCount, setAddedCount] = useState(0);
+  const [failed, setFailed] = useState(false);
 
   const namedRows = rows.filter((r) => r.foodName.trim().length > 0);
   const canConfirm = namedRows.length > 0;
@@ -148,7 +150,7 @@ export function PhotoDraftReview({
         mealType,
       ),
     );
-    onConfirm(logs);
+    setFailed(!onConfirm(logs));
   };
 
   return (
@@ -335,6 +337,7 @@ export function PhotoDraftReview({
 
       {/* Actions */}
       <div className="space-y-2 pt-1">
+        <SaveError show={failed} />
         <Button
           type="button"
           size="lg"

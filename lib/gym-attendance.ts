@@ -18,6 +18,7 @@
 // and exit are *manual* taps. See `docs/GYM_CHECK_IN.md`.
 
 import { useSyncExternalStore } from "react";
+import { defineStored, readJSON, writeJSON, writeMany } from "./local-store";
 import { createId, startOfWeekISO, toISODate } from "./utils";
 import { getWorkouts } from "./storage";
 import type { MuscleGroup, WorkoutSession } from "./fitness-types";
@@ -81,41 +82,6 @@ export interface ActiveGymVisit {
   createdAt: string;
 }
 
-function isBrowser(): boolean {
-  return (
-    typeof window !== "undefined" && typeof window.localStorage !== "undefined"
-  );
-}
-
-function readJSON<T>(key: string, fallback: T): T {
-  if (!isBrowser()) return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJSON<T>(key: string, value: T): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage full / unavailable — fail silently, matching `lib/storage.ts`.
-  }
-}
-
-function removeKey(key: string): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // Ignore — nothing meaningful to recover from here.
-  }
-}
-
 /* ------------------------------ Validation ------------------------------ */
 
 function isValidVisit(value: unknown): value is GymVisit {
@@ -134,6 +100,13 @@ function isValidActive(value: unknown): value is ActiveGymVisit {
   const v = value as Record<string, unknown>;
   return typeof v.id === "string" && typeof v.startedAt === "string";
 }
+
+defineStored(
+  GYM_VISITS_KEY,
+  Array.isArray,
+  (value) => Array.isArray(value) && value.every(isValidVisit),
+);
+defineStored(ACTIVE_GYM_VISIT_KEY, isValidActive);
 
 /* ------------------------------- Reads ---------------------------------- */
 
@@ -158,9 +131,9 @@ export function getActiveGymVisit(): ActiveGymVisit | null {
 /**
  * Check in. Creates the single active visit stamped with `startedAt`. If one is
  * already open it is returned unchanged (the UI never offers check-in while a
- * visit is active, but this keeps the contract safe).
+ * visit is active, but this keeps the contract safe). `null` when it wasn't stored.
  */
-export function startGymVisit(now: Date = new Date()): ActiveGymVisit {
+export function startGymVisit(now: Date = new Date()): ActiveGymVisit | null {
   const existing = getActiveGymVisit();
   if (existing) return existing;
   const iso = now.toISOString();
@@ -169,10 +142,10 @@ export function startGymVisit(now: Date = new Date()): ActiveGymVisit {
     startedAt: iso,
     createdAt: iso,
   };
-  writeJSON(ACTIVE_GYM_VISIT_KEY, active);
+  const saved = writeJSON(ACTIVE_GYM_VISIT_KEY, active);
   invalidate();
   notify();
-  return active;
+  return saved ? active : null;
 }
 
 /**
@@ -209,7 +182,8 @@ export function snapshotWorkoutsForWindow(
 /**
  * Check out. Closes the active visit into a saved {@link GymVisit} (carrying its
  * id and `startedAt`), clears the active slot, and returns the saved visit. A
- * no-op returning `null` when nothing is open. `durationMs` is clamped to ≥ 0 so
+ * no-op returning `null` when nothing is open, or when it could not be stored (the
+ * visit then stays open). `durationMs` is clamped to ≥ 0 so
  * a clock skew can never store a negative stay. Any workouts saved during the
  * visit's window are attached as read-only snapshots (display only; workout
  * history is never read back or altered). `workouts` defaults to the live
@@ -235,33 +209,38 @@ export function finishGymVisit(
   };
   const visits = getGymVisits();
   visits.unshift(visit);
-  writeJSON(GYM_VISITS_KEY, visits);
-  removeKey(ACTIVE_GYM_VISIT_KEY);
+  const saved = writeMany([
+    [GYM_VISITS_KEY, visits],
+    [ACTIVE_GYM_VISIT_KEY, null],
+  ]);
   invalidate();
   notify();
-  return visit;
+  return saved ? visit : null;
 }
 
 /** Discard the open visit without saving it to history. */
-export function deleteActiveGymVisit(): void {
-  removeKey(ACTIVE_GYM_VISIT_KEY);
+export function deleteActiveGymVisit(): boolean {
+  const deleted = writeJSON(ACTIVE_GYM_VISIT_KEY, null);
   invalidate();
   notify();
+  return deleted;
 }
 
 /** Remove one saved visit from history. */
-export function deleteGymVisit(id: string): GymVisit[] {
+export function deleteGymVisit(id: string): boolean {
   const remaining = getGymVisits().filter((v) => v.id !== id);
-  writeJSON(GYM_VISITS_KEY, remaining);
+  const deleted = writeJSON(GYM_VISITS_KEY, remaining);
   invalidate();
   notify();
-  return remaining;
+  return deleted;
 }
 
 /** Clear all gym attendance data (history + any open visit). */
 export function clearAllGymData(): void {
-  removeKey(GYM_VISITS_KEY);
-  removeKey(ACTIVE_GYM_VISIT_KEY);
+  writeMany([
+    [GYM_VISITS_KEY, null],
+    [ACTIVE_GYM_VISIT_KEY, null],
+  ]);
   invalidate();
   notify();
 }

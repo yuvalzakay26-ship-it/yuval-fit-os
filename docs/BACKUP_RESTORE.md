@@ -135,9 +135,11 @@ visits identically, and **`backupVersion` stays `1`** — no migration, no bump.
 | `invalid-json` / `missing-data` | `קובץ הגיבוי לא תקין` |
 | `not-fit-os` | `הקובץ לא נראה כמו גיבוי של Fit OS` |
 | `unsupported-version` | `גרסת הגיבוי אינה נתמכת` |
+| `malformed-data` | `הגיבוי פגום (<module>). שום דבר לא שונה במכשיר.` |
 | file-read error | `לא הצלחנו לקרוא את הקובץ` |
 
-The whole backup is validated **before** any write, so a rejected file never
+The whole backup, including the contents of each module
+(`lib/backup-validation.ts`), is validated **before** any write, so a rejected file never
 partially overwrites data. All `localStorage` access is `isBrowser()`-guarded
 and fails safely. An empty backup is valid; the preview flags it so the user
 knows restoring it will clear current data.

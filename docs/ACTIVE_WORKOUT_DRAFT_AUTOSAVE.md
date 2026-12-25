@@ -107,22 +107,17 @@ re-adopts the same draft slot and keeps auto-saving.
 ## Template / new-workout conflict — never silently destroyed
 
 When a **new** or **template/duplicate** session opens while a meaningful draft
-already exists, the builder captures that draft once (post-hydration) and shows
-the same restore card as a **conflict prompt**, holding auto-save so the new
-session can't overwrite the found draft:
+already exists, the builder shows only the restore card until the user decides. There is
+one draft slot, so nothing entered before that could be kept:
 
-- **`המשך אימון`** → loads the found draft (discards the just-loaded blank/template
-  content) and resumes.
-- **`מחק טיוטה`** → discards the found draft and keeps the new/template session,
-  which then auto-saves fresh.
-
-This satisfies "preserve the template-loaded content once in progress" **and**
-"don't silently overwrite an existing draft".
+- **`המשך אימון`** → loads the found draft and resumes.
+- **`מחק טיוטה`** (confirmed) → discards the found draft and opens the new session.
+- **`חזרה`** → leaves the found draft as it is.
 
 ## Clearing the draft
 
-- **Final save** (`סיים ושמור אימון`): after `addWorkout`, the draft is cleared
-  (guarded so an unrelated, still-unresolved conflict draft is left intact).
+- **Final save** (`סיים ושמור אימון`): only once `addWorkout` reports that the workout
+  is stored. Otherwise the workout stays open and offers a retry (see `DATA_SAFETY.md`).
 - **Explicit discard**: from the hub restore card (`מחק טיוטה`, confirmed), the
   in-builder conflict card, or the leave-confirm's `מחק טיוטה וצא`.
 - **Cancel** (`ביטול`) with meaningful content shows a confirm; the **default**

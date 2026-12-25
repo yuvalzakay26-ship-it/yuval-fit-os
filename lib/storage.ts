@@ -28,8 +28,16 @@ import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-libra
 import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { muscleGroupsForExercises } from "./seed-exercises";
 import { DEFAULT_WORKOUT_TEMPLATES } from "./seed-templates";
+import {
+  defineStored,
+  eraseAll,
+  isRecord,
+  readJSON,
+  writeJSON,
+  writeMany,
+} from "./local-store";
 import { createId } from "./utils";
-import { sanitizeWeeklyPlan } from "./weekly-plan";
+import { sanitizeWeeklyPlan, WEEKDAYS } from "./weekly-plan";
 
 const KEYS = {
   workouts: "yfos:workouts",
@@ -54,31 +62,35 @@ type SavedFoodValuesMap = Record<string, SavedFoodValue>;
 /** Map of `sourceFoodId` → the favorite record for that food. */
 type FavoriteFoodsMap = Record<string, FavoriteFood>;
 
+defineStored(KEYS.workouts, Array.isArray);
+defineStored(KEYS.foodLogs, Array.isArray);
+defineStored(KEYS.settings, isRecord);
+defineStored(KEYS.workoutTemplates, Array.isArray);
+defineStored(KEYS.weeklyPlan, isRecord, (value) => {
+  const days = (value as { days?: unknown }).days;
+  return isRecord(days) && Object.keys(days).length === Object.keys(sanitizeWeeklyPlan(value).days).length;
+});
+// These are read entry by entry, leaving out the ones the app can't use.
+const keepsAll = (sanitize: (value: unknown) => unknown[]) => (value: unknown) =>
+  Array.isArray(value) && sanitize(value).length === value.length;
+defineStored(KEYS.customExercises, Array.isArray, keepsAll(sanitizeCustomExercises));
+defineStored(KEYS.customFoods, Array.isArray, keepsAll(sanitizeCustomFoods));
+defineStored(KEYS.barcodeProducts, Array.isArray, keepsAll(sanitizeProducts));
+defineStored(KEYS.exerciseNotes, isRecord, (value) =>
+  Object.values(value as object).every((note) => typeof note === "string"),
+);
+defineStored(KEYS.savedFoodValues, isRecord);
+defineStored(KEYS.favoriteFoods, isRecord);
+defineStored(KEYS.waterLogs, Array.isArray);
+defineStored(KEYS.supplements, Array.isArray);
+defineStored(KEYS.supplementLogs, Array.isArray);
+
 function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
-function readJSON<T>(key: string, fallback: T): T {
-  if (!isBrowser()) return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-/** Returns whether the value was stored; most callers ignore a full storage. */
-function writeJSON<T>(key: string, value: T): boolean {
-  if (!isBrowser()) return false;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-}
+// Every function below that changes something returns whether it was stored. When it
+// returns false, nothing changed.
 
 /* ----------------------------- Workouts ----------------------------- */
 
@@ -88,7 +100,7 @@ export function getWorkouts(): WorkoutSession[] {
   return [...workouts].reverse().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
-export function saveWorkout(session: WorkoutSession): WorkoutSession[] {
+export function saveWorkout(session: WorkoutSession): boolean {
   const existing = readJSON<WorkoutSession[]>(KEYS.workouts, []);
   const index = existing.findIndex((w) => w.id === session.id);
   if (index >= 0) {
@@ -96,8 +108,7 @@ export function saveWorkout(session: WorkoutSession): WorkoutSession[] {
   } else {
     existing.push(session);
   }
-  writeJSON(KEYS.workouts, existing);
-  return getWorkouts();
+  return writeJSON(KEYS.workouts, existing);
 }
 
 /**
@@ -134,12 +145,11 @@ function editedMuscleGroups(
   return [...new Set([...muscleGroupsForExercises(newIds), ...unexplained])];
 }
 
-export function deleteWorkout(id: string): WorkoutSession[] {
+export function deleteWorkout(id: string): boolean {
   const remaining = readJSON<WorkoutSession[]>(KEYS.workouts, []).filter(
     (w) => w.id !== id,
   );
-  writeJSON(KEYS.workouts, remaining);
-  return getWorkouts();
+  return writeJSON(KEYS.workouts, remaining);
 }
 
 /* ------------------------- Personal exercises ----------------------- */
@@ -167,20 +177,23 @@ export function saveCustomExercise(exercise: CustomExercise): boolean {
  * Take a personal exercise out of the library. While a workout, a template or the
  * active workout names it, it is only archived so they keep its details.
  */
-export function removeCustomExercise(id: string): void {
+export function removeCustomExercise(id: string): boolean {
   const referenced =
     isBrowser() &&
     [KEYS.workouts, KEYS.workoutTemplates, ACTIVE_WORKOUT_DRAFT_KEY].some((key) =>
       window.localStorage.getItem(key)?.includes(JSON.stringify(id)),
     );
   const archivedAt = new Date().toISOString();
-  writeJSON(
-    KEYS.customExercises,
-    getCustomExercises().flatMap((e) =>
-      e.id !== id ? [e] : referenced ? [{ ...e, archivedAt }] : [],
-    ),
+  const exercises = getCustomExercises().flatMap((e) =>
+    e.id !== id ? [e] : referenced ? [{ ...e, archivedAt }] : [],
   );
-  if (!referenced) saveExerciseNote(id, "");
+  const notes = getExerciseNotes();
+  const dropNote = !referenced && id in notes;
+  if (dropNote) delete notes[id];
+  return writeMany([
+    [KEYS.customExercises, exercises],
+    ...(dropNote ? [[KEYS.exerciseNotes, notes] as const] : []),
+  ]);
 }
 
 /* -------------------------- Exercise notes -------------------------- */
@@ -212,7 +225,7 @@ export function getWorkoutTemplates(): WorkoutTemplate[] {
   return readJSON<WorkoutTemplate[]>(KEYS.workoutTemplates, []);
 }
 
-export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[] {
+export function saveWorkoutTemplate(template: WorkoutTemplate): boolean {
   const existing = getWorkoutTemplates();
   const index = existing.findIndex((t) => t.id === template.id);
   if (index >= 0) {
@@ -220,14 +233,26 @@ export function saveWorkoutTemplate(template: WorkoutTemplate): WorkoutTemplate[
   } else {
     existing.push(template);
   }
-  writeJSON(KEYS.workoutTemplates, existing);
-  return getWorkoutTemplates();
+  return writeJSON(KEYS.workoutTemplates, existing);
 }
 
-export function deleteWorkoutTemplate(id: string): WorkoutTemplate[] {
-  const remaining = getWorkoutTemplates().filter((t) => t.id !== id);
-  writeJSON(KEYS.workoutTemplates, remaining);
-  return getWorkoutTemplates();
+/** Planned days outlive their template, and keep its latest name. */
+export function deleteWorkoutTemplate(id: string): boolean {
+  const templates = getWorkoutTemplates();
+  const title = templates.find((t) => t.id === id)?.title;
+  const days = { ...getWeeklyPlan().days };
+  let renamed = false;
+  for (const weekday of WEEKDAYS) {
+    const day = days[weekday];
+    if (title && day?.type === "workout" && day.templateId === id) {
+      days[weekday] = { ...day, title };
+      renamed = true;
+    }
+  }
+  return writeMany([
+    ...(renamed ? [[KEYS.weeklyPlan, { version: 1, days }] as const] : []),
+    [KEYS.workoutTemplates, templates.filter((t) => t.id !== id)],
+  ]);
 }
 
 /** Build (but do not persist) a template from a logged workout session. */
@@ -251,12 +276,11 @@ export function getWeeklyPlan(): WeeklyPlan {
 export function saveWeeklyPlanDay(
   weekday: Weekday,
   day: WeeklyPlanDay | null,
-): WeeklyPlan {
+): boolean {
   const days = { ...getWeeklyPlan().days };
   if (day) days[weekday] = day;
   else delete days[weekday];
-  writeJSON<WeeklyPlan>(KEYS.weeklyPlan, { version: 1, days });
-  return getWeeklyPlan();
+  return writeJSON(KEYS.weeklyPlan, { version: 1, days } satisfies WeeklyPlan);
 }
 
 /* ----------------------------- Food logs ---------------------------- */
@@ -270,22 +294,20 @@ export function getFoodLogsByDate(date: string): FoodLog[] {
   return getFoodLogs().filter((log) => log.date === date);
 }
 
-export function saveFoodLog(log: FoodLog): FoodLog[] {
+/** Add or replace entries, all of them or none. */
+export function saveFoodLogs(logs: FoodLog[]): boolean {
   const existing = readJSON<FoodLog[]>(KEYS.foodLogs, []);
-  const index = existing.findIndex((l) => l.id === log.id);
-  if (index >= 0) {
-    existing[index] = log;
-  } else {
-    existing.push(log);
+  for (const log of logs) {
+    const index = existing.findIndex((l) => l.id === log.id);
+    if (index >= 0) existing[index] = log;
+    else existing.push(log);
   }
-  writeJSON(KEYS.foodLogs, existing);
-  return getFoodLogs();
+  return writeJSON(KEYS.foodLogs, existing);
 }
 
-export function deleteFoodLog(id: string): FoodLog[] {
+export function deleteFoodLog(id: string): boolean {
   const remaining = readJSON<FoodLog[]>(KEYS.foodLogs, []).filter((l) => l.id !== id);
-  writeJSON(KEYS.foodLogs, remaining);
-  return getFoodLogs();
+  return writeJSON(KEYS.foodLogs, remaining);
 }
 
 /* ------------------------ Saved food values ------------------------- */
@@ -303,23 +325,20 @@ export function getSavedFoodValue(sourceFoodId: string): SavedFoodValue | undefi
   return getSavedFoodValues()[sourceFoodId];
 }
 
-export function saveSavedFoodValue(value: SavedFoodValue): SavedFoodValuesMap {
+export function saveSavedFoodValue(value: SavedFoodValue): boolean {
   const existing = getSavedFoodValues();
   existing[value.sourceFoodId] = value;
-  writeJSON(KEYS.savedFoodValues, existing);
-  return getSavedFoodValues();
+  return writeJSON(KEYS.savedFoodValues, existing);
 }
 
-export function deleteSavedFoodValue(sourceFoodId: string): SavedFoodValuesMap {
+export function deleteSavedFoodValue(sourceFoodId: string): boolean {
   const existing = getSavedFoodValues();
   delete existing[sourceFoodId];
-  writeJSON(KEYS.savedFoodValues, existing);
-  return getSavedFoodValues();
+  return writeJSON(KEYS.savedFoodValues, existing);
 }
 
-export function clearSavedFoodValues(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(KEYS.savedFoodValues);
+export function clearSavedFoodValues(): boolean {
+  return writeJSON(KEYS.savedFoodValues, null);
 }
 
 /* --------------------------- Personal foods -------------------------- */
@@ -345,15 +364,19 @@ export function saveCustomFood(food: CustomFood): boolean {
 }
 
 /** Diary entries hold their own name and values, so they are not affected. */
-export function deleteCustomFood(id: string): void {
+export function deleteCustomFood(id: string): boolean {
   const products = getProducts();
   const isProduct = products.some((f) => f.id === id);
-  writeJSON(
-    isProduct ? KEYS.barcodeProducts : KEYS.customFoods,
-    (isProduct ? products : getPersonalFoods()).filter((f) => f.id !== id),
-  );
   const favorites = getFavoriteFoods();
-  if (id in favorites) toggleFavoriteFood(id);
+  const wasFavorite = id in favorites;
+  if (wasFavorite) delete favorites[id];
+  return writeMany([
+    [
+      isProduct ? KEYS.barcodeProducts : KEYS.customFoods,
+      (isProduct ? products : getPersonalFoods()).filter((f) => f.id !== id),
+    ],
+    ...(wasFavorite ? [[KEYS.favoriteFoods, favorites] as const] : []),
+  ]);
 }
 
 /* -------------------------- Favorite foods -------------------------- */
@@ -371,9 +394,8 @@ export function isFavoriteFood(sourceFoodId: string): boolean {
   return Boolean(getFavoriteFoods()[sourceFoodId]);
 }
 
-/** Toggle a food's favorite state, returning the updated map. */
-export function toggleFavoriteFood(sourceFoodId: string): FavoriteFoodsMap {
-  if (!sourceFoodId) return getFavoriteFoods();
+export function toggleFavoriteFood(sourceFoodId: string): boolean {
+  if (!sourceFoodId) return true;
   const existing = getFavoriteFoods();
   if (existing[sourceFoodId]) {
     delete existing[sourceFoodId];
@@ -383,13 +405,11 @@ export function toggleFavoriteFood(sourceFoodId: string): FavoriteFoodsMap {
       addedAt: new Date().toISOString(),
     };
   }
-  writeJSON(KEYS.favoriteFoods, existing);
-  return getFavoriteFoods();
+  return writeJSON(KEYS.favoriteFoods, existing);
 }
 
-export function clearFavoriteFoods(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(KEYS.favoriteFoods);
+export function clearFavoriteFoods(): boolean {
+  return writeJSON(KEYS.favoriteFoods, null);
 }
 
 /* ------------------------------ Water ------------------------------- */
@@ -413,7 +433,7 @@ export function getWaterLogByDate(date: string): WaterLog | undefined {
 }
 
 /** Append a drink to the given day, creating the day's record if needed. */
-export function addWaterEntry(date: string, amountMl: number): WaterLog[] {
+export function addWaterEntry(date: string, amountMl: number): boolean {
   const all = readJSON<WaterLog[]>(KEYS.waterLogs, []);
   const entry: WaterEntry = {
     id: createId("water"),
@@ -427,33 +447,29 @@ export function addWaterEntry(date: string, amountMl: number): WaterLog[] {
   } else {
     all.push({ date, entries: [entry], totalMl: amountMl });
   }
-  writeJSON(KEYS.waterLogs, all);
-  return getWaterLogs();
+  return writeJSON(KEYS.waterLogs, all);
 }
 
 /** Remove a single drink. Drops the whole day record once it has no entries. */
-export function deleteWaterEntry(date: string, entryId: string): WaterLog[] {
+export function deleteWaterEntry(date: string, entryId: string): boolean {
   const all = readJSON<WaterLog[]>(KEYS.waterLogs, []);
   const index = all.findIndex((log) => log.date === date);
-  if (index >= 0) {
-    const entries = all[index].entries.filter((e) => e.id !== entryId);
-    if (entries.length === 0) {
-      all.splice(index, 1);
-    } else {
-      all[index] = { date, entries, totalMl: recomputeTotal(entries) };
-    }
-    writeJSON(KEYS.waterLogs, all);
+  if (index < 0) return true;
+  const entries = all[index].entries.filter((e) => e.id !== entryId);
+  if (entries.length === 0) {
+    all.splice(index, 1);
+  } else {
+    all[index] = { date, entries, totalMl: recomputeTotal(entries) };
   }
-  return getWaterLogs();
+  return writeJSON(KEYS.waterLogs, all);
 }
 
 /** Clear a single day entirely (used by the "reset today" action). */
-export function resetWaterDay(date: string): WaterLog[] {
+export function resetWaterDay(date: string): boolean {
   const remaining = readJSON<WaterLog[]>(KEYS.waterLogs, []).filter(
     (log) => log.date !== date,
   );
-  writeJSON(KEYS.waterLogs, remaining);
-  return getWaterLogs();
+  return writeJSON(KEYS.waterLogs, remaining);
 }
 
 /* -------------------------- Water presets --------------------------- */
@@ -469,11 +485,6 @@ export function getWaterPresets(): WaterPreset[] {
   return presets && presets.length > 0 ? presets : [...DEFAULT_WATER_PRESETS];
 }
 
-/** Persist a new set of presets onto settings, returning the saved settings. */
-export function saveWaterPresets(presets: WaterPreset[]): Settings {
-  return saveSettings({ ...getSettings(), waterPresets: presets });
-}
-
 /* ---------------------------- Supplements --------------------------- */
 // Personal supplement/medication tracking. localStorage-only, no backend, and
 // crucially NO recommendations: the app never suggests items or dosages — it
@@ -486,7 +497,7 @@ export function getSupplements(): Supplement[] {
   return readJSON<Supplement[]>(KEYS.supplements, []);
 }
 
-export function saveSupplement(supplement: Supplement): Supplement[] {
+export function saveSupplement(supplement: Supplement): boolean {
   const existing = readJSON<Supplement[]>(KEYS.supplements, []);
   const index = existing.findIndex((s) => s.id === supplement.id);
   if (index >= 0) {
@@ -494,21 +505,21 @@ export function saveSupplement(supplement: Supplement): Supplement[] {
   } else {
     existing.push(supplement);
   }
-  writeJSON(KEYS.supplements, existing);
-  return getSupplements();
+  return writeJSON(KEYS.supplements, existing);
 }
 
 /** Remove a supplement and all of its taken-logs so history stays consistent. */
-export function deleteSupplement(id: string): Supplement[] {
+export function deleteSupplement(id: string): boolean {
   const remaining = readJSON<Supplement[]>(KEYS.supplements, []).filter(
     (s) => s.id !== id,
   );
-  writeJSON(KEYS.supplements, remaining);
   const logs = readJSON<SupplementLog[]>(KEYS.supplementLogs, []).filter(
     (l) => l.supplementId !== id,
   );
-  writeJSON(KEYS.supplementLogs, logs);
-  return getSupplements();
+  return writeMany([
+    [KEYS.supplements, remaining],
+    [KEYS.supplementLogs, logs],
+  ]);
 }
 
 export function getSupplementLogs(): SupplementLog[] {
@@ -529,7 +540,7 @@ export function isSupplementTaken(supplementId: string, date: string): boolean {
 export function toggleSupplementTaken(
   supplementId: string,
   date: string,
-): SupplementLog[] {
+): boolean {
   const all = readJSON<SupplementLog[]>(KEYS.supplementLogs, []);
   const taken = all.some(
     (l) => l.supplementId === supplementId && l.date === date,
@@ -545,18 +556,15 @@ export function toggleSupplementTaken(
           takenAt: new Date().toISOString(),
         },
       ];
-  writeJSON(KEYS.supplementLogs, next);
-  return getSupplementLogs();
+  return writeJSON(KEYS.supplementLogs, next);
 }
 
-export function clearSupplements(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(KEYS.supplements);
+export function clearSupplements(): boolean {
+  return writeJSON(KEYS.supplements, null);
 }
 
-export function clearSupplementLogs(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(KEYS.supplementLogs);
+export function clearSupplementLogs(): boolean {
+  return writeJSON(KEYS.supplementLogs, null);
 }
 
 /* ------------------------------ Settings ---------------------------- */
@@ -581,16 +589,15 @@ export function getSettings(): Settings {
   return { ...merged, theme: sanitizeTheme(merged.theme) };
 }
 
-export function saveSettings(settings: Settings): Settings {
-  writeJSON(KEYS.settings, settings);
-  return settings;
+export function saveSettings(settings: Settings): boolean {
+  return writeJSON(KEYS.settings, settings);
 }
 
 /* -------------------------- Maintenance ----------------------------- */
 
-export function resetAllData(): void {
-  if (!isBrowser()) return;
-  Object.values(KEYS).forEach((key) => window.localStorage.removeItem(key));
+/** Erase everything stored here, the unfinished workout and any other given keys. */
+export function resetAllData(otherKeys: readonly string[]): boolean {
+  return eraseAll([...Object.values(KEYS), ACTIVE_WORKOUT_DRAFT_KEY, ...otherKeys]);
 }
 
 export interface StorageStatus {

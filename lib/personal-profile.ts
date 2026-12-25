@@ -23,6 +23,7 @@
 // in sync across the same tab and other tabs. Local-only; no backend, no auth.
 
 import { useSyncExternalStore } from "react";
+import { defineStored, isRecord, readJSON, writeJSON } from "./local-store";
 
 /** The single localStorage key holding the personal training profile. */
 export const PERSONAL_PROFILE_KEY = "yfos:personal-profile:v1";
@@ -181,42 +182,7 @@ export interface TrainingProfileInput {
   guidanceStyle?: string;
 }
 
-/* ----------------------------- Storage layer ---------------------------- */
-
-function isBrowser(): boolean {
-  return (
-    typeof window !== "undefined" && typeof window.localStorage !== "undefined"
-  );
-}
-
-function readRaw(): unknown {
-  if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(PERSONAL_PROFILE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return null;
-  }
-}
-
-function writeProfile(profile: TrainingProfile): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(PERSONAL_PROFILE_KEY, JSON.stringify(profile));
-  } catch {
-    // Storage full / unavailable — fail silently, matching `lib/storage.ts`.
-  }
-}
-
-function removeProfile(): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.removeItem(PERSONAL_PROFILE_KEY);
-  } catch {
-    // Ignore — nothing meaningful to recover from here.
-  }
-}
+defineStored(PERSONAL_PROFILE_KEY, isRecord);
 
 /* ------------------------------ Validation ------------------------------ */
 
@@ -340,7 +306,7 @@ export function isProfileEmpty(profile: TrainingProfile | null): boolean {
 
 /** The saved profile, defensively parsed, or `null` when none/unusable. */
 export function getPersonalProfile(): TrainingProfile | null {
-  return sanitizeProfile(readRaw());
+  return sanitizeProfile(readJSON<unknown>(PERSONAL_PROFILE_KEY, null));
 }
 
 /** True when a non-empty profile is saved on this device. */
@@ -353,28 +319,29 @@ export function hasPersonalProfile(): boolean {
 
 /**
  * Save the profile from the form input, stamping `updatedAt`. The input is run
- * through the same sanitizer so only valid answers are persisted. Returns the
- * stored profile.
+ * through the same sanitizer so only valid answers are persisted. Returns
+ * whether it was stored.
  */
 export function savePersonalProfile(
   input: TrainingProfileInput,
   now: Date = new Date(),
-): TrainingProfile {
+): boolean {
   const cleaned = sanitizeProfile({ ...input, updatedAt: now.toISOString() }) ?? {
     updatedAt: now.toISOString(),
   };
   const profile: TrainingProfile = { ...cleaned, updatedAt: now.toISOString() };
-  writeProfile(profile);
+  const saved = writeJSON(PERSONAL_PROFILE_KEY, profile);
   invalidate();
   notify();
-  return profile;
+  return saved;
 }
 
 /** Delete the profile entirely (the reset/delete action, confirm-gated in UI). */
-export function clearPersonalProfile(): void {
-  removeProfile();
+export function clearPersonalProfile(): boolean {
+  const cleared = writeJSON(PERSONAL_PROFILE_KEY, null);
   invalidate();
   notify();
+  return cleared;
 }
 
 /* ---------------------------- Reactive layer ---------------------------- */

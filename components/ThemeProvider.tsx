@@ -38,9 +38,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setTheme = useCallback(
     (next: ThemePreference) => {
-      updateSettings({ ...settings, theme: next });
+      updateSettings({ theme: next });
     },
-    [settings],
+    [],
   );
 
   const value = useMemo<ThemeContextValue>(

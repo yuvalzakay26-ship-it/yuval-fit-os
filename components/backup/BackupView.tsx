@@ -28,11 +28,13 @@ import {
   previewBackup,
   restoreBackup,
   serializeBackup,
+  unreadableModules,
   useBackupMeta,
 } from "@/lib/backup";
+import { refreshAfterRestore } from "@/lib/fitness-store";
 
 /** Map a typed error to a calm Hebrew message (no panic language). */
-function errorMessage(code: BackupErrorCode): string {
+function errorMessage(code: BackupErrorCode, module?: string): string {
   switch (code) {
     case "invalid-json":
       return "קובץ הגיבוי לא תקין";
@@ -42,6 +44,8 @@ function errorMessage(code: BackupErrorCode): string {
       return "גרסת הגיבוי אינה נתמכת";
     case "missing-data":
       return "קובץ הגיבוי לא תקין";
+    case "malformed-data":
+      return `הגיבוי פגום${module ? ` (${module})` : ""}. שום דבר לא שונה במכשיר.`;
     default:
       return "לא הצלחנו לקרוא את הקובץ";
   }
@@ -84,6 +88,8 @@ const yesNo = (on: boolean) =>
 export function BackupView() {
   const meta = useBackupMeta();
   const [exportText, setExportText] = useState<string | null>(null);
+  // Names of the parts that couldn't be read, so they aren't in the backup just made.
+  const [leftOut, setLeftOut] = useState("");
   const [showExportText, setShowExportText] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -106,6 +112,7 @@ export function BackupView() {
     const backup = createBackup();
     const text = serializeBackup(backup);
     setExportText(text);
+    setLeftOut(unreadableModules().map((mod) => mod.label).join(", "));
     // Blob download — supported on modern mobile browsers; the copy/text
     // fallback below covers installed WebViews that block downloads.
     try {
@@ -127,6 +134,9 @@ export function BackupView() {
 
   const handleCopy = async () => {
     const text = exportText ?? serializeBackup(createBackup());
+    if (exportText === null) {
+      setLeftOut(unreadableModules().map((mod) => mod.label).join(", "));
+    }
     setExportText(text);
     try {
       await navigator.clipboard.writeText(text);
@@ -145,7 +155,7 @@ export function BackupView() {
     const result = parseBackupJson(text);
     if (!result.ok) {
       setPending(null);
-      setError(errorMessage(result.error));
+      setError(errorMessage(result.error, result.module));
       return;
     }
     setError(null);
@@ -178,6 +188,7 @@ export function BackupView() {
       setError("לא הצלחנו לשמור את הנתונים במכשיר");
       return;
     }
+    refreshAfterRestore();
     setPending(null);
     setError(null);
     setRestored(true);
@@ -265,6 +276,11 @@ export function BackupView() {
               className="h-40 font-mono text-[11px] leading-relaxed"
               aria-label="טקסט הגיבוי"
             />
+          )}
+          {leftOut && (
+            <p role="alert" className="text-[12.5px] font-semibold text-red-600 dark:text-red-400">
+              לא נכלל בגיבוי, כי הנתונים השמורים לא קריאים: {leftOut}
+            </p>
           )}
           {lastExported && (
             <p className="text-[12px] text-faint">גיבוי אחרון: {lastExported}</p>

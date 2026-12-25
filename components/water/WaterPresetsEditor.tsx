@@ -14,6 +14,7 @@ import {
 import { cn, createId, parseOptionalNumber } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { SaveError } from "@/components/ui/SaveError";
 import { Input, Label } from "@/components/ui/Field";
 import { PageHeader, SectionHeader } from "@/components/ui/PageHeader";
 import { ChevronIcon, TrashIcon } from "@/components/ui/icons";
@@ -59,6 +60,7 @@ export function WaterPresetsEditor() {
     resolveWaterPresets(settings).map(toDraft),
   );
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const update = (id: string, patch: Partial<Draft>) =>
     setDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
@@ -76,14 +78,18 @@ export function WaterPresetsEditor() {
       icon: d.icon,
       ...(d.isDefault ? { isDefault: true } : {}),
     }));
-    saveWaterPresets(presets);
-    router.push("/nutrition/water");
+    if (saveWaterPresets(presets)) router.push("/nutrition/water");
+    else setFailed(true);
   };
 
   const handleReset = () => {
-    resetWaterPresets();
-    setDrafts(resolveWaterPresets({ ...settings, waterPresets: undefined }).map(toDraft));
     setConfirmingReset(false);
+    if (!resetWaterPresets()) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
+    setDrafts(resolveWaterPresets({ ...settings, waterPresets: undefined }).map(toDraft));
   };
 
   return (
@@ -183,7 +189,8 @@ export function WaterPresetsEditor() {
       </div>
 
       {/* Save */}
-      <div className="mt-6">
+      <div className="mt-6 space-y-2">
+        <SaveError show={failed} />
         <Button
           type="button"
           onClick={handleSave}

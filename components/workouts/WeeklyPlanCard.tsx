@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Weekday, WorkoutTemplate } from "@/lib/fitness-types";
 import {
   setWeeklyPlanDay,
@@ -98,10 +98,8 @@ export function WeeklyPlanCard({
   const plan = useWeeklyPlan();
   const templates = useWorkoutTemplates();
   const workouts = useWorkouts();
-  const week = useMemo(
-    () => buildPlanWeek(plan, templates, workouts),
-    [plan, templates, workouts],
-  );
+  // Follows the date, so it isn't memoized on the data alone.
+  const week = buildPlanWeek(plan, templates, workouts);
   const [setup, setSetup] = useState(false);
   const [openDay, setOpenDay] = useState<Weekday | null>(null);
 

@@ -22,6 +22,8 @@
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "./storage";
 import { ACTIVE_WORKOUT_DRAFT_KEY } from "./active-workout-draft";
+import { malformedModule } from "./backup-validation";
+import { isRecord, readStored, writeMany } from "./local-store";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
@@ -151,16 +153,9 @@ function isBrowser(): boolean {
   );
 }
 
-/** Read + parse one storage key, returning `null` when absent/unreadable. */
-function readKey(storageKey: string): unknown {
-  if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw === null) return null;
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return null;
-  }
+/** Modules whose stored data can't be read, so a backup can't include them. */
+export function unreadableModules(): BackupModule[] {
+  return BACKUP_MODULES.filter((mod) => readStored(mod.storageKey).state === "unreadable");
 }
 
 /**
@@ -180,12 +175,15 @@ function isMeaningfulDraft(value: unknown): boolean {
  * Build a full snapshot Backup from the current device. Every known module is
  * always represented (with `null` when its key is empty), so a restore is an
  * unambiguous "make the device look like this backup" — including clearing
- * modules that were empty when the backup was taken.
+ * modules that were empty when the backup was taken. A module that can't be read is
+ * left out, so that restoring the backup doesn't clear it (see `unreadableModules`).
  */
 export function createBackup(now: Date = new Date()): Backup {
   const data: Record<string, unknown> = {};
   for (const mod of BACKUP_MODULES) {
-    const value = readKey(mod.storageKey);
+    const stored = readStored(mod.storageKey);
+    if (stored.state === "unreadable") continue;
+    const value = stored.state === "ok" ? stored.value : null;
     if (mod.field === "activeWorkoutDraft") {
       data[mod.field] = isMeaningfulDraft(value) ? value : null;
     } else {
@@ -217,37 +215,46 @@ export type BackupErrorCode =
   | "invalid-json"
   | "not-fit-os"
   | "unsupported-version"
-  | "missing-data";
+  | "missing-data"
+  | "malformed-data";
 
 export type ParseResult =
   | { ok: true; backup: Backup }
-  | { ok: false; error: BackupErrorCode };
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+  | {
+      ok: false;
+      error: BackupErrorCode;
+      /** The Hebrew name of the module that is malformed. */
+      module?: string;
+    };
 
 /**
  * Validate an already-parsed value as a Fit OS backup. Checks, in order: shape,
- * app marker, supported version, and presence of the `data` object. Returns a
+ * app marker, supported version, presence of the `data` object, and that every
+ * included module holds what the app expects (lib/backup-validation.ts). Returns a
  * typed error code (mapped to a Hebrew message in the UI) and never throws.
  */
 export function validateBackup(value: unknown): ParseResult {
-  if (!isObject(value)) return { ok: false, error: "not-fit-os" };
+  if (!isRecord(value)) return { ok: false, error: "not-fit-os" };
   if (value.app !== BACKUP_APP_NAME) return { ok: false, error: "not-fit-os" };
   const version = value.backupVersion;
-  if (typeof version !== "number" || version > BACKUP_VERSION) {
+  if (!Number.isInteger(version) || Number(version) < 1 || Number(version) > BACKUP_VERSION) {
     return { ok: false, error: "unsupported-version" };
   }
-  if (!isObject(value.data)) return { ok: false, error: "missing-data" };
+  const { data } = value;
+  if (!isRecord(data)) return { ok: false, error: "missing-data" };
+  const malformed = malformedModule(data);
+  if (malformed) {
+    const label = BACKUP_MODULES.find((mod) => mod.field === malformed)?.label;
+    return { ok: false, error: "malformed-data", module: label };
+  }
   return {
     ok: true,
     backup: {
       app: BACKUP_APP_NAME,
-      backupVersion: version,
+      backupVersion: Number(version),
       createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
       source: "local",
-      data: value.data,
+      data,
     },
   };
 }
@@ -296,7 +303,7 @@ function arrayLen(value: unknown): number {
 }
 
 function recordCount(value: unknown): number {
-  return isObject(value) ? Object.keys(value).length : 0;
+  return isRecord(value) ? Object.keys(value).length : 0;
 }
 
 /**
@@ -315,10 +322,10 @@ export function previewBackup(backup: Backup): BackupPreview {
   const savedFoodValues = recordCount(d.savedFoodValues);
   const favoriteFoods = recordCount(d.favoriteFoods);
   const gymVisits = arrayLen(d.gymVisits);
-  const settingsIncluded = isObject(d.settings);
+  const settingsIncluded = isRecord(d.settings);
   const activeDraftIncluded = isMeaningfulDraft(d.activeWorkoutDraft);
-  const activeGymVisitIncluded = isObject(d.activeGymVisit);
-  const personalProfileIncluded = isObject(d.personalProfile);
+  const activeGymVisitIncluded = isRecord(d.activeGymVisit);
+  const personalProfileIncluded = isRecord(d.personalProfile);
   const weeklyPlanIncluded =
     Object.keys(sanitizeWeeklyPlan(d.weeklyPlan).days).length > 0;
   // Removed ones travel along too, but aren't in the library.
@@ -374,40 +381,23 @@ export function previewBackup(backup: Backup): BackupPreview {
 
 /* ------------------------------- Restore -------------------------------- */
 
-export type RestoreResult = { ok: true } | { ok: false; error: "write-failed" };
+export type RestoreResult = { ok: true } | { ok: false; error: "invalid" | "write-failed" };
 
 /**
  * Apply a validated backup to `localStorage`. For each known module the backup
  * *includes* (the field is present in `data`): a non-null value is written, a
  * `null` clears the key. Modules absent from the backup are left untouched, as
- * are all excluded gate/meta keys. Writes are attempted only after validation,
- * so a rejected backup never mutates anything. If the device runs out of room midway,
- * everything is put back as it was.
+ * are all excluded gate/meta keys. Nothing is written unless the whole backup is
+ * valid, and if the device refuses any part, everything stays as it was.
  */
 export function restoreBackup(backup: Backup): RestoreResult {
-  if (!isBrowser()) return { ok: false, error: "write-failed" };
-  const data = backup.data ?? {};
-  const before = BACKUP_MODULES.map(
-    ({ storageKey }) => [storageKey, window.localStorage.getItem(storageKey)] as const,
+  if (!validateBackup(backup).ok) return { ok: false, error: "invalid" };
+  const restored = writeMany(
+    BACKUP_MODULES.filter((mod) => Object.hasOwn(backup.data, mod.field)).map(
+      (mod) => [mod.storageKey, backup.data[mod.field] ?? null] as const,
+    ),
   );
-  try {
-    for (const mod of BACKUP_MODULES) {
-      if (!Object.prototype.hasOwnProperty.call(data, mod.field)) continue;
-      const value = data[mod.field];
-      if (value === null || value === undefined) {
-        window.localStorage.removeItem(mod.storageKey);
-      } else {
-        window.localStorage.setItem(mod.storageKey, JSON.stringify(value));
-      }
-    }
-  } catch {
-    // Free the space first, so the old values are sure to fit again.
-    for (const [key] of before) window.localStorage.removeItem(key);
-    for (const [key, raw] of before) {
-      if (raw !== null) window.localStorage.setItem(key, raw);
-    }
-    return { ok: false, error: "write-failed" };
-  }
+  if (!restored) return { ok: false, error: "write-failed" };
   updateBackupMeta({
     lastRestoredAt: new Date().toISOString(),
     lastRestoredBackupCreatedAt: backup.createdAt || undefined,
@@ -424,7 +414,7 @@ export function getBackupMeta(): BackupMeta {
     const raw = window.localStorage.getItem(BACKUP_META_KEY);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
-    return isObject(parsed) ? (parsed as BackupMeta) : {};
+    return isRecord(parsed) ? (parsed as BackupMeta) : {};
   } catch {
     return {};
   }

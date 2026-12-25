@@ -11,6 +11,7 @@ import {
   useSupplements,
 } from "@/lib/fitness-store";
 import type { Supplement } from "@/lib/fitness-types";
+import { useToday } from "@/lib/use-today";
 import { todayISO } from "@/lib/utils";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { PillIcon } from "@/components/ui/icons";
@@ -30,7 +31,7 @@ function metaLine(s: Supplement): string {
 export function SupplementsCard() {
   const supplements = useSupplements();
   const logs = useSupplementLogs();
-  const today = todayISO();
+  const today = useToday();
 
   const active = activeSupplements(supplements);
   const taken = takenSupplementIds(logs, today);
@@ -62,7 +63,7 @@ export function SupplementsCard() {
             <SupplementCheck
               taken={taken.has(s.id)}
               name={s.name}
-              onToggle={() => toggleSupplementTaken(s.id, today)}
+              onToggle={() => toggleSupplementTaken(s.id, todayISO())}
             />
           </li>
         ))}

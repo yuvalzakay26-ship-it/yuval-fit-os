@@ -32,6 +32,7 @@ import {
   type KnownValues,
 } from "@/lib/foods";
 import { repeatFoodLog, suggestMeal } from "@/lib/nutrition-reuse";
+import { saveOrRetry } from "@/lib/save-status";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/Field";
 import { BarcodeIcon, PlusIcon, StarIcon } from "@/components/ui/icons";
@@ -195,8 +196,11 @@ export function FoodPicker({
   const addAgain = (log: FoodLog) => {
     const meal = suggestMeal(date, log);
     const entry = { ...repeatFoodLog(log, date), mealType: meal };
-    addFoodLog(entry);
-    showToast(`${log.foodName} נוסף ל${MEAL_TYPE_LABELS[meal]}`, () => removeFoodLog(entry.id));
+    saveOrRetry(`food-again:${log.id}`, () => {
+      if (!addFoodLog(entry)) return false;
+      showToast(`${log.foodName} נוסף ל${MEAL_TYPE_LABELS[meal]}`, () => removeFoodLog(entry.id));
+      return true;
+    });
   };
 
   const recentRow = (log: FoodLog) => {

@@ -25,6 +25,7 @@ import {
   useIsClient,
 } from "@/lib/active-workout-draft";
 import { lastFilledSets } from "@/lib/analytics";
+import { useToday } from "@/lib/use-today";
 import { getExerciseById } from "@/lib/seed-exercises";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -56,6 +57,7 @@ function emptySets(count: number): WorkoutExerciseEntry["sets"] {
 export function WorkoutsView() {
   const searchParams = useSearchParams();
   const workouts = useWorkouts();
+  useToday();
   const templates = useWorkoutTemplates();
   const [building, setBuilding] = useState(
     () => searchParams.get("new") === "1",

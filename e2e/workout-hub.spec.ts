@@ -189,6 +189,7 @@ test("history: details, save as template, duplicate and delete", async ({ page }
   await button(page, "שמירת האימון כתבנית").click();
   expect((await read(page, "yfos:workout-templates:v1")).length).toBe(3);
   await button(page, "מחיקת אימון").click();
+  await page.getByRole("dialog").getByRole("button", { name: "מחק אימון" }).click();
   await expect(row).toHaveCount(0);
   expect(await read(page, "yfos:workouts")).toEqual([HISTORY[1]]);
 

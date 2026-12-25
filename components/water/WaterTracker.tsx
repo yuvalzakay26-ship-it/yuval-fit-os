@@ -11,6 +11,7 @@ import {
   useWaterLogs,
 } from "@/lib/fitness-store";
 import { DEFAULT_WATER_GOAL_ML } from "@/lib/fitness-types";
+import { useToday } from "@/lib/use-today";
 import { getWaterStatus } from "@/lib/water-status";
 import { cn, formatLiters, parseOptionalNumber, todayISO } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
@@ -51,7 +52,7 @@ export function WaterTracker() {
   const [customMl, setCustomMl] = useState("");
   const [confirmingReset, setConfirmingReset] = useState(false);
 
-  const today = todayISO();
+  const today = useToday();
   const goal = settings.waterGoalMl ?? DEFAULT_WATER_GOAL_ML;
   const presets = resolveWaterPresets(settings);
   const log = waterForDate(logs, today);
@@ -64,13 +65,13 @@ export function WaterTracker() {
   const { status } = getWaterStatus(total, goal);
   const theme = waterStatusTheme(status);
 
-  const handleAdd = (ml: number) => logWater(today, ml);
+  // A drink always belongs to the moment it is added.
+  const handleAdd = (ml: number) => logWater(todayISO(), ml);
 
   const handleCustomAdd = () => {
     const ml = parseOptionalNumber(customMl);
     if (ml && ml > 0) {
-      logWater(today, Math.round(ml));
-      setCustomMl("");
+      if (logWater(todayISO(), Math.round(ml))) setCustomMl("");
     }
   };
 

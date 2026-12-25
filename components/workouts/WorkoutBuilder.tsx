@@ -38,6 +38,7 @@ import {
   useIsClient,
 } from "@/lib/active-workout-draft";
 import { ActionMenu } from "@/components/ui/ActionMenu";
+import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   CheckIcon,
@@ -107,6 +108,7 @@ export interface BuilderSeed {
   entries: WorkoutExerciseEntry[];
   templateId?: string;
   /** Set when resuming a draft. */
+  sessionId?: string;
   startedAt?: number;
   startedAtUnknown?: boolean;
   rest?: RestTimer | null;
@@ -133,6 +135,9 @@ export function WorkoutBuilder({
   const [entries, setEntries] = useState<WorkoutExerciseEntry[]>(
     initial?.entries ?? [],
   );
+  // The saved workout's id. Fixed for the whole session and kept in its draft, so saving
+  // again after a failure can't add the workout twice.
+  const [sessionId, setSessionId] = useState(() => initial?.sessionId ?? createId("wk"));
   // Follows whichever session is loaded, so restoring a found draft also restores
   // its own template link.
   const [templateId, setTemplateId] = useState(initial?.templateId);
@@ -211,9 +216,9 @@ export function WorkoutBuilder({
 
      - `pendingDraft`  : the draft that already existed when this builder opened,
                          captured once post-hydration. When NOT resuming and it is
-                         meaningful, it surfaces as a restore/conflict card and
-                         auto-save is HELD until resolved, so the found draft is
-                         never silently overwritten by a new/template session.
+                         meaningful, it must be resumed or deleted before the new
+                         session is shown: there is one draft slot, so nothing
+                         entered meanwhile could be kept.
      - `latestDraftRef`: the current draft, written or not yet, flushed when the
                          app is hidden or left so the final edit isn't dropped. */
   const mounted = useIsClient();
@@ -235,6 +240,9 @@ export function WorkoutBuilder({
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("none");
   const [finishConfirm, setFinishConfirm] = useState(false);
+  const [discardConfirm, setDiscardConfirm] = useState(false);
+  // What the device refused to store: the finished workout, or the draft on leaving.
+  const [saveError, setSaveError] = useState<"finish" | "leave" | null>(null);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const latestDraftRef = useRef<ActiveWorkoutDraft | null>(null);
 
@@ -395,6 +403,7 @@ export function WorkoutBuilder({
     const draft = toActiveWorkoutDraft({
       title,
       entries,
+      sessionId,
       templateId,
       startedAt,
       startedAtUnknown,
@@ -414,6 +423,7 @@ export function WorkoutBuilder({
   }, [
     title,
     entries,
+    sessionId,
     templateId,
     startedAt,
     startedAtUnknown,
@@ -451,6 +461,7 @@ export function WorkoutBuilder({
     const restored = fromActiveWorkoutDraft(pendingDraft);
     setTitle(restored.title);
     setEntries(restored.entries);
+    setSessionId(restored.sessionId ?? createId("wk"));
     setTemplateId(restored.templateId);
     setStartedAt(restored.startedAt ?? Date.now());
     setStartedAtUnknown(restored.startedAtUnknown ?? false);
@@ -465,18 +476,21 @@ export function WorkoutBuilder({
   const discardPendingDraft = () => {
     clearActiveWorkoutDraft();
     latestDraftRef.current = null;
+    setDiscardConfirm(false);
     setPendingDraft(null);
+    setStartedAt(Date.now());
   };
 
   const handleSave = () => {
     if (!canSave) return;
+    setFinishConfirm(false);
     // Read through the draft, so hours of abandonment don't count here either.
     const start =
       (latestDraftRef.current &&
         fromActiveWorkoutDraft(latestDraftRef.current).startedAt) ??
       startedAt;
     const session: WorkoutSession = {
-      id: createId("wk"),
+      id: sessionId,
       date: todayISO(),
       title: title.trim() || "אימון",
       muscleGroups,
@@ -484,14 +498,15 @@ export function WorkoutBuilder({
       ...(templateId ? { templateId } : {}),
       ...(startedAtUnknown ? {} : { durationMs: Math.max(0, Date.now() - start) }),
     };
-    addWorkout(session);
-    // The session is now officially in history → its in-progress draft is done.
-    // Guard on `pendingDraft`: if an unrelated found-draft is still awaiting the
-    // user's choice, leave it intact (it belongs to a different session).
-    if (!pendingDraft) {
-      latestDraftRef.current = null;
-      clearActiveWorkoutDraft();
+    if (!addWorkout(session)) {
+      // Everything stays here and in the draft, to be tried again.
+      setSaveError("finish");
+      return;
     }
+    // The session is now officially in history → its in-progress draft is done.
+    setSaveError(null);
+    latestDraftRef.current = null;
+    clearActiveWorkoutDraft();
     onSaved(session);
   };
 
@@ -508,12 +523,6 @@ export function WorkoutBuilder({
   // recoverable from the hub. We only confirm when there is something to keep,
   // and only an explicit "discard" choice clears the draft.
   const handleCancel = () => {
-    if (pendingDraft) {
-      // The current session was never drafted (auto-save was held); the found
-      // draft stays safe for later. Just leave.
-      onCancel();
-      return;
-    }
     if (meaningfulNow) {
       setCancelConfirm(true);
       return;
@@ -523,6 +532,12 @@ export function WorkoutBuilder({
 
   const leaveKeepingDraft = () => {
     setCancelConfirm(false);
+    // Leaving is only safe once the draft really is stored.
+    if (latestDraftRef.current && !saveActiveWorkoutDraft(latestDraftRef.current)) {
+      setSaveStatus("failed");
+      setSaveError("leave");
+      return;
+    }
     onCancel();
   };
 
@@ -533,29 +548,42 @@ export function WorkoutBuilder({
     onCancel();
   };
 
-  return (
-    <div className="space-y-3 [overflow-anchor:none]">
-      {/* ===== Unsaved-draft conflict =====
-          Shown when a NEW or template session opens while a meaningful draft
-          already exists. Auto-save is held until the user resolves this, so the
-          found draft is never silently overwritten. */}
-      {pendingDraft && (
+  // An unfinished workout comes first: resume it, delete it, or go back.
+  if (pendingDraft) {
+    return (
+      <div className="space-y-3">
         <DraftRestoreCard
           draft={pendingDraft}
           onContinue={continuePendingDraft}
-          onDiscard={discardPendingDraft}
+          onDiscard={() => setDiscardConfirm(true)}
           description="כבר יש אצלך אימון שלא נשמר. אפשר להמשיך אותו, או למחוק את הטיוטה ולהתחיל מחדש."
           discardLabel="מחק טיוטה"
         />
-      )}
+        <Button variant="secondary" className="w-full" onClick={onCancel}>
+          חזרה
+        </Button>
+        <ConfirmDialog
+          open={discardConfirm}
+          title="למחוק את הטיוטה?"
+          description="הטיוטה השמורה של האימון תימחק מהמכשיר הזה. לא ניתן לשחזר אותה."
+          confirmLabel="מחק טיוטה"
+          tone="danger"
+          onConfirm={discardPendingDraft}
+          onCancel={() => setDiscardConfirm(false)}
+        />
+      </div>
+    );
+  }
 
+  return (
+    <div className="space-y-3 [overflow-anchor:none]">
       <WorkoutHeader
         title={title}
         onTitleChange={setTitle}
         startedAt={startedAt}
         completedSets={completedSets}
         totalSets={totalSets}
-        saveStatus={pendingDraft ? "waiting" : saveStatus}
+        saveStatus={saveStatus}
         onExit={handleCancel}
       />
 
@@ -909,6 +937,20 @@ export function WorkoutBuilder({
         cancelLabel="המשך להתאמן"
         onConfirm={handleSave}
         onCancel={() => setFinishConfirm(false)}
+      />
+
+      <ConfirmDialog
+        open={saveError !== null}
+        title={saveError === "leave" ? "הטיוטה לא נשמרה" : "האימון לא נשמר"}
+        description="המכשיר לא אפשר לשמור, למשל כי האחסון מלא. האימון נשאר פתוח כאן ולא אבד."
+        confirmLabel="נסה שוב"
+        cancelLabel="חזרה לאימון"
+        onConfirm={() => {
+          const retry = saveError === "leave" ? leaveKeepingDraft : handleSave;
+          setSaveError(null);
+          retry();
+        }}
+        onCancel={() => setSaveError(null)}
       />
 
       {/* Leaving the builder. The draft is auto-saved, so the default is a safe

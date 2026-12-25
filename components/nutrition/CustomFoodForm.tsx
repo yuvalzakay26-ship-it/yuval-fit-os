@@ -269,8 +269,8 @@ export function CustomFoodForm({
         confirmLabel="מחיקה"
         onCancel={() => setDeleting(false)}
         onConfirm={() => {
-          removeCustomFood(food!.id);
-          onDeleted?.();
+          if (removeCustomFood(food!.id)) onDeleted?.();
+          else setDeleting(false);
         }}
       />
     </form>

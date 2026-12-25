@@ -15,7 +15,8 @@ import {
   valuesOfLog,
   type FoodFilter,
 } from "@/lib/foods";
-import { formatHebrewDate, todayISO } from "@/lib/utils";
+import { useToday } from "@/lib/use-today";
+import { formatHebrewDate } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { CustomFoodForm } from "./CustomFoodForm";
@@ -31,6 +32,7 @@ export function AddFoodView() {
   const router = useRouter();
   const params = useSearchParams();
   const isClient = useIsClient();
+  const today = useToday();
   const logs = useFoodLogs();
   const customFoods = useCustomFoods();
   const saved = useSavedFoodValues();
@@ -96,7 +98,7 @@ export function AddFoodView() {
             {edited ? "עריכת רשומה" : "הוסף אוכל"}
           </p>
         )}
-        {date !== todayISO() && (
+        {date !== today && (
           <p data-testid="diary-date" className="ms-auto text-[12.5px] font-semibold text-muted">
             {formatHebrewDate(date)}
           </p>

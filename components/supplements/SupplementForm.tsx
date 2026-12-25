@@ -16,6 +16,7 @@ import type {
 import { cn, createId } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { SaveError } from "@/components/ui/SaveError";
 import { Input, Label } from "@/components/ui/Field";
 import { PageHeader, SectionHeader } from "@/components/ui/PageHeader";
 import { ChevronIcon, ShieldIcon, TrashIcon, XIcon } from "@/components/ui/icons";
@@ -103,6 +104,7 @@ export function SupplementForm({
     supplementId ? undefined : getCatalogSupplement(preset)?.key,
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // Which catalogue templates the user already tracks → key→existing id. Used to
   // badge the library and to route a tap to the existing entry (no duplicates).
@@ -182,12 +184,12 @@ export function SupplementForm({
       createdAt: editing?.createdAt ?? now,
       ...(editing ? { updatedAt: now } : {}),
     };
-    saveSupplement(supplement);
-    router.push("/nutrition/supplements");
+    if (saveSupplement(supplement)) router.push("/nutrition/supplements");
+    else setFailed(true);
   };
 
   const handleDelete = () => {
-    if (editing) removeSupplement(editing.id);
+    if (editing && !removeSupplement(editing.id)) return;
     router.push("/nutrition/supplements");
   };
 
@@ -438,9 +440,10 @@ export function SupplementForm({
             safe-area inset below guards notched devices. Inside the <form> so it
             (and Enter) submit. */}
         <div
-          className="mt-6"
+          className="mt-6 space-y-2"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
+          <SaveError show={failed} />
           <Button
             type="submit"
             disabled={!canSave}

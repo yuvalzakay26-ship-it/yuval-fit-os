@@ -13,6 +13,8 @@ import {
   useSupplements,
 } from "@/lib/fitness-store";
 import type { Supplement } from "@/lib/fitness-types";
+import { saveOrRetry } from "@/lib/save-status";
+import { useToday } from "@/lib/use-today";
 import { cn, todayISO } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -281,7 +283,7 @@ function StarterLibraryRail({
 export function SupplementsTracker() {
   const supplements = useSupplements();
   const logs = useSupplementLogs();
-  const today = todayISO();
+  const today = useToday();
 
   const active = activeSupplements(supplements);
   const inactive = supplements.filter((s) => !s.isActive);
@@ -291,7 +293,9 @@ export function SupplementsTracker() {
   const hasArchive = inactive.length > 0;
 
   const reactivate = (s: Supplement) =>
-    saveSupplement({ ...s, isActive: true, updatedAt: new Date().toISOString() });
+    saveOrRetry(`supplement:${s.id}`, () =>
+      saveSupplement({ ...s, isActive: true, updatedAt: new Date().toISOString() }),
+    );
 
   return (
     <div>
@@ -442,7 +446,7 @@ export function SupplementsTracker() {
                 key={s.id}
                 supplement={s}
                 taken={taken.has(s.id)}
-                onToggle={() => toggleSupplementTaken(s.id, today)}
+                onToggle={() => toggleSupplementTaken(s.id, todayISO())}
               />
             ))}
           </div>

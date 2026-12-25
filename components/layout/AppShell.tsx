@@ -2,6 +2,7 @@ import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { RouteTransition } from "./RouteTransition";
 import { ScrollToTop } from "./ScrollToTop";
+import { StorageNotice } from "./StorageNotice";
 import { WaterGoalCelebrationOverlay } from "@/components/water/WaterGoalCelebrationOverlay";
 import { SupplementTakenCelebrationOverlay } from "@/components/supplements/SupplementTakenCelebrationOverlay";
 import { ProteinGoalCelebrationOverlay } from "@/components/nutrition/ProteinGoalCelebrationOverlay";
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       <ScrollToTop />
       <BottomNav />
+      <StorageNotice />
       {/* App-wide water-goal celebration (pointer-events-none, self-dismissing). */}
       <WaterGoalCelebrationOverlay />
       {/* App-wide supplement-taken success celebration (distinct theme, same pattern). */}

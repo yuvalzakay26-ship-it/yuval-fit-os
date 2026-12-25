@@ -23,6 +23,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { WorkoutExerciseEntry } from "./fitness-types";
+import { defineStored, isRecord, readJSON, writeJSON } from "./local-store";
 import { type RestTimer, restoreRest } from "./rest-timer";
 
 /** Dedicated draft key — intentionally distinct from `yfos:workouts`. */
@@ -40,6 +41,11 @@ export interface ActiveWorkoutDraft {
   updatedAt: string;
   title: string;
   entries: WorkoutExerciseEntry[];
+  /**
+   * The id the workout gets when it is finished, so that saving again after a failure
+   * replaces it instead of adding it twice. Absent on drafts from older versions.
+   */
+  sessionId?: string;
   /** Template the session was started from (see `WorkoutSession.templateId`). */
   templateId?: string;
   /** When the workout began (epoch ms). Absent on drafts from older versions. */
@@ -54,6 +60,7 @@ export interface ActiveWorkoutDraft {
 export interface ActiveWorkoutSessionState {
   title: string;
   entries: WorkoutExerciseEntry[];
+  sessionId?: string;
   templateId?: string;
   startedAt?: number;
   startedAtUnknown?: boolean;
@@ -63,12 +70,6 @@ export interface ActiveWorkoutSessionState {
 /** A longer break than this means the workout was left, not that it went on. */
 const ABANDONED_AFTER_MS = 3 * 60 * 60 * 1000;
 
-function isBrowser(): boolean {
-  return (
-    typeof window !== "undefined" && typeof window.localStorage !== "undefined"
-  );
-}
-
 /** Minimal structural validation so a corrupt/legacy blob is ignored, not trusted. */
 function isValidDraft(value: unknown): value is ActiveWorkoutDraft {
   if (!value || typeof value !== "object") return false;
@@ -76,35 +77,29 @@ function isValidDraft(value: unknown): value is ActiveWorkoutDraft {
   return (
     typeof d.title === "string" &&
     typeof d.updatedAt === "string" &&
-    Array.isArray(d.entries)
+    Array.isArray(d.entries) &&
+    d.entries.every(
+      (e) => isRecord(e) && typeof e.exerciseId === "string" && Array.isArray(e.sets),
+    )
   );
 }
+defineStored(ACTIVE_WORKOUT_DRAFT_KEY, isValidDraft);
 
 /** Read the current draft, or null when absent/unreadable/invalid. Never throws. */
 export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
-  if (!isBrowser()) return null;
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_WORKOUT_DRAFT_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!isValidDraft(parsed)) return null;
-    return {
-      version:
-        typeof parsed.version === "number" ? parsed.version : DRAFT_VERSION,
-      updatedAt: parsed.updatedAt,
-      title: parsed.title,
-      entries: parsed.entries as WorkoutExerciseEntry[],
-      templateId:
-        typeof parsed.templateId === "string" ? parsed.templateId : undefined,
-      startedAt:
-        typeof parsed.startedAt === "number" ? parsed.startedAt : undefined,
-      startedAtUnknown: parsed.startedAtUnknown === true || undefined,
-      rest: parsed.rest,
-    };
-  } catch {
-    // Malformed JSON / unavailable storage — treat as "no draft".
-    return null;
-  }
+  const parsed = readJSON<ActiveWorkoutDraft | null>(ACTIVE_WORKOUT_DRAFT_KEY, null);
+  if (!parsed) return null;
+  return {
+    version: typeof parsed.version === "number" ? parsed.version : DRAFT_VERSION,
+    updatedAt: parsed.updatedAt,
+    title: parsed.title,
+    entries: parsed.entries,
+    sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : undefined,
+    templateId: typeof parsed.templateId === "string" ? parsed.templateId : undefined,
+    startedAt: typeof parsed.startedAt === "number" ? parsed.startedAt : undefined,
+    startedAtUnknown: parsed.startedAtUnknown === true || undefined,
+    rest: parsed.rest,
+  };
 }
 
 /**
@@ -112,18 +107,7 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
  * it returns false.
  */
 export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
-  let saved = false;
-  if (isBrowser()) {
-    try {
-      window.localStorage.setItem(
-        ACTIVE_WORKOUT_DRAFT_KEY,
-        JSON.stringify(draft),
-      );
-      saved = true;
-    } catch {
-      // Storage full / unavailable — reported to the caller.
-    }
-  }
+  const saved = writeJSON(ACTIVE_WORKOUT_DRAFT_KEY, draft);
   invalidate();
   notify();
   return saved;
@@ -131,13 +115,7 @@ export function saveActiveWorkoutDraft(draft: ActiveWorkoutDraft): boolean {
 
 /** Delete the draft slot. Used after a successful final save or explicit discard. */
 export function clearActiveWorkoutDraft(): void {
-  if (isBrowser()) {
-    try {
-      window.localStorage.removeItem(ACTIVE_WORKOUT_DRAFT_KEY);
-    } catch {
-      // Ignore — nothing meaningful to recover from here.
-    }
-  }
+  writeJSON(ACTIVE_WORKOUT_DRAFT_KEY, null);
   invalidate();
   notify();
 }
@@ -167,6 +145,7 @@ export function toActiveWorkoutDraft(
     updatedAt: new Date().toISOString(),
     title: state.title,
     entries: state.entries,
+    sessionId: state.sessionId,
     templateId: state.templateId,
     startedAt: state.startedAt,
     startedAtUnknown: state.startedAtUnknown || undefined,
@@ -192,6 +171,7 @@ export function fromActiveWorkoutDraft(
   return {
     title: typeof draft.title === "string" ? draft.title : "",
     entries: Array.isArray(draft.entries) ? draft.entries : [],
+    sessionId: draft.sessionId,
     templateId: draft.templateId,
     startedAt,
     startedAtUnknown: draft.startedAtUnknown || startedAt === undefined,

@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { FoodLog } from "@/lib/fitness-types";
 import { addFoodHref } from "@/lib/diary";
-import { addFoodLog } from "@/lib/fitness-store";
+import { addFoodLogs } from "@/lib/fitness-store";
 import {
   ERROR_COPY_HE,
   guessMealType,
@@ -111,9 +111,10 @@ export function PhotoScanCard({
   };
 
   const handleConfirm = (logs: FoodLog[]) => {
-    logs.forEach((log) => addFoodLog({ ...log, date }));
+    if (!addFoodLogs(logs.map((log) => ({ ...log, date })))) return false;
     close();
     onSaved(logs.length);
+    return true;
   };
 
   const goManual = () => {

@@ -23,6 +23,8 @@ import {
   visitWorkoutSummary,
   type GymVisit,
 } from "@/lib/gym-attendance";
+import { saveOrRetry } from "@/lib/save-status";
+import { useToday } from "@/lib/use-today";
 import { formatHebrewDate } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -209,11 +211,18 @@ function VisitRow({
   );
 }
 
+/** A retry keeps the time of the tap. */
+function checkIn() {
+  const now = new Date();
+  saveOrRetry("gym:active", () => startGymVisit(now) !== null);
+}
+
 /* -------------------------------- View ---------------------------------- */
 
 export function GymView() {
   const active = useActiveGymVisit();
   const visits = useGymVisits();
+  useToday();
   const stats = getGymVisitStats(visits);
 
   const [saved, setSaved] = useState<GymVisit | null>(null);
@@ -230,12 +239,14 @@ export function GymView() {
     if (visitedToday) {
       setConfirmReentry(true);
     } else {
-      startGymVisit();
+      checkIn();
     }
   };
 
   const handleConfirmDeleteVisit = () => {
-    if (deletingId) deleteGymVisit(deletingId);
+    if (deletingId) {
+      saveOrRetry(`gym:${deletingId}`, () => deleteGymVisit(deletingId));
+    }
     setDeletingId(null);
   };
 
@@ -370,7 +381,7 @@ export function GymView() {
         confirmLabel="כן, התחל ביקור נוסף"
         cancelLabel="ביטול"
         onConfirm={() => {
-          startGymVisit();
+          checkIn();
           setConfirmReentry(false);
         }}
         onCancel={() => setConfirmReentry(false)}
@@ -432,9 +443,13 @@ function ActiveVisitCardWithCallback({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const doFinish = () => {
-    const visit = finishGymVisit();
+    const now = new Date();
     setConfirmFinish(false);
-    if (visit) onCheckedOut(visit);
+    saveOrRetry("gym:active", () => {
+      const visit = finishGymVisit(now);
+      if (visit) onCheckedOut(visit);
+      return visit !== null;
+    });
   };
 
   return (
@@ -544,7 +559,7 @@ function ActiveVisitCardWithCallback({
         cancelLabel="ביטול"
         tone="danger"
         onConfirm={() => {
-          deleteActiveGymVisit();
+          saveOrRetry("gym:active", deleteActiveGymVisit);
           setConfirmDelete(false);
         }}
         onCancel={() => setConfirmDelete(false)}

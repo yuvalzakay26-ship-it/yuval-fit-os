@@ -12,6 +12,7 @@ import { createId } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { SaveError } from "@/components/ui/SaveError";
 import { Input, Label, Select } from "@/components/ui/Field";
 import { TrashIcon } from "@/components/ui/icons";
 import { ExerciseImage } from "@/components/exercises/ExerciseImage";
@@ -29,6 +30,7 @@ export function TemplateEditor({
     template?.exerciseIds ?? [],
   );
   const [pickerValue, setPickerValue] = useState("");
+  const [failed, setFailed] = useState(false);
 
   const available = useExerciseLibrary().filter((e) => !exerciseIds.includes(e.id));
   const muscleGroups = muscleGroupsForExercises(exerciseIds);
@@ -43,7 +45,7 @@ export function TemplateEditor({
   const handleSave = () => {
     if (!canSave) return;
     const now = new Date().toISOString();
-    saveTemplate({
+    const saved = saveTemplate({
       ...(template ?? { defaultSetCount: 3 }),
       id: template?.id ?? createId("tpl"),
       title: title.trim(),
@@ -52,7 +54,8 @@ export function TemplateEditor({
       createdAt: template?.createdAt ?? now,
       updatedAt: template ? now : undefined,
     });
-    onClose();
+    if (saved) onClose();
+    else setFailed(true);
   };
 
   return (
@@ -134,6 +137,7 @@ export function TemplateEditor({
         </Select>
       </div>
 
+      <SaveError show={failed} />
       <div className="flex gap-2.5">
         <Button onClick={handleSave} disabled={!canSave} size="lg" className="flex-1">
           {template ? "שמירת שינויים" : "שמירת תבנית"}

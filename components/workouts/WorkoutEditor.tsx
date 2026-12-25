@@ -5,7 +5,8 @@ import type { SetEntry, WorkoutExerciseEntry, WorkoutSession } from "@/lib/fitne
 import { updateWorkout } from "@/lib/fitness-store";
 import { getExerciseById } from "@/lib/seed-exercises";
 import { useUnsavedGuard } from "@/lib/use-unsaved-guard";
-import { cn, todayISO } from "@/lib/utils";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -47,7 +48,7 @@ export function WorkoutEditor({
   const [discardOpen, setDiscardOpen] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const today = todayISO();
+  const today = useToday();
   const dateOk = date === original.date || (date >= MIN_DATE && date <= today);
   const canSave = dateOk && entries.length > 0;
   const dirty =
