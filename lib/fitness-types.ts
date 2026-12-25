@@ -173,6 +173,8 @@ export interface FoodLog {
   sourceFoodId?: string;
   /** FDC id of the reference record the values came from; absent when the user entered them. */
   referenceId?: number;
+  /** Built-in foods: grams in one of the quantity's unit, as it was when logged. */
+  unitSize?: number;
 }
 
 /**
@@ -193,7 +195,12 @@ export interface SavedFoodValue {
   fat: number;
   calories: number;
   /** Grams in one serving, slice, etc., when the user entered them. */
-  unitGrams?: Partial<Record<"serving" | "package" | "cup" | "slice" | "unit", number>>;
+  unitGrams?: Partial<
+    Record<
+      "unit" | "slice" | "cup" | "tablespoon" | "teaspoon" | "serving" | "package",
+      number
+    >
+  >;
   /** Set when the values are the reference record's own (its FDC id), not the user's. */
   referenceId?: number;
   /** Full ISO timestamp of the last save. */
@@ -214,14 +221,14 @@ export interface ProductInfo {
 export interface CustomFood {
   id: string;
   name: string;
-  /** What the values are for, e.g. "100 גרם"; for a product also "100 מ״ל". */
+  /** What the values are for, e.g. "100 גרם"; or "100 מ״ל". */
   quantity: string;
   /** Undefined when not entered. */
   calories?: number;
   protein: number;
   carbs: number;
   fat: number;
-  /** In ml instead of grams for a product whose `quantity` is in ml. */
+  /** In ml instead of grams when `quantity` is in ml. */
   unitGrams?: SavedFoodValue["unitGrams"];
   createdAt: string;
   /** Foods with a barcode. They are stored apart from the other personal foods. */

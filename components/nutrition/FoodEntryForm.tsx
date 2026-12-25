@@ -18,7 +18,6 @@ import {
   isMeasure,
   missingWeights,
   parseDecimal,
-  productUnits,
   scaleNutrition,
   type Basis,
   type FoodUnit,
@@ -27,9 +26,10 @@ import {
 import { parseValueText, toValueText } from "@/lib/food-values";
 import {
   basisOfLog,
-  isProductId,
   logImagePath,
   MAX_FOOD_NAME,
+  sourcePortions,
+  unitsOfFood,
   valuesOfReference,
   type Food,
   type KnownValues,
@@ -52,6 +52,9 @@ const QUICK: Record<"gram" | "ml" | "portion", number[]> = {
   ml: [100, 200, 250, 330, 500],
   portion: [0.5, 1, 1.5, 2, 3],
 };
+
+const sizeText = (sizes: UnitGrams = {}) =>
+  Object.fromEntries(Object.entries(sizes).map(([unit, grams]) => [unit, String(grams)]));
 
 const basisLabel = (basis: Basis) => basis.text || formatQuantity(basis.amount, basis.unit);
 
@@ -107,14 +110,14 @@ export function FoodEntryForm({
   const [referenceText, setReferenceText] = useState(known?.referenceId ? initial.values : null);
   const [showValues, setShowValues] = useState(!known);
   const [weights, setWeights] = useState<Partial<Record<FoodUnit, string>>>(() =>
-    Object.fromEntries(
-      Object.entries(known?.unitGrams ?? {}).map(([key, grams]) => [key, String(grams)]),
-    ),
+    sizeText(known?.unitGrams),
   );
   const [meal, setMeal] = useState<MealType>(
     () => (editing && log ? log.mealType : suggestMeal(date, log)),
   );
-  const askWeights = missingWeights(basis, unit, {}, measure);
+  const [units] = useState(() => unitsOfFood(food, known, initial.unit));
+  const portions = food && !food.custom ? sourcePortions(food.id) : [];
+  const askWeights = missingWeights(basis, unit, {}, measure).filter((u) => !isMeasure(u));
 
   const unitGrams: UnitGrams = {};
   for (const [key, text] of Object.entries(weights) as Array<[FoodUnit, string]>) {
@@ -150,6 +153,9 @@ export function FoodEntryForm({
     const base: Partial<FoodLog> = editing && log ? { ...log } : {};
     delete base.calories;
     delete base.referenceId;
+    delete base.unitSize;
+    // A built-in food's portion size may change later; this entry's shouldn't.
+    const unitSize = food && !food.custom && !isMeasure(unit) ? unitGrams[unit] : undefined;
     addFoodLog({
       ...base,
       id: editing && log ? log.id : createId("food"),
@@ -160,6 +166,7 @@ export function FoodEntryForm({
       ...macros,
       ...(calories !== undefined ? { calories } : {}),
       ...(referenceId !== undefined ? { referenceId } : {}),
+      ...(unitSize ? { unitSize } : {}),
       ...(!editing && imagePath ? { imagePath } : {}),
       ...(!editing && (food?.category ?? log?.category)
         ? { category: food?.category ?? log?.category }
@@ -177,7 +184,14 @@ export function FoodEntryForm({
         known?.referenceId,
       ]);
     if (!editing && food && !empty && changed && parsed) {
-      const stored = { quantity: basisLabel(basis), unitGrams };
+      // Sizes from the source stay out, so they are never taken for the user's own.
+      const own = Object.entries(unitGrams).filter(
+        ([key, grams]) => known?.sourceGrams?.[key as FoodUnit] !== grams,
+      );
+      const stored = {
+        quantity: basisLabel(basis),
+        unitGrams: Object.fromEntries(own) as UnitGrams,
+      };
       if (food.custom) {
         saveCustomFood({ id: food.id, name: food.name, ...stored, ...parsed });
       } else {
@@ -204,6 +218,7 @@ export function FoodEntryForm({
     setBasis(known.basis);
     setValues(text);
     setReferenceText(text);
+    setWeights({ ...sizeText(known.unitGrams), ...weights });
   };
 
   const bases: Basis[] = [HUNDRED_GRAMS, { amount: 1, unit: unit === "gram" ? "serving" : unit }];
@@ -259,7 +274,7 @@ export function FoodEntryForm({
           label="כמות"
           amount={amount}
           unit={unit}
-          units={isProductId(food?.id ?? log?.sourceFoodId) ? productUnits(measure) : undefined}
+          units={units}
           onAmount={setAmount}
           onUnit={(next) => {
             // 150 grams doesn't become 150 slices.
@@ -290,6 +305,15 @@ export function FoodEntryForm({
             <label key={u} className="flex items-center justify-between gap-3 text-[13px]">
               <span className="font-semibold text-foreground">
                 כמה {FOOD_UNITS[measure].one} יש ב{FOOD_UNITS[u].one}?
+                {portions
+                  .filter((p) => p.unit === u && p.grams === unitGrams[u])
+                  .map((p) => (
+                    <span key={u} className="block text-[11.5px] font-normal text-muted">
+                      {[u === "cup" && "כוס של 240 מ״ל", p.note, "לפי USDA"]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  ))}
               </span>
               <input
                 inputMode="decimal"
@@ -301,6 +325,11 @@ export function FoodEntryForm({
               />
             </label>
           ))}
+        {unit === "ml" && measure === "gram" && unitGrams.ml && (
+          <p className="text-[12px] text-muted">
+            1 מ״ל שוקל {unitGrams.ml} גרם · לפי USDA
+          </p>
+        )}
       </Card>
 
       <Card data-testid="food-preview" aria-live="polite" className="p-3.5">

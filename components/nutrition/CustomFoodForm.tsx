@@ -62,7 +62,7 @@ export function CustomFoodForm({
 }) {
   const [name, setName] = useState(food?.name ?? draft?.name ?? initialName);
   const [initial] = useState(() =>
-    basisFromText(food?.quantity ?? "100 גרם", food?.product !== undefined),
+    basisFromText(food?.quantity ?? "100 גרם", true),
   );
   const [amount, setAmount] = useState(String(initial.amount));
   const [unit, setUnit] = useState(initial.unit);
@@ -104,7 +104,10 @@ export function CustomFoodForm({
     const corrected =
       imported && (product.corrected || JSON.stringify([name, values, measure]) !== before);
     // Sizes in the other measure don't carry over.
-    const weights = product && measure !== savedMeasure ? {} : { ...food?.unitGrams };
+    const switched = product
+      ? measure !== savedMeasure
+      : (unit === "ml") !== (initial.unit === "ml");
+    const weights = switched ? {} : { ...food?.unitGrams };
     if (product) {
       for (const { key } of SIZES) {
         const size = parseDecimal(sizes[key]);
@@ -232,9 +235,7 @@ export function CustomFoodForm({
               unit={unit}
               onAmount={setAmount}
               onUnit={(next) => {
-                if ((next === "gram") !== (unit === "gram")) {
-                  setAmount(next === "gram" ? "100" : "1");
-                }
+                if (isMeasure(next) !== isMeasure(unit)) setAmount(isMeasure(next) ? "100" : "1");
                 setUnit(next);
               }}
             />

@@ -171,11 +171,15 @@ export function matchLibraryItem(
   }
   const q = normalizeName(nameHe);
   if (q.length < 2) return undefined;
-  const exact = FOOD_LIBRARY.find((item) => normalizeName(item.nameHe) === q);
+  // "פסטה, מבושלת" is "פסטה" to anyone who sees it on a plate.
+  const shortName = (item: FoodLibraryItem) => normalizeName(item.nameHe.split(",")[0]);
+  const exact =
+    FOOD_LIBRARY.find((item) => normalizeName(item.nameHe) === q) ??
+    FOOD_LIBRARY.find((item) => !item.hidden && shortName(item) === q);
   if (exact) return exact;
   return FOOD_LIBRARY.find((item) => {
-    const name = normalizeName(item.nameHe);
-    if (name.length < 3) return false;
+    const name = shortName(item);
+    if (item.hidden || name.length < 3) return false;
     return name.includes(q) || q.includes(name);
   });
 }

@@ -176,7 +176,7 @@ test("search stays in reach, filters combine, and quick adding can be undone", a
   const header = (await page.locator("header").first().boundingBox())!;
   expect((await search.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
 
-  await button(page, "מוצרי חלב").click();
+  await button(page, "ירקות").click();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(button(page, "מאגר")).toHaveAttribute("aria-pressed", "true");
   await button(page, "הכל").click();
@@ -184,7 +184,7 @@ test("search stays in reach, filters combine, and quick adding can be undone", a
   // A straight apostrophe finds the Hebrew geresh.
   await search.fill("קוטג'");
   const results = page.getByTestId("food-results").getByRole("listitem");
-  await expect(results.filter({ hasText: "חסרים ערכים" })).toHaveCount(1);
+  await expect(results).toHaveCount(3);
   for (const [name, values] of [
     ["4%", "98 קל׳ · 11.1 ג׳ חלבון · 100 גרם"],
     ["2%", "81 קל׳ · 10.4 ג׳ חלבון · 100 גרם"],
@@ -211,8 +211,8 @@ test("the protein calculator is in Settings", async ({ page }) => {
 test("search, enter values once, preview, save; next time only the quantity", async ({ page }) => {
   await open(page, "/");
   await page.getByRole("link", { name: "הוסף אוכל" }).click();
-  await page.getByLabel("חיפוש במאגר האוכל").fill("שקשוקה");
-  await button(page, /^שקשוקה/).first().click();
+  await page.getByLabel("חיפוש במאגר האוכל").fill("חלומי");
+  await button(page, /^גבינת חלומי/).first().click();
   const preview = page.getByTestId("food-preview");
   await expect(preview).toContainText("—");
   await page.locator("#food-calories").fill("150");
@@ -229,18 +229,18 @@ test("search, enter values once, preview, save; next time only the quantity", as
   const [saved] = await read(page, LOGS);
   expect(saved).toMatchObject({
     date: "2026-12-23",
-    foodName: "שקשוקה",
-    sourceFoodId: "shakshuka",
+    foodName: "גבינת חלומי",
+    sourceFoodId: "halloumi-cheese",
     quantityText: "200 גרם",
     calories: 300,
     protein: 21,
     carbs: 0,
     fat: 24,
   });
-  expect((await read(page, SAVED)).shakshuka).toMatchObject({ quantity: "100 גרם", protein: 10.5 });
+  expect((await read(page, SAVED))["halloumi-cheese"]).toMatchObject({ quantity: "100 גרם", protein: 10.5 });
 
   // Again, in slices: a weight is needed, then remembered.
-  await page.goto("/nutrition/add?foodId=shakshuka");
+  await page.goto("/nutrition/add?foodId=halloumi-cheese");
   await expect(page.getByLabel("כמות", { exact: true })).toHaveValue("200");
   await button(page, "פרוסה").click();
   await expect(button(page, "שמירה ליומן")).toBeDisabled();
@@ -248,7 +248,7 @@ test("search, enter values once, preview, save; next time only the quantity", as
   await expect(preview).toContainText("60");
   await button(page, "שמירה ליומן").click();
   await expect(page.getByTestId("macro-summary")).toContainText("360 מתוך");
-  expect((await read(page, SAVED)).shakshuka.unitGrams).toEqual({ slice: 40 });
+  expect((await read(page, SAVED))["halloumi-cheese"].unitGrams).toEqual({ slice: 40 });
 });
 
 test("the selected day is kept, and entries are edited in place", async ({ page }) => {

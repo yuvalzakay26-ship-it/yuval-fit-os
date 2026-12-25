@@ -3,12 +3,14 @@
 
 import { parseBarcode } from "./barcode";
 import type { CustomFood, FoodLog, ProductInfo, SavedFoodValue } from "./fitness-types";
-import { filterFoods, FOOD_LIBRARY, type FoodCategory } from "./food-library";
-import { foodReference } from "./food-reference";
+import { FOOD_LIBRARY, type FoodCategory } from "./food-library";
+import { foodReference, type FoodPortion } from "./food-reference";
 import {
   basisFromText,
   FOOD_UNITS,
   isMeasure,
+  UNIT_ORDER,
+  unitsIn,
   type Basis,
   type FoodUnit,
   type Measure,
@@ -78,7 +80,6 @@ export function sanitizeCustomFoods(value: unknown): CustomFood[] {
 const PRODUCT_ID = "barcode-";
 /** One saved product per barcode. */
 export const productId = (barcode: string) => PRODUCT_ID + barcode;
-export const isProductId = (id?: string) => Boolean(id?.startsWith(PRODUCT_ID));
 
 /** Stored or restored foods with a barcode. */
 export function sanitizeProducts(value: unknown): CustomFood[] {
@@ -131,30 +132,74 @@ export function logImagePath(log: FoodLog): string | undefined {
   return food ? food.imagePath : log.imagePath;
 }
 
-/** Phones type קוטג' or קוטג׳; both should match. */
-export const normalizeSearch = (text: string) => text.toLowerCase().replace(/['"׳״’”]/g, "");
+const FINALS: Record<string, string> = { ך: "כ", ם: "מ", ן: "נ", ף: "פ", ץ: "צ" };
 
-/** Personal foods first, then the library in its own order. */
+/** Spelling that shouldn't matter: קוטג' and קוטג׳, עגבניה and עגבנייה, תפו"א and תפוא. */
+export const normalizeSearch = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[-־,()/]/g, " ")
+    .replace(/['"׳״’”\u0591-\u05c7]/g, "")
+    .replace(/[ךםןףץ]/g, (letter) => FINALS[letter])
+    .replace(/יי/g, "י")
+    .replace(/וו/g, "ו")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** How well a food fits the typed words; lower is better, null when one is missing. */
+function searchScore(query: string, name: string, others: string): number | null {
+  if (!query) return 0;
+  const title = normalizeSearch(name);
+  if (title === query) return -4;
+  if (others.split(",").some((name) => normalizeSearch(name) === query)) return -3;
+  const names = title.split(" ");
+  const other = normalizeSearch(others).split(" ");
+  let score = title.startsWith(`${query} `) ? -2 : title.startsWith(query) ? -1 : 0;
+  for (const word of query.split(" ")) {
+    // Hebrew joins "in", "the", "and" to the word: בשמן, הודו.
+    const inside = (w: string) => /^[בהוכלמש]/.test(w) && w.slice(1).startsWith(word);
+    if (names.includes(word)) continue;
+    if (names.some((w) => w.startsWith(word)) || other.includes(word)) score += 1;
+    else if (other.some((w) => w.startsWith(word))) score += 1.5;
+    else if (names.some(inside)) score += 2;
+    else if (word.length > 2 && [...names, ...other].some((w) => w.includes(word))) score += 3;
+    else return null;
+  }
+  return score;
+}
+
+/** Personal foods first, then the library. The best matches come first. */
 export function searchFoods(
   query: string,
   filter: Exclude<FoodFilter, "recent">,
   customFoods: CustomFood[],
   isFavorite: (id: string) => boolean,
 ): Food[] {
-  const words = normalizeSearch(query).trim().split(/\s+/).filter(Boolean);
-  const matches = (text: string) => words.every((word) => normalizeSearch(text).includes(word));
+  const words = normalizeSearch(query);
+  const best = <T>(items: T[], score: (item: T) => number | null): T[] =>
+    items
+      .flatMap((item) => {
+        const n = score(item);
+        return n === null ? [] : [{ item, n }];
+      })
+      .sort((a, b) => a.n - b.n)
+      .map(({ item }) => item);
   const custom =
     filter === "all" || filter === "custom" || filter === "favorites"
-      ? customFoods.filter((f) => matches(f.name)).map(customFood)
+      ? best(customFoods, (f) => searchScore(words, f.name, "")).map(customFood)
       : [];
-  const library =
-    filter === "custom"
-      ? []
-      : filterFoods(filter === "favorites" ? "all" : filter)
-          .filter((item) => matches(`${item.nameHe} ${item.nameEn ?? ""}`))
-          .map((item) => LIBRARY.get(item.id)!);
-  const foods = [...custom, ...library];
-  return filter === "favorites" ? foods.filter((f) => isFavorite(f.id)) : foods;
+  const offered = FOOD_LIBRARY.filter((item) =>
+    filter === "favorites"
+      ? isFavorite(item.id)
+      : !item.hidden && (filter === "all" || filter === item.category),
+  );
+  const library = best(offered, (item) =>
+    searchScore(words, item.nameHe, `${item.aliases ?? ""},${item.nameEn ?? ""}`),
+  ).map((item) => LIBRARY.get(item.id)!);
+  return [
+    ...(filter === "favorites" ? custom.filter((f) => isFavorite(f.id)) : custom),
+    ...library,
+  ];
 }
 
 /** The most recent entry of each food, newest first. */
@@ -179,6 +224,8 @@ export interface KnownValues {
   /** Sizes of portions, in `measure`. */
   unitGrams: UnitGrams;
   measure: Measure;
+  /** Those of `unitGrams` that come from the food's source and not from the user. */
+  sourceGrams?: UnitGrams;
   /** Set for reference values (see lib/food-reference.ts), not for the user's own. */
   referenceId?: number;
 }
@@ -193,9 +240,18 @@ type Stored = NutritionValues & {
  * Null when everything is empty: no values were entered. A product's values were all
  * confirmed, so its zeros are real (water, diet drinks).
  */
-function known(stored: Stored, product: boolean, confirmed = product): KnownValues | null {
-  const { quantity, unitGrams, referenceId, calories, protein, carbs, fat } = stored;
-  const basis = basisFromText(quantity, product);
+function known(stored: Stored, ml: boolean, confirmed = false): KnownValues | null {
+  const { quantity, referenceId, calories, protein, carbs, fat } = stored;
+  const unitGrams = sanitizeUnitGrams(stored.unitGrams);
+  let basis = basisFromText(quantity, ml);
+  // Spoons and packages used to be words like any other, whose weight was that of a serving.
+  if (
+    ["tablespoon", "teaspoon", "package"].includes(basis.unit) &&
+    !unitGrams[basis.unit] &&
+    unitGrams.serving
+  ) {
+    basis = { amount: 1, unit: "serving", text: quantity };
+  }
   if (!confirmed && !referenceId && !calories && protein + carbs + fat === 0) return null;
   return {
     // Older saved values stored calories that weren't entered as 0.
@@ -206,48 +262,104 @@ function known(stored: Stored, product: boolean, confirmed = product): KnownValu
       fat,
     },
     basis,
-    unitGrams: sanitizeUnitGrams(unitGrams),
+    unitGrams,
     measure: basis.unit === "ml" ? "ml" : "gram",
     ...(referenceId ? { referenceId } : {}),
   };
 }
 
+/** Personal foods and products are in grams or in ml; `createId` gives personal ones "cfood". */
+const isOwnId = (id?: string) => Boolean(id?.startsWith(PRODUCT_ID) || id?.startsWith("cfood"));
+const readsMl = (id?: string) =>
+  isOwnId(id) || (id !== undefined && sourcePortions(id).some((p) => p.unit === "ml"));
+
 export const basisOfLog = (log: FoodLog): Basis =>
-  basisFromText(log.quantityText, isProductId(log.sourceFoodId));
+  basisFromText(log.quantityText, readsMl(log.sourceFoodId));
 
 /** The values of a diary entry, for the quantity it was logged with. */
 export function valuesOfLog(log: FoodLog): KnownValues | null {
-  const product = isProductId(log.sourceFoodId);
   return known(
     { ...log, quantity: log.quantityText },
-    product,
-    product && log.calories !== undefined,
+    readsMl(log.sourceFoodId),
+    Boolean(log.sourceFoodId?.startsWith(PRODUCT_ID)) && log.calories !== undefined,
   );
+}
+
+/** The portions the source gives for a built-in food. */
+export const sourcePortions = (foodId: string): FoodPortion[] =>
+  foodReference(foodId)?.portions ?? [];
+
+const sourceSizes = (foodId: string): UnitGrams =>
+  Object.fromEntries(sourcePortions(foodId).flatMap((p) => (p.grams ? [[p.unit, p.grams]] : [])));
+
+/**
+ * The user's values for a built-in food, with the source's portion sizes where the user has
+ * none. When the values are for a portion, that portion is the user's own, of unknown size.
+ */
+function withSource(own: KnownValues, foodId: string): KnownValues {
+  const sourceGrams = sourceSizes(foodId);
+  if (own.basis.unit !== "ml") delete sourceGrams[own.basis.unit];
+  for (const unit of Object.keys(own.unitGrams) as FoodUnit[]) delete sourceGrams[unit];
+  return {
+    ...own,
+    measure: "gram",
+    unitGrams: { ...sourceGrams, ...own.unitGrams },
+    sourceGrams,
+  };
+}
+
+/** The units to offer for a food: those that suit it, and any that are already in use. */
+export function unitsOfFood(
+  food: Food | undefined,
+  known: KnownValues | null,
+  current: FoodUnit,
+): FoodUnit[] {
+  const portions = food && !food.custom ? sourcePortions(food.id) : [];
+  if (!food || food.custom || !foodReference(food.id)) return unitsIn(known?.measure ?? "gram");
+  const units = new Set<FoodUnit>(["gram", current, ...portions.map((p) => p.unit)]);
+  if (known) {
+    units.add(known.basis.unit);
+    for (const unit of Object.keys(known.unitGrams) as FoodUnit[]) units.add(unit);
+  }
+  // A plate or a bowl, weighed by the user. Liquids have ml for that.
+  if (!units.has("ml")) units.add("serving");
+  return UNIT_ORDER.filter((unit) => units.has(unit));
 }
 
 /**
  * An entry's own values, with the portion sizes of its food. Not when the entry is in grams
- * and the food is now in ml, or the reverse: those sizes are in the other measure.
+ * and the food is now in ml, or the reverse: those sizes are in the other measure. The size
+ * of the entry's own unit is the one it was logged with, never a later or assumed one.
  */
 export function valuesForEditing(log: FoodLog, food: KnownValues | null): KnownValues | null {
   const own = valuesOfLog(log);
   if (!own) return null;
-  const measure = isMeasure(own.basis.unit) ? own.basis.unit : (food?.measure ?? "gram");
-  return { ...own, measure, unitGrams: food?.measure === measure ? food.unitGrams : {} };
+  const { unit } = own.basis;
+  if (isMeasure(unit) && unit !== food?.measure && !food?.unitGrams[unit]) {
+    return { ...own, measure: unit, unitGrams: {} };
+  }
+  const unitGrams = { ...food?.unitGrams };
+  if (!isMeasure(unit)) {
+    if (log.unitSize && log.unitSize > 0) unitGrams[unit] = log.unitSize;
+    else if (food?.sourceGrams?.[unit]) delete unitGrams[unit];
+  }
+  return { ...own, measure: food?.measure ?? "gram", unitGrams };
 }
 
 /** The reference values of a built-in food, or null when it has no reliable source. */
 export function valuesOfReference(foodId: string, unitGrams: UnitGrams = {}): KnownValues | null {
   const reference = foodReference(foodId);
-  return reference
-    ? {
-        values: reference.values,
-        basis: { amount: 100, unit: "gram" },
-        unitGrams,
-        measure: "gram",
-        referenceId: reference.fdcId,
-      }
-    : null;
+  if (!reference) return null;
+  return withSource(
+    {
+      values: reference.values,
+      basis: { amount: 100, unit: "gram" },
+      unitGrams,
+      measure: "gram",
+      referenceId: reference.fdcId,
+    },
+    foodId,
+  );
 }
 
 /** The user's saved values, or the reference ones, or else those of the latest entry. */
@@ -258,10 +370,10 @@ export function valuesOfFood(
   logs: FoodLog[],
 ): KnownValues | null {
   const stored = food.custom ? customFoods.find((f) => f.id === food.id) : saved[food.id];
-  const values = stored && known(stored, food.product !== undefined);
+  const values = stored && known(stored, readsMl(food.id), food.product !== undefined);
   // Saved together with portion weights only: the values themselves are still the reference's.
   if (values?.referenceId) return valuesOfReference(food.id, values.unitGrams) ?? values;
-  if (values) return values;
+  if (values) return food.custom ? values : withSource(values, food.id);
   const reference = food.custom ? null : valuesOfReference(food.id);
   if (reference) return reference;
   for (const log of recentFoods(

@@ -2,32 +2,37 @@
 //
 // Every food has values for one reference quantity (the basis), e.g. 100 grams. Other
 // quantities are scaled from it. Different units convert only through a weight the user
-// gave ("a slice is 30 g"); without one there is no result, never a guess. Grams and
-// millilitres never convert into each other: that would need the density.
+// gave, or the food's source ("a slice is 30 g"); without one there is no result, never a
+// guess. That includes grams and millilitres: only a liquid's own source gives its density.
 
 /** What values and portion sizes are measured in. */
 export type Measure = "gram" | "ml";
-/** "ml" and "package" are for products with a barcode. */
-export type FoodUnit = Measure | "serving" | "package" | "cup" | "slice" | "unit";
+export type FoodUnit =
+  | Measure
+  | "unit"
+  | "slice"
+  | "cup"
+  | "tablespoon"
+  | "teaspoon"
+  | "serving"
+  | "package";
 
 export const FOOD_UNITS: Record<FoodUnit, { one: string; many: string }> = {
   gram: { one: "גרם", many: "גרם" },
   ml: { one: "מ״ל", many: "מ״ל" },
+  unit: { one: "יחידה", many: "יחידות" },
+  slice: { one: "פרוסה", many: "פרוסות" },
+  cup: { one: "כוס", many: "כוסות" },
+  tablespoon: { one: "כף", many: "כפות" },
+  teaspoon: { one: "כפית", many: "כפיות" },
   serving: { one: "מנה", many: "מנות" },
   package: { one: "אריזה", many: "אריזות" },
-  cup: { one: "כוס", many: "כוסות" },
-  slice: { one: "פרוסה", many: "פרוסות" },
-  unit: { one: "יחידה", many: "יחידות" },
 };
-export const UNIT_ORDER: FoodUnit[] = ["gram", "serving", "cup", "slice", "unit"];
-export const productUnits = (measure: Measure): FoodUnit[] => [
-  measure,
-  "serving",
-  "package",
-  "cup",
-  "slice",
-  "unit",
-];
+/** Every unit, in the order they are shown. */
+export const UNIT_ORDER = Object.keys(FOOD_UNITS) as FoodUnit[];
+/** All units, with the one measure the food is in. */
+export const unitsIn = (measure: Measure): FoodUnit[] =>
+  UNIT_ORDER.filter((unit) => !isMeasure(unit) || unit === measure);
 export const isMeasure = (unit: FoodUnit): unit is Measure => unit === "gram" || unit === "ml";
 
 const WORDS: Record<string, FoodUnit> = {
@@ -39,7 +44,7 @@ const WORDS: Record<string, FoodUnit> = {
   "גר'": "gram",
   g: "gram",
   ...Object.fromEntries(
-    (Object.keys(FOOD_UNITS) as FoodUnit[]).flatMap((unit) => [
+    UNIT_ORDER.flatMap((unit) => [
       [FOOD_UNITS[unit].one, unit],
       [FOOD_UNITS[unit].many, unit],
     ]),
@@ -62,7 +67,7 @@ export interface Basis {
   text?: string;
 }
 
-/** Grams in one of a unit (ml, for a product measured in ml). */
+/** Grams in one of a unit (ml, for a food measured in ml). */
 export type UnitGrams = Partial<Record<FoodUnit, number>>;
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -91,12 +96,12 @@ export function parseQuantity(text: string): { amount: number; unit: FoodUnit } 
 }
 
 /**
- * The basis for saved words. Words we can't read ("חצי צלחת") count as one serving. So do
- * ml and packages outside products: that is how weights saved with such words were meant.
+ * The basis for saved words. Words we can't read ("חצי צלחת") count as one serving. So does
+ * "200 מ״ל", unless the food can be measured in ml.
  */
-export function basisFromText(text: string, product = false): Basis {
+export function basisFromText(text: string, ml = false): Basis {
   const read = parseQuantity(text);
-  const known = read && (product || UNIT_ORDER.includes(read.unit));
+  const known = read && (ml || read.unit !== "ml");
   return { ...(known ? read : { amount: 1, unit: "serving" as const }), text };
 }
 
@@ -108,8 +113,7 @@ export function missingWeights(
   measure: Measure = "gram",
 ): FoodUnit[] {
   if (unit === basis.unit) return [];
-  // The other measure has no size either, so it never converts.
-  return [unit, basis.unit].filter((u) => u !== measure && (isMeasure(u) || !(sizes[u]! > 0)));
+  return [unit, basis.unit].filter((u) => u !== measure && !(sizes[u]! > 0));
 }
 
 /** The values of `amount` × `unit`, or null when a weight is missing. */

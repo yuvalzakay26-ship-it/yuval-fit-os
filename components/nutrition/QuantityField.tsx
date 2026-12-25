@@ -65,10 +65,12 @@ export function QuantityField({
       <div
         role="group"
         aria-label="יחידת מידה"
-        className={cn(
-          "mt-2 grid gap-1 rounded-xl bg-surface-2 p-1",
-          units.length > 5 ? "grid-cols-6" : "grid-cols-5",
-        )}
+        className="mt-2 grid gap-1 rounded-xl bg-surface-2 p-1"
+        style={{
+          gridTemplateColumns: `repeat(${
+            units.length > 6 ? Math.ceil(units.length / 2) : units.length
+          }, minmax(0, 1fr))`,
+        }}
       >
         {units.map((value) => (
           <button
