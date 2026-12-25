@@ -40,7 +40,7 @@ async function capture(name, viewport, state) {
   }
   if (name === "empty-360") {
     const text = await page.evaluate(() => document.body.innerText);
-    if (!text.includes("עוד לא תיעדת אימון")) {
+    if (!text.includes("עוד לא השלמת אימון")) {
       errors.push(`[${name}] workout start state missing`);
     }
     // Supplements stay hidden until one is configured.

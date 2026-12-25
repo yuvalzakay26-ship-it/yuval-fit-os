@@ -2,23 +2,12 @@
 // across logged days. Pure functions; nothing here is stored. See docs/PROGRESS.md.
 
 import type { FoodLog } from "./fitness-types";
+import { entryValue } from "./food-values";
 import { nextStart, rangeStart, stepStart, type ProgressRange, type TrendStep } from "./progress-trends";
 import { addDaysISO, toISODate } from "./utils";
 
 export type NutritionMetric = "calories" | "protein" | "carbs" | "fat";
 export const NUTRITION_METRICS: NutritionMetric[] = ["calories", "protein", "carbs", "fat"];
-
-/**
- * What an entry says about a metric, or null when it was never entered. Calories are left
- * out of an entry then, but macros are stored as 0, so all-zero macros count as a value
- * only when they come from a reference record or go with zero calories.
- */
-export function entryValue(log: FoodLog, metric: NutritionMetric): number | null {
-  if (metric === "calories") return log.calories ?? null;
-  const entered =
-    log.protein + log.carbs + log.fat > 0 || log.referenceId !== undefined || log.calories === 0;
-  return entered ? log[metric] : null;
-}
 
 export interface NutritionPoint {
   /** First and last day, inclusive. The same day when the step is a day. */

@@ -57,9 +57,9 @@ export function TrendCard({
   });
 
   const comparison = !previous
-    ? `מאז האימון השמור הראשון, ${dayMonth(trend.start)}`
+    ? `מאז האימון הראשון שהושלם, ${dayMonth(trend.start)}`
     : !comparable
-      ? `אין אימונים שמורים להשוואה ב־${span(previous)}`
+      ? `אין אימונים שהושלמו להשוואה ב־${span(previous)}`
       : `לעומת ${metricText(metric, previous[metric])} ב־${span(previous)}${
           partial
             ? ` (התיעוד התחיל ב־${dayMonth(firstDate!)})`
@@ -68,12 +68,10 @@ export function TrendCard({
 
   const empty =
     trend.workouts === 0
-      ? "לא נשמרו אימונים בתקופה הזו"
-      : metric === "sets" && trend.sets === 0
-        ? "אין סטים שסומנו כבוצעו בתקופה הזו"
-        : metric === "volumeKg" && trend.volumeKg === 0
-          ? "אין סטים שבוצעו עם משקל בתקופה הזו"
-          : null;
+      ? "אין אימונים עם סטים שסומנו כבוצעו בתקופה הזו"
+      : metric === "volumeKg" && trend.volumeKg === 0
+        ? "אין סטים שבוצעו עם משקל בתקופה הזו"
+        : null;
 
   return (
     <Card data-testid="progress-trend" className="space-y-3 p-3">

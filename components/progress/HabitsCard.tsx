@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  progressSummary,
   supplementDaySummary,
   supplementDaysLoggedThisWeek,
   todaysWaterMl,
@@ -20,8 +19,10 @@ import {
   useGymVisits,
   visitWorkoutSummary,
 } from "@/lib/gym-attendance";
+import { nutritionTrend } from "@/lib/nutrition-trends";
 import { usePersonalProfile } from "@/lib/personal-profile";
 import { weeklyActivity, type ActivityDay } from "@/lib/progress-insights";
+import type { ProgressRange } from "@/lib/progress-trends";
 import { formatHebrewDate, formatLiters, toISODate, todayISO } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import {
@@ -31,6 +32,7 @@ import {
   FigureIcon,
   PillIcon,
 } from "@/components/ui/icons";
+import { span } from "./period";
 
 /** Sunday to Saturday: filled = logged, dashed = still ahead. */
 function WeekDots({ days, count, color }: { days: ActivityDay[]; count: number; color: string }) {
@@ -92,8 +94,8 @@ function Row({
 
 const ICON = "h-[18px] w-[18px]";
 
-/** Everything tracked besides workouts, one row each. */
-export function HabitsCard() {
+/** Everything tracked besides workouts, one row each. `range` is the nutrition trend's. */
+export function HabitsCard({ range }: { range: ProgressRange }) {
   const foodLogs = useFoodLogs();
   const waterLogs = useWaterLogs();
   const supplements = useSupplements();
@@ -104,7 +106,10 @@ export function HabitsCard() {
 
   const [, water, food] = weeklyActivity([], foodLogs, waterLogs);
   const waterAverage = weeklyWaterAverageMl(waterLogs);
-  const { proteinDailyAverage } = progressSummary([], foodLogs);
+  // The same average as in the nutrition trend above, for the same period.
+  const nutrition = nutritionTrend(foodLogs, range);
+  const protein = nutrition.averages.protein;
+  const period = span({ start: nutrition.start, end: todayISO() });
   const taken = supplementDaySummary(supplements, supplementLogs, todayISO());
   const gym = getGymVisitStats(visits);
   const lastVisit = gym.lastVisit && visitWorkoutSummary(gym.lastVisit);
@@ -131,9 +136,11 @@ export function HabitsCard() {
           title="תזונה"
           extra={<WeekDots days={food.days} count={food.count} color="var(--accent-nutrition)" />}
         >
-          {proteinDailyAverage === null
+          {foodLogs.length === 0
             ? "עדיין לא נרשמו ארוחות"
-            : `ממוצע ${proteinDailyAverage} גרם חלבון ליום מתועד, מכל הזמנים`}
+            : protein === null
+              ? `אין עדיין ממוצע חלבון ל־${period}`
+              : `ממוצע ${Math.round(protein)} גרם חלבון ליום מתועד, ${period}`}
         </Row>
         {supplements.length > 0 && (
           <Row icon={<PillIcon className={ICON} />} accent="supplement" title="תוספים">

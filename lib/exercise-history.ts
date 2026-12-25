@@ -4,7 +4,7 @@
 import type { SetEntry, WorkoutSession } from "./fitness-types";
 import { personalRecords } from "./progress-insights";
 import { toISODate } from "./utils";
-import { completedSets, setMetrics, type SetMetrics } from "./workout-metrics";
+import { beatsSet, completedSets, setMetrics, type SetMetrics } from "./workout-metrics";
 
 /** One workout in which at least one set of the exercise was done. */
 export interface ExerciseSession {
@@ -39,8 +39,8 @@ export interface ExerciseBest {
 }
 
 /**
- * The heaviest completed set, the same record the Progress screen lists. Without any
- * weight, the completed set with the most reps. Null when no set has numbers.
+ * The best completed set, the same record the Progress screen lists. Without any
+ * weight, the completed set with the most reps, on the day it was first done. Null when no set has numbers.
  */
 export function exerciseBest(
   workouts: WorkoutSession[],
@@ -51,7 +51,8 @@ export function exerciseBest(
   let best: ExerciseBest | null = null;
   for (const { date, sets } of exerciseSessions(workouts, exerciseId)) {
     for (const { reps } of sets) {
-      if (reps > (best?.reps ?? 0)) best = { weightKg: 0, reps, date };
+      const most: number = best?.reps ?? 0;
+      if (reps > most || (best && reps === most && date < best.date)) best = { weightKg: 0, reps, date };
     }
   }
   return best;
@@ -83,13 +84,14 @@ export interface WeightPoint {
   reps: number;
 }
 
-/** The heaviest completed set of each day, oldest first. Days without weight are left out. */
+/** The best completed set of each day, oldest first. Days without weight are left out. */
 export function weightPoints(sessions: ExerciseSession[]): WeightPoint[] {
   const byDay = new Map<string, WeightPoint>();
   for (const { date, metrics } of sessions) {
     const { top } = metrics;
     if (!top || top.weightKg <= 0) continue;
-    if (top.weightKg > (byDay.get(date)?.weightKg ?? 0)) {
+    const best = byDay.get(date);
+    if (!best || beatsSet(top, best)) {
       byDay.set(date, { date, weightKg: top.weightKg, reps: top.reps });
     }
   }

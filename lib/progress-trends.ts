@@ -1,17 +1,18 @@
-// The Progress charts: saved workouts grouped by day, week, month or year, and the
+// The Progress charts: completed workouts grouped by day, week, month or year, and the
 // period they are compared with. Pure functions; nothing here is stored.
 // See docs/PROGRESS.md.
 
 import { workoutTotals } from "./analytics";
 import type { WorkoutSession } from "./fitness-types";
 import { startOfWeekISO, toISODate } from "./utils";
+import { isCompletedWorkout } from "./workout-metrics";
 
 export type ProgressRange = "week" | "month" | "3m" | "all";
 export type TrendMetric = "workouts" | "sets" | "volumeKg";
 export type TrendStep = "day" | "week" | "month" | "year";
 
 export interface TrendTotals {
-  /** Saved workouts, including ones without completed sets. */
+  /** Workouts with at least one completed set. */
   workouts: number;
   /** Completed sets only. */
   sets: number;
@@ -25,7 +26,7 @@ export interface TrendPeriod extends TrendTotals {
 }
 
 export interface TrendBucket extends TrendPeriod {
-  /** Days before the first saved workout or after today have no data, which isn't 0. */
+  /** Days before the first completed workout or after today have no data, which isn't 0. */
   state: "tracked" | "before" | "future";
   /** Contains today and isn't over, so its numbers can still grow. */
   open: boolean;
@@ -36,7 +37,7 @@ export interface ProgressTrend extends TrendPeriod {
   buckets: TrendBucket[];
   /** The same days one period earlier. Null for all time. */
   previous: TrendPeriod | null;
-  /** The first saved workout, or null without workouts. */
+  /** The first completed workout, or null without one. */
   firstDate: string | null;
 }
 
@@ -98,7 +99,7 @@ export function progressTrend(
   now: Date = new Date(),
 ): ProgressTrend {
   const today = toISODate(now);
-  const dates = workouts.map((w) => w.date).sort();
+  const dates = workouts.filter(isCompletedWorkout).map((w) => w.date).sort();
   const firstDate = dates[0] ?? null;
 
   let start: string;

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { sumNutrition } from "@/lib/analytics";
 import { addFoodHref } from "@/lib/diary";
 import type { FoodLog } from "@/lib/fitness-types";
 import type { FoodCategory } from "@/lib/food-library";
+import { entryValue } from "@/lib/food-values";
 import { logImagePath, valuesOfLog } from "@/lib/foods";
 import { mealOf } from "@/lib/nutrition-reuse";
 import { ActionMenu } from "@/components/ui/ActionMenu";
@@ -23,6 +23,7 @@ function Entry({
   onDelete: () => void;
 }) {
   const detail = valuesOfLog(log) ? `${Math.round(log.protein)} ג׳ חלבון` : "חסרים ערכים";
+  const calories = entryValue(log, "calories");
   return (
     <li className="flex items-center">
       <Link
@@ -47,7 +48,7 @@ function Entry({
           </span>
         </span>
         <span className="shrink-0 text-[14px] font-bold tabular-nums text-foreground">
-          {log.calories ? Math.round(log.calories).toLocaleString("he-IL") : "—"}
+          {calories === null ? "—" : Math.round(calories).toLocaleString("he-IL")}
           <span className="ms-1 text-[11.5px] font-medium text-muted">קל׳</span>
         </span>
       </Link>
@@ -79,12 +80,13 @@ export function DiaryMeals({
   return MEAL_ORDER.map((meal) => {
     const logs = entries.filter((log) => mealOf(log) === meal);
     if (logs.length === 0) return null;
-    const calories = Math.round(sumNutrition(logs).calories);
+    const known = logs.map((log) => entryValue(log, "calories")).filter((n) => n !== null);
+    const calories = Math.round(known.reduce((sum, n) => sum + n, 0));
     return (
       <Card key={meal} role="region" aria-label={MEAL_TYPE_LABELS[meal]} className="px-3.5 pb-1 pt-3">
         <div className="flex items-baseline justify-between">
           <h2 className="text-[14px] font-bold text-foreground">{MEAL_TYPE_LABELS[meal]}</h2>
-          {calories > 0 && (
+          {known.length > 0 && (
             <p className="text-[12.5px] font-semibold tabular-nums text-[color:var(--accent-nutrition)]">
               {calories.toLocaleString("he-IL")} קל׳
             </p>

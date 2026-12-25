@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { finishWorkout, seedWelcomeSeen as seedBase } from "./fixtures";
+import { finishWorkout, markFirstSet, seedWelcomeSeen as seedBase } from "./fixtures";
 
 // QA for the First Workout Completion Experience — Phase 1
 // (docs/WORKOUT_COMPLETION_EXPERIENCE.md). Runs against the :3939 server. We seed
@@ -123,6 +123,7 @@ test("saving a template workout shows the completion confirmation + summary", as
 
   // Start the template (its own start button is last with one template seeded).
   await page.getByRole("button", { name: /^התחל אימון:/ }).last().click();
+  await markFirstSet(page);
   await finishWorkout(page);
 
   const card = page.getByTestId("workout-completion");
@@ -152,6 +153,9 @@ test("the saved workout still appears in history", async ({
   await finishWorkout(page);
 
   await expect(page.getByTestId("workout-completion")).toBeVisible();
+  // No set was done, so nothing claims a completed workout.
+  await expect(page.getByText("אין סטים שסומנו כבוצעו")).toBeVisible();
+  await expect(page.getByText("התאמנת לפי:")).toHaveCount(0);
   await page.getByRole("button", { name: "צפה בהיסטוריית אימונים" }).click();
   await expect(page.getByRole("tab", { name: "היסטוריה" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /אימון גב/ })).toBeVisible();
@@ -170,6 +174,7 @@ test("a recommended start adds the profile-recommendation completion copy", asyn
     .filter({ has: page.getByTestId("recommended-template") })
     .getByRole("button", { name: /^התחל אימון:/ })
     .click();
+  await markFirstSet(page);
   await finishWorkout(page);
 
   const card = page.getByTestId("workout-completion");

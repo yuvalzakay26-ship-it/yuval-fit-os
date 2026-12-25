@@ -11,6 +11,7 @@ import {
 import { useGymVisits } from "@/lib/gym-attendance";
 import { useToday } from "@/lib/use-today";
 import type { ProgressRange } from "@/lib/progress-trends";
+import { isCompletedWorkout } from "@/lib/workout-metrics";
 import { EmptyState, SectionHeader } from "@/components/ui/PageHeader";
 import { ChartIcon } from "@/components/ui/icons";
 import { LastWorkoutSummary } from "@/components/workouts/LastWorkoutSummary";
@@ -82,12 +83,12 @@ export function ProgressView() {
 
       <section>
         <SectionHeader title="האימון האחרון שלך" accent="var(--accent-strength)" />
-        <LastWorkoutSummary session={workouts[0] ?? null} />
+        <LastWorkoutSummary session={workouts.find(isCompletedWorkout) ?? null} />
       </section>
 
       <section>
         <SectionHeader title="הרגלים ומדדים" accent="var(--accent-water)" />
-        <HabitsCard />
+        <HabitsCard range={range} />
       </section>
     </div>
   );

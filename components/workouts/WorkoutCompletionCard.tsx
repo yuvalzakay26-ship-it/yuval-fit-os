@@ -93,7 +93,7 @@ export function WorkoutCompletionCard({
         {metrics.sets === 0 && <NoCompletedSets />}
 
         {/* Optional origin / recommendation context. */}
-        {(sourceLabel || fromRecommendation) && (
+        {metrics.sets > 0 && (sourceLabel || fromRecommendation) && (
           <div className="space-y-1">
             {sourceLabel && (
               <p className="text-[12.5px] leading-snug text-muted">

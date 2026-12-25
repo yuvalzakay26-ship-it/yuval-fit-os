@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { monotoneSegments } from "../lib/chart";
 import type { FoodLog, WorkoutSession } from "../lib/fitness-types";
-import { entryValue, nutritionTrend } from "../lib/nutrition-trends";
+import { entryValue } from "../lib/food-values";
+import { nutritionTrend } from "../lib/nutrition-trends";
 import { progressTrend } from "../lib/progress-trends";
 import { seedWelcomeSeen } from "./fixtures";
 
@@ -140,20 +141,23 @@ test("ranges, metrics and the chart are interactive and read-only", async ({ pag
   await expect(chart.locator("[data-part=area]")).toHaveCount(1);
   await expect(card.locator("[data-metric=volumeKg]")).toContainText("+250%");
   await page.getByRole("button", { name: "הכל", exact: true }).click();
-  await expect(comparison).toContainText("מאז האימון השמור הראשון, 10.11");
+  await expect(comparison).toContainText("מאז האימון הראשון שהושלם, 10.11");
   expect(await page.evaluate(() => localStorage.getItem("yfos:workouts"))).toBe(
     JSON.stringify(HISTORY),
   );
 });
 
 test("missing data is named, and other metrics stay available", async ({ page }) => {
-  const card = await open(page, [workout("2026-12-22", 0)], {
+  const card = await open(page, [workout("2026-12-22", 0), workout("2026-11-10", 2)], {
     "yfos:personal-profile:v1": { weightKg: "72", heightCm: "178", updatedAt: "2026-12-01" },
     "yfos:water-logs:v1": [{ date: "2026-12-23", totalMl: 1500, entries: [] }],
   });
-  await expect(page.getByTestId("trend-comparison")).toContainText("אין אימונים שמורים להשוואה");
+  await expect(page.getByTestId("trend-comparison")).toContainText("לעומת אימון אחד");
+  // Saved without completed sets: not a workout that was done.
+  await expect(card.locator("[data-metric=workouts]")).toContainText("0");
+  await expect(page.getByTestId("last-workout-summary")).toContainText("1,000");
   await card.locator("[data-metric=sets]").click();
-  await expect(card).toContainText("אין סטים שסומנו כבוצעו בתקופה הזו");
+  await expect(card).toContainText("אין אימונים עם סטים שסומנו כבוצעו בתקופה הזו");
   await expect(page.getByTestId("trend-chart")).toHaveCount(0);
   const habits = page.getByTestId("progress-habits");
   await expect(habits).toContainText("היום 1.5 ליטר");
@@ -191,6 +195,10 @@ test("nutrition averages use logged days; missing, unknown and zero differ", () 
   expect(entryValue(food("x", { calories: 0 }), "protein")).toBe(0);
   expect(entryValue(food("x", { protein: 5 }), "carbs")).toBe(0);
   expect(entryValue(food("x", { protein: 5 }), "calories")).toBeNull();
+  // Older saved values held 0 for calories that weren't entered.
+  expect(entryValue(food("x", { calories: 0, protein: 30 }), "calories")).toBeNull();
+  expect(entryValue(food("x", { calories: 0, carbs: 100, sourceFoodId: "cfood-1" }), "calories")).toBe(0);
+  expect(entryValue(food("x", { calories: 230, sourceFoodId: "barcode-1" }), "protein")).toBe(0);
 
   const week = nutritionTrend(FOOD, "week", NOW);
   expect(week).toMatchObject({ start: "2026-12-20", totalDays: 4, loggedDays: 3, todayLogged: true });
@@ -233,6 +241,35 @@ test("the nutrition trend follows the period and names what is missing", async (
   await chart.press("ArrowLeft");
   await expect(value).toContainText("120 ג׳22.12");
   expect(await page.evaluate(() => localStorage.getItem("yfos:foodLogs"))).toBe(JSON.stringify(FOOD));
+});
+
+test("a workout without completed sets isn't counted, and stays saved", () => {
+  const history = [workout("2026-12-22", 0), workout("2026-12-21", 1), workout("2026-10-01", 0)];
+  const before = structuredClone(history);
+  expect(progressTrend(history, "week", NOW)).toMatchObject({ workouts: 1, sets: 1 });
+  expect(progressTrend(history, "all", NOW)).toMatchObject({ workouts: 1, firstDate: "2026-12-21" });
+  expect(history).toEqual(before);
+});
+
+test("both protein averages agree in every period", async ({ page }) => {
+  await open(page, HISTORY, { "yfos:foodLogs": FOOD });
+  const habits = page.getByTestId("progress-habits");
+  const average = page.getByTestId("nutrition-trend").locator("[data-metric=protein]");
+  for (const [range, grams, period] of [
+    ["שבוע", 60, "20.12 – 23.12"],
+    ["חודש", 60, "22.11 – 23.12"],
+    ["הכל", 68, "1.8 – 23.12"], // (120 + 0 + 60 + 90) / 4
+  ] as const) {
+    await page.getByRole("button", { name: range, exact: true }).click();
+    await expect(average).toContainText(String(grams));
+    await expect(habits).toContainText(`ממוצע ${grams} גרם חלבון ליום מתועד, ${period}`);
+  }
+});
+
+test("an unfinished day alone has no average on either card", async ({ page }) => {
+  await open(page, HISTORY, { "yfos:foodLogs": [FOOD[0]] });
+  await expect(page.getByTestId("nutrition-trend").locator("[data-metric=protein]")).toContainText("—");
+  await expect(page.getByTestId("progress-habits")).toContainText("אין עדיין ממוצע חלבון");
 });
 
 test("fits 360px in both themes", async ({ page }) => {

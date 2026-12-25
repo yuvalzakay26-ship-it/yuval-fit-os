@@ -13,6 +13,7 @@ import {
 } from "@/lib/fitness-store";
 import { formatHebrewDate } from "@/lib/utils";
 import { buildPlanWeek } from "@/lib/weekly-plan";
+import { isCompletedWorkout } from "@/lib/workout-metrics";
 import { Card } from "@/components/ui/Card";
 import { CheckIcon, DumbbellIcon, PlayIcon } from "@/components/ui/icons";
 
@@ -84,13 +85,13 @@ export function TodayWorkoutCard() {
       primary: false,
     };
   } else {
-    const last = workouts[0];
+    const last = workouts.find(isCompletedWorkout);
     state = {
       icon: <DumbbellIcon className="h-5 w-5" />,
       title: "אימון",
       detail: last
         ? `אחרון: ${last.title}, ${formatHebrewDate(last.date)}`
-        : "עוד לא תיעדת אימון",
+        : "עוד לא השלמת אימון",
       href: "/workouts?new=1",
       cta: "התחל אימון",
       primary: true,

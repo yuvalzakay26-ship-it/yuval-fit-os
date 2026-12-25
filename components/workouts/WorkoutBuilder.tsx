@@ -25,6 +25,7 @@ import {
   createId,
   formatHebrewDate,
   formatSetsSummary,
+  toISODate,
   todayISO,
 } from "@/lib/utils";
 import { workoutIdentity } from "@/lib/workout-theme";
@@ -112,6 +113,7 @@ export interface BuilderSeed {
   sessionId?: string;
   startedAt?: number;
   startedAtUnknown?: boolean;
+  startedOn?: string;
   rest?: RestTimer | null;
 }
 
@@ -147,6 +149,8 @@ export function WorkoutBuilder({
   const [startedAtUnknown, setStartedAtUnknown] = useState(
     initial?.startedAtUnknown ?? false,
   );
+  // The draft's own record of the start date, when it has one.
+  const startedOn = useRef(initial?.startedOn);
   const [rest, setRest] = useState<RestTimer | null>(initial?.rest ?? null);
   const restSettings = useSettings().restTimer;
   const isGhostTap = useGhostTapGuard();
@@ -401,6 +405,10 @@ export function WorkoutBuilder({
   // stale draft, so an untouched builder never leaves an annoying restore prompt.
   useEffect(() => {
     if (!mounted || !captured || pendingDraft) return;
+    // Left open for hours, the same rules apply as to a draft that is reopened.
+    if (latestDraftRef.current) {
+      startedOn.current = fromActiveWorkoutDraft(latestDraftRef.current).startedOn;
+    }
     const draft = toActiveWorkoutDraft({
       title,
       entries,
@@ -408,6 +416,7 @@ export function WorkoutBuilder({
       templateId,
       startedAt,
       startedAtUnknown,
+      startedOn: startedOn.current,
       rest,
     });
     const meaningful = hasMeaningfulWorkoutDraft(draft);
@@ -468,6 +477,7 @@ export function WorkoutBuilder({
     setTemplateId(restored.templateId);
     setStartedAt(restored.startedAt ?? Date.now());
     setStartedAtUnknown(restored.startedAtUnknown ?? false);
+    startedOn.current = restored.startedOn;
     setRest(restored.rest ?? null);
     setFocusId(null);
     setManual(new Map());
@@ -488,13 +498,14 @@ export function WorkoutBuilder({
     if (!canSave) return;
     setFinishConfirm(false);
     // Read through the draft, so hours of abandonment don't count here either.
-    const start =
-      (latestDraftRef.current &&
-        fromActiveWorkoutDraft(latestDraftRef.current).startedAt) ??
-      startedAt;
+    const live = latestDraftRef.current && fromActiveWorkoutDraft(latestDraftRef.current);
+    const start = live?.startedAt ?? startedAt;
     const session: WorkoutSession = {
       id: sessionId,
-      date: todayISO(),
+      // The day it began, also when it ends after midnight. It can be edited later.
+      date:
+        live?.startedOn ??
+        (startedAtUnknown ? todayISO() : toISODate(new Date(startedAt))),
       title: title.trim() || "אימון",
       muscleGroups,
       exercises: entries,

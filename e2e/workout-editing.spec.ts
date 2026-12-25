@@ -297,6 +297,42 @@ test("a new workout stores its duration; an old draft's is unknown", async ({ pa
   expect(all.at(-1)).not.toHaveProperty("durationMs");
 });
 
+test("a workout across midnight gets its start date, which can still be edited", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T23:30:00") });
+  await seed(page);
+  const start = async () => {
+    await page.goto("/workouts?new=1");
+    await button(page, "בחר תרגיל ראשון").click();
+    const picker = page.getByRole("dialog", { name: "בחירת תרגיל" });
+    await picker.getByRole("textbox").fill("squat");
+    await picker.getByRole("button", { name: /סקוואט/ }).first().click();
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(1000);
+  };
+  await start();
+  await page.clock.fastForward("01:00:00");
+  await finishWorkout(page);
+  await expect(page.getByTestId("workout-completion")).toBeVisible();
+  const saved = (await read(page, WORKOUTS)).at(-1);
+  expect(saved.date).toBe("2026-12-26");
+  expect(Math.floor(saved.durationMs / 60_000)).toBe(60);
+
+  await openEditor(page, saved.id);
+  await page.locator("input[type=date]").fill("2026-12-24");
+  await save(page).click();
+  await expect.poll(async () => (await read(page, WORKOUTS)).at(-1).date).toBe("2026-12-24");
+
+  // Opened in the evening, left untouched on screen, and only done the next day.
+  await start();
+  await page.clock.fastForward("10:00:00");
+  await button(page, "סימון סט כבוצע").click();
+  await expect(page.getByText("1/1 סטים", { exact: true })).toBeVisible();
+  await page.clock.runFor(1000);
+  await finishWorkout(page);
+  await expect(page.getByTestId("workout-completion")).toBeVisible();
+  expect((await read(page, WORKOUTS)).at(-1).date).toBe("2026-12-27");
+});
+
 test("an unfinished workout can be resumed from every tab, and survives an edit", async ({
   page,
 }) => {

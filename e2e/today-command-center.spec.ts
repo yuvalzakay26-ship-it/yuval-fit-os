@@ -31,7 +31,17 @@ const WORKOUT = {
   date: todayISO(),
   title: "אימון גב",
   muscleGroups: ["back"],
-  exercises: [],
+  exercises: [
+    { exerciseId: "lat-pulldown", sets: [{ setNumber: 1, weightKg: 40, reps: 10, completed: true }] },
+  ],
+};
+const NOT_DONE = {
+  ...WORKOUT,
+  id: "w2",
+  title: "אימון ריק",
+  exercises: [
+    { exerciseId: "lat-pulldown", sets: [{ setNumber: 1, weightKg: 40, reps: 10, completed: false }] },
+  ],
 };
 
 test("a fresh day shows only nutrition, workout and water", async ({ page }) => {
@@ -90,6 +100,16 @@ test("workout card shows today's completed workout", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "אימון גב" })).toBeVisible();
   await expect(page.getByText("הושלם היום")).toBeVisible();
+});
+
+test("a workout with no completed sets isn't shown as completed", async ({ page }) => {
+  await seed(page, { "yfos:workouts": [{ ...WORKOUT, date: "2026-01-05" }, NOT_DONE] });
+  await page.goto("/");
+  await expect(page.getByText(/^אחרון: אימון גב/)).toBeVisible();
+  await expect(page.getByText("הושלם היום")).toHaveCount(0);
+  // It stays in the history, labelled.
+  await page.goto("/workouts?tab=history");
+  await expect(page.getByRole("button", { name: /אימון ריק.*אין סטים שסומנו כבוצעו/ })).toBeVisible();
 });
 
 test("an unsaved draft takes priority and can be resumed", async ({ page }) => {

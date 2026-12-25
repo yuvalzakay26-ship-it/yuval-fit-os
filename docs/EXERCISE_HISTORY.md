@@ -10,10 +10,11 @@ from saved workouts; nothing is stored or backed up.
   applies to the chart, the totals and the set list.
 - Last month / three months start on the same day of the month, inclusive, or on the
   month's last day when it is shorter.
-- The personal best is the Progress screen's record (`personalRecords`). An exercise done
+- The personal best is the Progress screen's record (`personalRecords`): most weight, then
+  most reps, on the day it was first reached. An exercise done
   only without weight uses the most reps in one set.
 - Training days more than 4 weeks apart are not connected in the chart.
-- The chart shows the heaviest completed set per day, past on the right. Sets without
+- The chart shows the best completed set per day, past on the right. Sets without
   weight are left out. The set list is newest first.
 - Exercises that left the library still open, under their stored id.
 

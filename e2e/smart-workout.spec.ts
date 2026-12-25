@@ -143,6 +143,26 @@ test("a resumed draft keeps its clock, but not hours of abandonment", () => {
   expect(fromActiveWorkoutDraft({ ...DRAFT }, nextDay).startedAt).toBeUndefined();
 });
 
+test("a workout's date is the day it began", () => {
+  const late = new Date(2026, 11, 26, 23, 30).getTime(); // Saturday night
+  const hour = 3_600_000;
+  const entries = (completed: boolean) => [
+    { exerciseId: "squat", sets: [{ setNumber: 1, weightKg: 80, reps: 5, completed }] },
+  ];
+  const at = (now: number, done: boolean, extra = {}) =>
+    fromActiveWorkoutDraft(
+      { ...DRAFT, startedAt: late, updatedAt: new Date(late + 60_000).toISOString(), entries: entries(done), ...extra },
+      now,
+    ).startedOn;
+  expect(at(late + hour, true)).toBe("2026-12-26");
+  // Finished the next morning: still Saturday's. Never started training: today's.
+  expect(at(late + 10 * hour, true)).toBe("2026-12-26");
+  expect(at(late + 10 * hour, false)).toBe("2026-12-27");
+  // The stored date survives a clock that was moved forward.
+  expect(at(late + 40 * hour, true, { startedAt: late + 30 * hour, startedOn: "2026-12-26" })).toBe("2026-12-26");
+  expect(at(late + hour, true, { startedAtUnknown: true })).toBeUndefined();
+});
+
 /* --------------------------------- Header -------------------------------- */
 
 test("header: rename, set count, elapsed time and autosave survive a reopen", async ({

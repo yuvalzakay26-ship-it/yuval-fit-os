@@ -1,5 +1,6 @@
-// The four nutrition values as typed in a form.
+// The four nutrition values: as typed in a form, and what a diary entry says about them.
 
+import type { FoodLog } from "./fitness-types";
 import { parseDecimal, type Measure, type NutritionValues } from "./food-portions";
 
 export type ValueText = Record<"calories" | "protein" | "carbs" | "fat", string>;
@@ -40,4 +41,33 @@ export function looksWrong(
   if (calories === undefined) return false;
   const expected = 4 * protein + 4 * carbs + 9 * fat;
   return Math.abs(expected - calories) > Math.max(20, calories * 0.25);
+}
+
+/** Products from a barcode, and personal foods (`createId` gives them "cfood"). */
+export const PRODUCT_ID = "barcode-";
+export const isProductId = (id?: string) => Boolean(id?.startsWith(PRODUCT_ID));
+export const isOwnId = (id?: string) => isProductId(id) || Boolean(id?.startsWith("cfood"));
+
+/**
+ * What an entry says about a value, or null when it was never entered. A real zero is 0.
+ *
+ * Calories are left out of an entry then. Entries made from older saved values may hold 0
+ * instead, recognizable by macros that can't add up to it.
+ *
+ * Macros are always stored, as 0 when unknown, so all-zero macros count as a value only
+ * when they come from a reference record or a product, or go with zero calories.
+ */
+export function entryValue(log: FoodLog, metric: keyof ValueText): number | null {
+  const { calories, protein, carbs, fat, referenceId, sourceFoodId } = log;
+  if (metric === "calories") {
+    if (calories === undefined) return null;
+    const sure = calories > 0 || referenceId !== undefined || isOwnId(sourceFoodId);
+    return sure || !looksWrong({ calories, protein, carbs, fat }) ? calories : null;
+  }
+  const entered =
+    protein + carbs + fat > 0 ||
+    referenceId !== undefined ||
+    calories === 0 ||
+    (isProductId(sourceFoodId) && calories !== undefined);
+  return entered ? log[metric] : null;
 }

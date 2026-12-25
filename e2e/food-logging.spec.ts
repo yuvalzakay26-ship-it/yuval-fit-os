@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { FoodLog } from "../lib/fitness-types";
 import { basisFromText, formatQuantity, parseQuantity, scaleNutrition } from "../lib/food-portions";
-import { recentFoods, sanitizeCustomFoods, valuesOfFood } from "../lib/foods";
+import { recentFoods, sanitizeCustomFoods, valuesOfFood, valuesOfLog } from "../lib/foods";
 import { seedWelcomeSeen } from "./fixtures";
 
 // The food database → quantity → diary flow (docs/FOOD_LOGGING.md). Fixed clock:
@@ -152,6 +152,29 @@ test("the diary groups by meal; entries are duplicated, undone and deleted", asy
   await page.getByRole("menuitem", { name: "מחיקה" }).click();
   await expect(diaryEntries(page)).toHaveCount(2);
   expect((await read(page, LOGS)).map((l: FoodLog) => l.id)).toEqual(["a", "r1"]);
+});
+
+test("a real zero is shown as 0, and only missing values as missing", async ({ page }) => {
+  const zero = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const missing = log("m", { foodName: "לא ידוע", mealType: "dinner", ...zero, calories: undefined });
+  const logs = [log("z", { foodName: "סודה", mealType: "lunch", ...zero }), missing];
+  expect(valuesOfLog(logs[0])).toMatchObject({ values: zero });
+  expect(valuesOfLog(missing)).toBeNull();
+  const own = { id: "cfood-1", name: "סודה", quantity: "100 גרם", createdAt: "", ...zero };
+  const food = { id: own.id, name: own.name, category: "other", custom: true } as const;
+  expect(valuesOfFood(food, {}, [own], [])).toMatchObject({ values: zero });
+  expect(valuesOfFood(food, {}, [{ ...own, calories: undefined }], [])).toBeNull();
+
+  await open(page, "/nutrition", { [LOGS]: logs });
+  await expect(page.getByRole("link", { name: "עריכה — סודה" })).toHaveText(/0 ג׳ חלבון0קל׳$/);
+  await expect(page.getByRole("link", { name: "עריכה — לא ידוע" })).toHaveText(/חסרים ערכים—קל׳$/);
+  await expect(page.getByRole("region", { name: "ארוחת צהריים" })).toContainText("0 קל׳");
+  await expect(page.getByRole("region", { name: "ארוחת ערב" })).not.toContainText("0 קל׳");
+  // Saving it again keeps the zero.
+  await page.getByRole("link", { name: "עריכה — סודה" }).click();
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByRole("link", { name: "עריכה — סודה" })).toBeVisible();
+  expect((await read(page, LOGS))[0]).toMatchObject(zero);
 });
 
 test("search stays in reach, filters combine, and quick adding can be undone", async ({ page }) => {

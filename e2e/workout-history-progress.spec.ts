@@ -156,9 +156,9 @@ test("metrics count completed sets only, the same way everywhere", () => {
     top: null,
   });
   expect(setMetrics([])).toEqual({ sets: 0, reps: 0, volumeKg: 0, top: null });
-  // 625 + 0 + (400 + 360) + 0; sessions are still counted as saved.
+  // 625 + 0 + (400 + 360) + 0. The session without a completed set isn't counted.
   expect(workoutTotals(history)).toMatchObject({
-    totalWorkouts: 4,
+    totalWorkouts: 3,
     totalSets: 6,
     totalReps: 33,
     totalVolumeKg: 1385,

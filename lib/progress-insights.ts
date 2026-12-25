@@ -7,7 +7,7 @@ import type {
   WorkoutSession,
 } from "./fitness-types";
 import { addDaysISO, startOfWeekISO, todayISO } from "./utils";
-import { setMetrics } from "./workout-metrics";
+import { beatsSet, isCompletedWorkout, setMetrics } from "./workout-metrics";
 
 /* ------------------------------- Shared ------------------------------- */
 
@@ -63,7 +63,7 @@ export function weeklyActivity(
   foodLogs: FoodLog[],
   waterLogs: WaterLog[],
 ): ActivityRow[] {
-  const workoutDates = new Set(workouts.map((w) => w.date));
+  const workoutDates = new Set(workouts.filter(isCompletedWorkout).map((w) => w.date));
   const waterDates = new Set(
     waterLogs.filter((l) => l.totalMl > 0).map((l) => l.date),
   );
@@ -80,17 +80,17 @@ export function weeklyActivity(
 
 export interface PersonalRecord {
   exerciseId: string;
-  /** Heaviest completed set for this exercise. */
+  /** Weight of the best completed set for this exercise. */
   topWeightKg: number;
-  /** Reps performed on that heaviest set. */
+  /** Reps performed in that set. */
   reps: number;
   /** Date the record was set (ISO). */
   date: string;
 }
 
 /**
- * Heaviest completed set per exercise, with the reps + date of that
- * set for context. Derived purely from saved workout history (no schema change).
+ * Best completed set per exercise: the heaviest, then the most reps, then the day it was
+ * first reached. Derived purely from saved workout history (no schema change).
  * Returned sorted by weight (heaviest first) and capped to `limit`.
  */
 export function personalRecords(
@@ -103,7 +103,12 @@ export function personalRecords(
       const { top } = setMetrics(entry.sets);
       if (!top || top.weightKg <= 0) continue;
       const current = best.get(entry.exerciseId);
-      if (!current || top.weightKg > current.topWeightKg) {
+      const record = current && { weightKg: current.topWeightKg, reps: current.reps };
+      if (
+        !record ||
+        beatsSet(top, record) ||
+        (!beatsSet(record, top) && session.date < current.date)
+      ) {
         best.set(entry.exerciseId, {
           exerciseId: entry.exerciseId,
           topWeightKg: top.weightKg,

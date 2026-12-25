@@ -23,8 +23,10 @@
 
 import { useSyncExternalStore } from "react";
 import type { WorkoutExerciseEntry } from "./fitness-types";
+import { completedSets } from "./workout-metrics";
 import { defineStored, isRecord, readJSON, writeJSON } from "./local-store";
 import { type RestTimer, restoreRest } from "./rest-timer";
+import { toISODate } from "./utils";
 
 /** Dedicated draft key — intentionally distinct from `yfos:workouts`. */
 export const ACTIVE_WORKOUT_DRAFT_KEY = "yfos:active-workout-draft:v1";
@@ -52,6 +54,11 @@ export interface ActiveWorkoutDraft {
   startedAt?: number;
   /** `startedAt` is only when an older draft was reopened, not a real start. */
   startedAtUnknown?: boolean;
+  /**
+   * The local date the workout began (YYYY-MM-DD), once it differs from `startedAt`'s:
+   * that one moves forward by the time a workout was abandoned.
+   */
+  startedOn?: string;
   /** The rest timer, if one is running or paused. */
   rest?: RestTimer;
 }
@@ -64,6 +71,7 @@ export interface ActiveWorkoutSessionState {
   templateId?: string;
   startedAt?: number;
   startedAtUnknown?: boolean;
+  startedOn?: string;
   rest?: RestTimer | null;
 }
 
@@ -142,6 +150,10 @@ export function getActiveWorkoutDraft(): ActiveWorkoutDraft | null {
     templateId: typeof parsed.templateId === "string" ? parsed.templateId : undefined,
     startedAt: typeof parsed.startedAt === "number" ? parsed.startedAt : undefined,
     startedAtUnknown: parsed.startedAtUnknown === true || undefined,
+    startedOn:
+      typeof parsed.startedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startedOn)
+        ? parsed.startedOn
+        : undefined,
     rest: parsed.rest,
   };
 }
@@ -195,6 +207,7 @@ export function toActiveWorkoutDraft(
     templateId: state.templateId,
     startedAt: state.startedAt,
     startedAtUnknown: state.startedAtUnknown || undefined,
+    startedOn: state.startedOn,
     rest: state.rest ?? undefined,
   };
 }
@@ -202,25 +215,34 @@ export function toActiveWorkoutDraft(
 /**
  * Reduce a stored draft back to the builder's session-state slice for restore.
  * Time away counts towards the workout unless it was abandoned for hours, in
- * which case the clock continues from where it was left.
+ * which case the clock continues from where it was left. The date stays the one the
+ * workout began on, unless it was abandoned before any set was done.
  */
 export function fromActiveWorkoutDraft(
   draft: ActiveWorkoutDraft,
   now: number = Date.now(),
 ): ActiveWorkoutSessionState {
-  let startedAt = draft.startedAt;
+  const entries = Array.isArray(draft.entries) ? draft.entries : [];
+  let { startedAt, startedOn } = draft;
   if (startedAt !== undefined) {
+    const today = toISODate(new Date(now));
+    if (!draft.startedAtUnknown) startedOn ??= toISODate(new Date(startedAt));
     const away = now - Date.parse(draft.updatedAt);
-    if (away > ABANDONED_AFTER_MS) startedAt += away;
+    if (away > ABANDONED_AFTER_MS) {
+      startedAt += away;
+      if (!entries.some((e) => completedSets(e.sets).length > 0)) startedOn = today;
+    }
     startedAt = Math.min(startedAt, now);
+    if (startedOn && startedOn > today) startedOn = today;
   }
   return {
     title: typeof draft.title === "string" ? draft.title : "",
-    entries: Array.isArray(draft.entries) ? draft.entries : [],
+    entries,
     sessionId: draft.sessionId,
     templateId: draft.templateId,
     startedAt,
     startedAtUnknown: draft.startedAtUnknown || startedAt === undefined,
+    startedOn,
     rest: restoreRest(draft.rest, now),
   };
 }

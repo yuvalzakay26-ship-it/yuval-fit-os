@@ -13,11 +13,11 @@ import {
   type WorkoutSession,
 } from "./fitness-types";
 import { startOfWeekISO, todayISO } from "./utils";
-import { completedSets, sessionMetrics, setMetrics } from "./workout-metrics";
+import { completedSets, isCompletedWorkout, sessionMetrics, setMetrics } from "./workout-metrics";
 
 export interface ExercisePerformance {
   date: string;
-  /** Heaviest set in that session for the exercise. */
+  /** Weight of the best set in that session for the exercise. */
   topWeightKg: number;
   reps: number;
   totalSets: number;
@@ -87,43 +87,8 @@ export function sumNutrition(logs: FoodLog[]): NutritionTotals {
   );
 }
 
-export interface ProgressSummary {
-  totalWorkouts: number;
-  workoutsThisWeek: number;
-  latestWorkout: WorkoutSession | null;
-  /** Average daily protein across days that have any food log. */
-  proteinDailyAverage: number | null;
-}
-
-export function progressSummary(
-  workouts: WorkoutSession[],
-  foodLogs: FoodLog[],
-): ProgressSummary {
-  const weekStart = startOfWeekISO();
-  const workoutsThisWeek = workouts.filter((w) => w.date >= weekStart).length;
-
-  // Average protein per logged day.
-  const byDay = new Map<string, number>();
-  for (const log of foodLogs) {
-    byDay.set(log.date, (byDay.get(log.date) ?? 0) + log.protein);
-  }
-  const proteinDailyAverage =
-    byDay.size === 0
-      ? null
-      : Math.round(
-          [...byDay.values()].reduce((a, b) => a + b, 0) / byDay.size,
-        );
-
-  return {
-    totalWorkouts: workouts.length,
-    workoutsThisWeek,
-    latestWorkout: workouts[0] ?? null,
-    proteinDailyAverage,
-  };
-}
-
 export interface WorkoutTotals {
-  /** Number of saved sessions. */
+  /** Sessions with at least one completed set. */
   totalWorkouts: number;
   /** Every completed set across every session. */
   totalSets: number;
@@ -131,14 +96,11 @@ export interface WorkoutTotals {
   totalReps: number;
   /** Lifetime weight×reps volume (kg). Bodyweight sets contribute 0. */
   totalVolumeKg: number;
-  /** Most recent session (newest-first input), or null when none. */
-  latest: WorkoutSession | null;
 }
 
 /**
  * Roll-up of completed sets across the given sessions, from the same per-session
- * figures the history and completion cards show. Used by the Progress charts. Callers pass workouts newest-first (as
- * `getWorkouts` returns them) so `latest` is the first entry.
+ * figures the history and completion cards show. Used by the Progress charts.
  */
 export function workoutTotals(workouts: WorkoutSession[]): WorkoutTotals {
   let totalSets = 0;
@@ -151,11 +113,10 @@ export function workoutTotals(workouts: WorkoutSession[]): WorkoutTotals {
     totalVolumeKg += volumeKg;
   }
   return {
-    totalWorkouts: workouts.length,
+    totalWorkouts: workouts.filter(isCompletedWorkout).length,
     totalSets,
     totalReps,
     totalVolumeKg: Math.round(totalVolumeKg),
-    latest: workouts[0] ?? null,
   };
 }
 
@@ -168,9 +129,10 @@ export function todaysFoodLogs(foodLogs: FoodLog[]): FoodLog[] {
 // (`getRecentFoodEntries` / `createFoodLogFromExistingEntry`) — it carries the
 // user's previously entered macros so a food can be re-logged in one tap.
 
+/** The workout completed today, if any. */
 export function todaysWorkout(workouts: WorkoutSession[]): WorkoutSession | null {
   const today = todayISO();
-  return workouts.find((w) => w.date === today) ?? null;
+  return workouts.find((w) => w.date === today && isCompletedWorkout(w)) ?? null;
 }
 
 /* ------------------------------- Water ------------------------------- */

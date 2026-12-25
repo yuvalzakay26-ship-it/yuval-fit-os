@@ -69,6 +69,23 @@ test("only completed sets make sessions, records and chart points", () => {
   ]);
 });
 
+test("with equal weight, more reps win; an equal set keeps the first date", () => {
+  // Newest first, as stored workouts are read.
+  const history = [
+    workout("2026-12-04", "squat", [[80, 10, true]]),
+    workout("2026-12-03", "squat", [[80, 3, true], [80, 6, true], [80, 12, false]]),
+    workout("2026-12-02", "squat", [[80, 10, true], [75, 15, true]]),
+    workout("2026-12-01", "squat", [[80, 8, true]]),
+  ];
+  const best = { weightKg: 80, reps: 10, date: "2026-12-02" };
+  expect(exerciseBest(history, "squat")).toEqual(best);
+  expect(exerciseBest([...history].reverse(), "squat")).toEqual(best);
+  // More weight still beats more reps.
+  const heavier = workout("2026-12-05", "squat", [[82.5, 1, true]]);
+  expect(exerciseBest([heavier, ...history], "squat")).toMatchObject({ weightKg: 82.5, reps: 1 });
+  expect(weightPoints(exerciseSessions(history, "squat")).map((p) => p.reps)).toEqual([8, 10, 6, 10]);
+});
+
 test("ranges start on the same day of the month, inclusive", () => {
   const count = (range: "1m" | "3m" | "all") =>
     sessionsInRange(exerciseSessions(HISTORY, "bench-press"), range, NOW).length;

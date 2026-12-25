@@ -151,3 +151,10 @@ top) is auto-saved, survives a **full reload**, is offered back, and
 exactly; the final save lands the workout in history **once** and clears the
 prompt; **`מחק טיוטה`** (with confirm) clears the draft — all with zero
 horizontal overflow and no console / hydration errors.
+
+## Date of the workout
+
+A finished workout is dated by the local day it began, also when it ends after midnight.
+`startedOn` keeps that day once `startedAt` has moved past a long break. A draft left for
+over 3 hours before any set was done counts as begun when it is picked up. Drafts without a
+known start use the day they are finished. The date can be edited in the history.

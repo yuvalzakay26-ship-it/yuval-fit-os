@@ -11,13 +11,21 @@ export function completedSets(sets: SetEntry[]): SetEntry[] {
   return sets.filter((set) => set.completed === true);
 }
 
+/** Whether a set beats another: more weight, or more reps with the same weight. */
+export function beatsSet(
+  a: Pick<SetEntry, "weightKg" | "reps">,
+  b: Pick<SetEntry, "weightKg" | "reps">,
+): boolean {
+  return a.weightKg > b.weightKg || (a.weightKg === b.weightKg && a.reps > b.reps);
+}
+
 export interface SetMetrics {
   /** Completed sets, including ones without numbers such as a plank. */
   sets: number;
   reps: number;
   /** Weight × reps in kg, unrounded. Bodyweight sets add 0. */
   volumeKg: number;
-  /** The heaviest completed set; the first one when several tie. */
+  /** The best completed set (see `beatsSet`); the first one when several are equal. */
   top: SetEntry | null;
 }
 
@@ -27,9 +35,17 @@ export function setMetrics(sets: SetEntry[]): SetMetrics {
     metrics.sets += 1;
     metrics.reps += set.reps;
     metrics.volumeKg += set.weightKg * set.reps;
-    if (!metrics.top || set.weightKg > metrics.top.weightKg) metrics.top = set;
+    if (!metrics.top || beatsSet(set, metrics.top)) metrics.top = set;
   }
   return metrics;
+}
+
+/**
+ * Whether a saved workout counts as done: at least one set was. Used wherever workouts
+ * are counted or shown as completed; the others stay in the history as they were saved.
+ */
+export function isCompletedWorkout(session: WorkoutSession): boolean {
+  return session.exercises.some((entry) => completedSets(entry.sets).length > 0);
 }
 
 /** How long the workout took, or null when that was never recorded. */

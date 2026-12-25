@@ -11,7 +11,7 @@ import type {
   WorkoutTemplate,
 } from "./fitness-types";
 import { startOfWeekISO, toISODate } from "./utils";
-import { sessionMetrics } from "./workout-metrics";
+import { isCompletedWorkout } from "./workout-metrics";
 
 export const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
@@ -120,7 +120,7 @@ export function buildPlanWeek(
       (w) =>
         w.date >= days[0].date &&
         w.date <= days[6].date &&
-        sessionMetrics(w).sets > 0,
+        isCompletedWorkout(w),
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 

@@ -18,6 +18,8 @@ import {
   type UnitGrams,
 } from "./food-portions";
 
+import { entryValue, isOwnId, PRODUCT_ID } from "./food-values";
+
 export const MAX_FOOD_NAME = 60;
 
 export interface Food {
@@ -77,7 +79,6 @@ export function sanitizeCustomFoods(value: unknown): CustomFood[] {
   });
 }
 
-const PRODUCT_ID = "barcode-";
 /** One saved product per barcode. */
 export const productId = (barcode: string) => PRODUCT_ID + barcode;
 
@@ -237,8 +238,8 @@ type Stored = NutritionValues & {
 };
 
 /**
- * Null when everything is empty: no values were entered. A product's values were all
- * confirmed, so its zeros are real (water, diet drinks).
+ * Null when everything is empty: no values were entered. `confirmed`: the calories are
+ * known to have been entered, so zeros are real (water, diet drinks).
  */
 function known(stored: Stored, ml: boolean, confirmed = false): KnownValues | null {
   const { quantity, referenceId, calories, protein, carbs, fat } = stored;
@@ -268,8 +269,7 @@ function known(stored: Stored, ml: boolean, confirmed = false): KnownValues | nu
   };
 }
 
-/** Personal foods and products are in grams or in ml; `createId` gives personal ones "cfood". */
-const isOwnId = (id?: string) => Boolean(id?.startsWith(PRODUCT_ID) || id?.startsWith("cfood"));
+/** Personal foods and products are in grams or in ml. */
 const readsMl = (id?: string) =>
   isOwnId(id) || (id !== undefined && sourcePortions(id).some((p) => p.unit === "ml"));
 
@@ -278,10 +278,11 @@ export const basisOfLog = (log: FoodLog): Basis =>
 
 /** The values of a diary entry, for the quantity it was logged with. */
 export function valuesOfLog(log: FoodLog): KnownValues | null {
+  const calories = entryValue(log, "calories") ?? undefined;
   return known(
-    { ...log, quantity: log.quantityText },
+    { ...log, calories, quantity: log.quantityText },
     readsMl(log.sourceFoodId),
-    Boolean(log.sourceFoodId?.startsWith(PRODUCT_ID)) && log.calories !== undefined,
+    calories !== undefined,
   );
 }
 
@@ -370,7 +371,10 @@ export function valuesOfFood(
   logs: FoodLog[],
 ): KnownValues | null {
   const stored = food.custom ? customFoods.find((f) => f.id === food.id) : saved[food.id];
-  const values = stored && known(stored, readsMl(food.id), food.product !== undefined);
+  // Personal foods leave out calories that weren't entered.
+  const confirmed =
+    food.product !== undefined || (food.custom && stored?.calories !== undefined);
+  const values = stored && known(stored, readsMl(food.id), confirmed);
   // Saved together with portion weights only: the values themselves are still the reference's.
   if (values?.referenceId) return valuesOfReference(food.id, values.unitGrams) ?? values;
   if (values) return food.custom ? values : withSource(values, food.id);
