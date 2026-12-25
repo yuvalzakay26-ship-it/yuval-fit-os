@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Written by scripts/sw-build.mjs; the source is service-worker/sw.js.
+    "public/sw.js",
     // Leftover output of a retired second e2e build; gitignored, not source.
     ".next-auth/**",
   ]),

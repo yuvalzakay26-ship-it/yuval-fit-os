@@ -90,6 +90,7 @@ export function PhotoScanCard({
       const res = await fetch("/api/nutrition/analyze-photo", {
         method: "POST",
         body,
+        signal: AbortSignal.timeout(60_000),
       });
       const data = (await res.json()) as PhotoAnalyzeResponse;
       if (data.ok) {
@@ -98,7 +99,7 @@ export function PhotoScanCard({
         setStage({ name: "error", message: data.messageHe });
       }
     } catch {
-      // No response body — a connectivity failure.
+      // No usable answer: no connection, or none in time.
       setStage({ name: "error", message: ERROR_COPY_HE.network });
     }
   };

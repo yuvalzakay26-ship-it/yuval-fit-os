@@ -5,8 +5,6 @@ import { seedWelcomeSeen } from "./fixtures";
 // where the worker registers. Pins that API responses and authenticated requests
 // are never cached, while the public app shell still is (offline support).
 
-const CACHE = "yfos-cache-v2";
-
 test("API and authenticated responses are never cached; the app shell is", async ({
   page,
 }) => {
@@ -19,26 +17,28 @@ test("API and authenticated responses are never cached; the app shell is", async
     .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
     .toBe(true);
 
-  const result = await page.evaluate(async (cacheName) => {
+  const result = await page.evaluate(async () => {
     await fetch("/api/nutrition/analyze-photo");
     await fetch("/gym", { headers: { Authorization: "Bearer e2e" } });
     await fetch("/learn");
     // Give the worker's async cache.put a moment to settle.
     await new Promise((resolve) => setTimeout(resolve, 300));
-    const cache = await caches.open(cacheName);
-    // Exact path+query: Next also prefetches RSC payloads (`/gym?_rsc=…`), which
-    // are public shell data and may legitimately be cached.
-    const urls = (await cache.keys()).map((r) => {
-      const u = new URL(r.url);
-      return u.pathname + u.search;
-    });
+    const urls: string[] = [];
+    let authed = false;
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) {
+        const u = new URL(request.url);
+        urls.push(u.pathname + u.search);
+        authed ||= request.headers.has("authorization");
+      }
+    }
     return {
       api: urls.some((u) => u.startsWith("/api/")),
-      authed: urls.includes("/gym"),
+      authed,
       shell: urls.includes("/"),
       learn: urls.includes("/learn"),
     };
-  }, CACHE);
+  });
 
   expect(result.api).toBe(false);
   expect(result.shell).toBe(true);

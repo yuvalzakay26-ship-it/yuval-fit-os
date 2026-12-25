@@ -151,6 +151,8 @@ export interface BackupMeta {
   lastExportedAt?: string;
   lastRestoredAt?: string;
   lastRestoredBackupCreatedAt?: string;
+  /** Local date (YYYY-MM-DD) until which the backup reminder stays hidden. */
+  reminderSnoozedUntil?: string;
 }
 
 function isBrowser(): boolean {

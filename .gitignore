@@ -16,6 +16,8 @@
 # next.js
 /.next/
 /.next-auth/
+# Written by scripts/sw-build.mjs on every build
+/public/sw.js
 /out/
 
 # production

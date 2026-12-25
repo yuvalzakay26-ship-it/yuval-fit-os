@@ -32,7 +32,10 @@ export function NutritionView({
   const isClient = useIsClient();
   const { toast, showToast } = useToast();
   const today = useToday();
-  const date = diaryDate(useSearchParams().get("date"));
+  // The page may be a stored copy made for another day, so the first render, which has to
+  // match it, is always today's.
+  const param = useSearchParams().get("date");
+  const date = diaryDate(isClient ? param : null);
   const isToday = date === today;
 
   const entries = logs.filter((log) => log.date === date);

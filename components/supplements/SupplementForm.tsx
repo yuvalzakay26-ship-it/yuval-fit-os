@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   removeSupplement,
   saveSupplement,
@@ -82,13 +82,11 @@ function presetForm(preset?: string): FormState {
  * neutral category (and, where definitional, a timing tag). The dosage is free
  * text only and the app never suggests values.
  */
-export function SupplementForm({
-  supplementId,
-  preset,
-}: {
-  supplementId?: string;
-  preset?: string;
-}) {
+export function SupplementForm() {
+  // Read in the browser, so the stored copy of the page works offline for any supplement.
+  const params = useSearchParams();
+  const supplementId = params.get("id") ?? undefined;
+  const preset = params.get("preset") ?? undefined;
   const router = useRouter();
   const supplements = useSupplements();
   const editing = supplementId
@@ -96,7 +94,7 @@ export function SupplementForm({
     : undefined;
   const isEdit = Boolean(editing);
   // The library is an add-only affordance. Gate on the stable `supplementId`
-  // prop (not the store-derived `editing`) so an edit page never flashes it.
+  // (not the store-derived `editing`) so an edit page never flashes it.
   const showLibrary = !supplementId;
 
   const [form, setForm] = useState<FormState>(() => presetForm(preset));

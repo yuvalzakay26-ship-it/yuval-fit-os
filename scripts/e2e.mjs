@@ -21,4 +21,5 @@ const DUMMY_SUPABASE = {
 };
 
 run("next", ["build"], DUMMY_SUPABASE);
+run("node", ["scripts/sw-build.mjs"]);
 run("playwright", ["test", ...process.argv.slice(2)], DUMMY_SUPABASE);

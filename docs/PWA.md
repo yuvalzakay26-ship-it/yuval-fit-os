@@ -53,25 +53,38 @@ If you don’t see “Install app”, make sure you’re on HTTPS and reload onc
 
 ---
 
-## How updates work
+## Offline use and updates
 
-The service worker uses a **network-first** strategy:
+`service-worker/sw.js` is the source. After every build `scripts/sw-build.mjs` writes
+`public/sw.js` (gitignored): the same file with that build's pages and scripts listed on top.
 
-- **Online:** you always get the latest deployed version — just reopen/refresh.
-  No reinstall needed.
-- **Offline:** the last-visited screens load from cache as a best-effort
-  fallback.
+- **Each build is stored whole**, about 2 MB, right after the first visit: every page
+  except single exercises, every script and font. The new worker takes over only when all
+  of it is stored, so a failed update leaves the working version as it was. The build
+  before it is kept for tabs that still run it.
+- **Pages** come from the network, or from the stored copy after 2.5 seconds, a failure or
+  a server error. For 30 seconds after that, stored copies are used without waiting.
+- **Exercise pages** are stored when they are opened (the last 60) and carried over by
+  updates. A page that isn't stored shows `/offline` under its own address, never another
+  screen.
+- **Images** are stored as they are seen (the last 400). Missing ones show a placeholder.
+- The food catalog is part of the scripts, and barcode products are user data, so both work
+  offline. New barcodes and photo analysis need a connection and say so.
+- Never stored: anything but GET, other sites, `/api/`, or requests with an
+  `Authorization` header.
 
-New service-worker versions activate immediately (no “waiting” state), so you
-never get stuck on a stale build.
+One stored copy serves every query of a page, so **pages must read the query in the
+browser** (`useSearchParams`), not on the server.
 
-**Cache safety (Phase 1, `yfos-cache-v2`):** only the public app shell is ever
-cached. The worker never handles or caches non-GET requests, cross-origin calls
-(Supabase, AI provider), anything under `/api/`, or any request carrying an
-`Authorization` header, and it skips `no-store`/`private` responses (except page
-navigations, which are the same public shell — no user data is server-rendered).
-The app has no sign-in, so the installed PWA opens straight on the dashboard, online
-or offline — see `PUBLIC_ACCESS.md`.
+User data is in `localStorage`, which the worker can't reach. An update never reloads the
+page or touches that data.
+
+`lib/offline-status.ts` asks for persistent storage once there is data (in Firefox, which
+shows a question, only from the backup screen). `/backup` shows the browser's real answer.
+Today suggests a backup 30 days after the last one, or 7 days after the first entry
+(`lib/backup-reminder.ts`).
+
+Tests: `e2e/offline.spec.ts`.
 
 To force a clean slate during development, open Chrome DevTools →
 **Application → Service Workers → Unregister**, then reload.
@@ -85,8 +98,8 @@ To force a clean slate during development, open Chrome DevTools →
 - `public/icons/*` → 192/512 icons, plus **maskable** variants for Android’s
   adaptive icon shapes. Regenerate with `node scripts/gen-icons.mjs`.
 - `app/icon.png` + `app/apple-icon.png` → favicon and iOS touch icon.
-- `public/sw.js` + `components/ServiceWorkerRegister.tsx` → the update-safe
-  service worker (registered in production only).
+- `service-worker/sw.js` + `components/ServiceWorkerRegister.tsx` → the service
+  worker (registered in production only).
 
 > Native packaging (Capacitor / APK) is intentionally **not** part of this phase.
 > It can come later, once the product is stable.

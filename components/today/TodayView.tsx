@@ -5,6 +5,7 @@ import { useToday } from "@/lib/use-today";
 import { formatHebrewDate, hebrewGreeting } from "@/lib/utils";
 import { SupplementsCard } from "@/components/supplements/SupplementsCard";
 import { WaterCard } from "@/components/water/WaterCard";
+import { BackupReminderRow } from "./BackupReminderRow";
 import { TodayNutritionCard } from "./TodayNutritionCard";
 import { TodayWorkoutCard } from "./TodayWorkoutCard";
 
@@ -35,6 +36,7 @@ export function TodayView() {
       <TodayWorkoutCard />
       <WaterCard />
       <SupplementsCard />
+      <BackupReminderRow />
     </div>
   );
 }

@@ -35,6 +35,7 @@ import {
 } from "@/lib/backup";
 import { useIsClient } from "@/lib/active-workout-draft";
 import { downloadText } from "@/lib/download";
+import { DeviceStatusCard } from "./DeviceStatusCard";
 import { refreshAfterRestore } from "@/lib/fitness-store";
 
 /** Map a typed error to a calm Hebrew message (no panic language). */
@@ -126,11 +127,9 @@ export function BackupView() {
     setLeftOut(unreadableModules().map((mod) => mod.label).join(", "));
     // Blob download — supported on modern mobile browsers; the copy/text
     // fallback below covers installed WebViews that block downloads.
-    if (!downloadText(backupFilename(), text)) {
-      // Download blocked — the user can still copy the text below.
-      setShowExportText(true);
-    }
-    markExported();
+    if (downloadText(backupFilename(), text)) markExported();
+    // Download blocked — the user can still copy the text below.
+    else setShowExportText(true);
   };
 
   const handleCopy = async () => {
@@ -141,6 +140,7 @@ export function BackupView() {
     setExportText(text);
     try {
       await navigator.clipboard.writeText(text);
+      markExported();
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -233,6 +233,8 @@ export function BackupView() {
           </p>
         </div>
       </Card>
+
+      <DeviceStatusCard />
 
       {/* ------------------------------ Export ---------------------------- */}
       <section>

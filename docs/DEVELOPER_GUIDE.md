@@ -72,7 +72,7 @@ lib/
   knowledge-content.ts  Learn articles (Hebrew)
   protein.ts            protein goal calculation
   utils.ts              date / id / formatting helpers (dependency-free)
-public/                 exercise + food images, PWA icons, sw.js
+public/                 exercise + food images, PWA icons, generated sw.js
 qa/                     Playwright QA harnesses (mobile-first)
 scripts/                dev launcher, icon/image import, per-feature QA scripts
 docs/                   feature docs + this guide + PROJECT_STATE.md

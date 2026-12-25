@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -31,6 +31,14 @@ const RANGES: Array<{ value: HistoryRange; label: string }> = [
   { value: "all", label: "הכל" },
 ];
 const PAGE = 20;
+
+/** Have the service worker store this page, so it opens offline from now on. */
+function useKeepOffline(exerciseId: string) {
+  useEffect(() => {
+    const keepPage = `/exercises/${encodeURIComponent(exerciseId)}`;
+    void navigator.serviceWorker?.ready.then(({ active }) => active?.postMessage({ keepPage }));
+  }, [exerciseId]);
+}
 
 const fullDate = (iso: string) => `${formatHebrewDate(iso)} ${iso.slice(0, 4)}`;
 const setsText = (n: number) => (n === 1 ? "סט אחד" : `${n} סטים`);
@@ -102,6 +110,7 @@ function SessionCard({ session }: { session: ExerciseSession }) {
 
 /** How one exercise developed over time. Read-only, derived from saved workouts. */
 export function ExerciseHistoryView({ exerciseId }: { exerciseId: string }) {
+  useKeepOffline(exerciseId);
   const workouts = useWorkouts();
   const fromProgress = useSearchParams().get("from") === "progress";
   const [range, setRange] = useState<HistoryRange>("3m");
