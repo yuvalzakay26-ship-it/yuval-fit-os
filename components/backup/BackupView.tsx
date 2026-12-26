@@ -370,6 +370,10 @@ export function BackupView() {
                   value={pending.preview.supplements}
                 />
                 <PreviewRow
+                  label="מדידות גוף"
+                  value={pending.preview.bodyMeasurements}
+                />
+                <PreviewRow
                   label="ביקורים במכון"
                   value={pending.preview.gymVisits}
                 />

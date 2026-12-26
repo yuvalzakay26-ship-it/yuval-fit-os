@@ -28,7 +28,7 @@ import {
   UserIcon,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { useWorkoutTemplates } from "@/lib/fitness-store";
+import { useCurrentBodyWeight, useWorkoutTemplates } from "@/lib/fitness-store";
 import { getWorkoutRecommendation } from "@/lib/workout-recommendation";
 import {
   AdaptationCardGroup,
@@ -575,9 +575,12 @@ function ProfileRecommendationBlock({ profile }: { profile: TrainingProfile }) {
 
 function SavedSummary({
   profile,
+  measuredWeight,
   onEdit,
 }: {
   profile: TrainingProfile;
+  /** The latest dated weight, which replaces the profile's own. */
+  measuredWeight?: string;
   onEdit: () => void;
 }) {
   return (
@@ -614,7 +617,7 @@ function SavedSummary({
         adaptation={profile.adaptation}
         age={profile.age}
         heightCm={profile.heightCm}
-        weightKg={profile.weightKg}
+        weightKg={measuredWeight ?? profile.weightKg}
         trainingPreference={profile.trainingPreference}
         guidanceStyle={profile.guidanceStyle}
       />
@@ -644,6 +647,9 @@ function SavedSummary({
 export function TrainingProfileView() {
   const router = useRouter();
   const profile = usePersonalProfile();
+  const currentWeight = useCurrentBodyWeight();
+  // Once there is a dated measurement, the profile's own weight is only its old baseline.
+  const measuredWeight = currentWeight?.date ? String(currentWeight.kg) : undefined;
   const hasProfile = profile !== null && !isProfileEmpty(profile);
 
   const [isEditing, setIsEditing] = useState(false);
@@ -709,11 +715,15 @@ export function TrainingProfileView() {
     }));
   };
 
-  // Keep measure inputs lenient + calm: digits only, no scary validation, just
+  // Keep measure inputs lenient + calm: numbers only, no scary validation, just
   // quietly ignore other characters as the user types.
   const setMeasure = (key: "age" | "heightCm" | "weightKg", raw: string) => {
-    const digitsOnly = raw.replace(/[^\d]/g, "").slice(0, MEASURE_MAX_LENGTH);
-    setField(key, digitsOnly);
+    // Weight keeps one decimal point; dropping it would turn 72.5 into 725.
+    const cleaned =
+      key === "weightKg"
+        ? raw.replace(",", ".").replace(/[^\d.]/g, "").replace(/(\..*)\./, "$1")
+        : raw.replace(/[^\d]/g, "");
+    setField(key, cleaned.slice(0, MEASURE_MAX_LENGTH));
   };
 
   const goNext = () => {
@@ -775,7 +785,7 @@ export function TrainingProfileView() {
   if (!showWizard && profile) {
     return (
       <>
-        <SavedSummary profile={profile} onEdit={startEditing} />
+        <SavedSummary profile={profile} measuredWeight={measuredWeight} onEdit={startEditing} />
         <div className="mt-6">
           <button
             type="button"
@@ -958,13 +968,20 @@ export function TrainingProfileView() {
               <Label htmlFor="profile-weight">משקל · ק״ג</Label>
               <Input
                 id="profile-weight"
-                inputMode="numeric"
+                inputMode="decimal"
+                disabled={measuredWeight !== undefined}
+                aria-describedby={measuredWeight ? "profile-weight-note" : undefined}
                 maxLength={MEASURE_MAX_LENGTH}
                 className="text-center font-semibold"
-                value={draft.weightKg}
+                value={measuredWeight ?? draft.weightKg}
                 onChange={(e) => setMeasure("weightKg", e.target.value)}
               />
             </div>
+            {measuredWeight && (
+              <p id="profile-weight-note" className="col-span-3 text-[12px] text-muted">
+                המשקל נלקח מהמדידה האחרונה, ומתעדכן במסך ״מדדי גוף״.
+              </p>
+            )}
           </div>
         );
       case 11:
@@ -1013,7 +1030,7 @@ export function TrainingProfileView() {
             adaptation={draft.adaptation}
             age={draft.age}
             heightCm={draft.heightCm}
-            weightKg={draft.weightKg}
+            weightKg={measuredWeight ?? draft.weightKg}
             trainingPreference={draft.trainingPreference}
             guidanceStyle={draft.guidanceStyle}
           />

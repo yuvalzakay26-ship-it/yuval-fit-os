@@ -368,6 +368,21 @@ export interface SupplementLog {
   takenAt: string;
 }
 
+/* ------------------------- Body measurements ------------------------ */
+
+export type BodyMetric = "weightKg" | "waistCm" | "chestCm" | "armsCm" | "thighsCm";
+
+/** A value that wasn't measured is absent, which isn't 0. */
+export type BodyValues = Partial<Record<BodyMetric, number>>;
+
+/** What was measured on one day. The app keeps one per day. */
+export interface BodyMeasurement extends BodyValues {
+  id: string;
+  /** Local date (YYYY-MM-DD). */
+  date: string;
+  createdAt: string;
+}
+
 /**
  * Appearance modes. The app supports exactly two — the user is in full control.
  * A previous "system" mode was removed in Phase 3.xx; any legacy stored value is
@@ -380,7 +395,10 @@ export interface Settings {
   proteinGoal?: number;
   calorieGoal?: number;
   weightUnit: "kg";
-  /** Body weight used by the protein goal calculator (not medical data). */
+  /**
+   * Input of the protein goal calculator only. Never a measurement or the current body
+   * weight, which is `useCurrentBodyWeight`.
+   */
   bodyWeightKg?: number;
   /** Selected activity level id from `lib/protein.ts`. */
   proteinActivityLevel?: string;

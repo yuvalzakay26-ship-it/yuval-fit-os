@@ -12,6 +12,7 @@ import {
   DoorEnterIcon,
   DropletIcon,
   DumbbellIcon,
+  FigureIcon,
   GridIcon,
   ListIcon,
   PillIcon,
@@ -162,6 +163,13 @@ const SECTIONS: HubSection[] = [
         description: "סיכום אימונים ומגמות",
         icon: ChartIcon,
         tone: "energy",
+      },
+      {
+        href: "/measurements",
+        title: "מדדי גוף",
+        description: "משקל והיקפים לאורך זמן",
+        icon: FigureIcon,
+        tone: "learn",
       },
       {
         href: "/learn",

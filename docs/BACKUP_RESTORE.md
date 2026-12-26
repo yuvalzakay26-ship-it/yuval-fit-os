@@ -41,6 +41,7 @@ to protect it. Backup & Restore is that safety net — nothing more.
     "waterLogs": [ /* … */ ],
     "supplements": [ /* … */ ],
     "supplementLogs": [ /* … */ ],
+    "bodyMeasurements": [ /* … */ ],
     "gymVisits": [ /* … */ ],
     "activeGymVisit": null,
     "activeWorkoutDraft": null
@@ -74,6 +75,7 @@ each friendly field to a real storage key imported from `lib/storage.ts` /
 | `waterLogs` | `yfos:water-logs:v1` |
 | `supplements` | `yfos:supplements:v1` |
 | `supplementLogs` | `yfos:supplement-logs:v1` |
+| `bodyMeasurements` | `yfos:body-measurements:v1` ([`BODY_MEASUREMENTS.md`](BODY_MEASUREMENTS.md)) |
 | `gymVisits` | `yfos:gym-visits:v1` (visits may carry an optional, additive `workouts?` snapshot) |
 | `activeGymVisit` | `yfos:active-gym-visit:v1` |
 | `activeWorkoutDraft` | `yfos:active-workout-draft:v1` (only when meaningful) |

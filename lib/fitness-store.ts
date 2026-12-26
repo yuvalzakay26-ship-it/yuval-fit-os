@@ -10,6 +10,8 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_WATER_GOAL_ML,
   DEFAULT_WATER_PRESETS,
+  type BodyMeasurement,
+  type BodyValues,
   type CustomExercise,
   type Exercise,
   type CustomFood,
@@ -28,13 +30,14 @@ import {
   type WorkoutSession,
   type WorkoutTemplate,
 } from "./fitness-types";
+import { currentBodyWeight, type CurrentWeight } from "./body-measurements";
 import { customToExercise } from "./exercise-library";
 import { SEED_EXERCISES, setCustomExerciseSource } from "./seed-exercises";
 import * as storage from "./storage";
 import { EMPTY_WEEKLY_PLAN } from "./weekly-plan";
 import { clearActiveWorkoutDraft } from "./active-workout-draft";
 import { ACTIVE_GYM_VISIT_KEY, clearAllGymData, GYM_VISITS_KEY } from "./gym-attendance";
-import { clearPersonalProfile, PERSONAL_PROFILE_KEY } from "./personal-profile";
+import { clearPersonalProfile, PERSONAL_PROFILE_KEY, usePersonalProfile } from "./personal-profile";
 import { dismissSaveStatus, saveOrRetry } from "./save-status";
 import {
   clearWaterCelebrationFlag,
@@ -67,6 +70,7 @@ const EMPTY_FAVORITES: Record<string, FavoriteFood> = {};
 const EMPTY_WATER_LOGS: WaterLog[] = [];
 const EMPTY_SUPPLEMENTS: Supplement[] = [];
 const EMPTY_SUPPLEMENT_LOGS: SupplementLog[] = [];
+const EMPTY_MEASUREMENTS: BodyMeasurement[] = [];
 const EMPTY_EXERCISES: Exercise[] = [];
 const EMPTY_NOTES: Record<string, string> = {};
 
@@ -83,6 +87,7 @@ let favoritesCache: Record<string, FavoriteFood> | null = null;
 let waterLogsCache: WaterLog[] | null = null;
 let supplementsCache: Supplement[] | null = null;
 let supplementLogsCache: SupplementLog[] | null = null;
+let bodyMeasurementsCache: BodyMeasurement[] | null = null;
 let customExercisesCache: Exercise[] | null = null;
 let exerciseNotesCache: Record<string, string> | null = null;
 
@@ -104,6 +109,7 @@ function invalidate(): void {
   waterLogsCache = null;
   supplementsCache = null;
   supplementLogsCache = null;
+  bodyMeasurementsCache = null;
   customExercisesCache = null;
   exerciseNotesCache = null;
 }
@@ -177,6 +183,11 @@ function supplementsSnapshot(): Supplement[] {
 function supplementLogsSnapshot(): SupplementLog[] {
   if (!supplementLogsCache) supplementLogsCache = storage.getSupplementLogs();
   return supplementLogsCache;
+}
+
+function bodyMeasurementsSnapshot(): BodyMeasurement[] {
+  if (!bodyMeasurementsCache) bodyMeasurementsCache = storage.getBodyMeasurements();
+  return bodyMeasurementsCache;
 }
 
 function customExercisesSnapshot(): Exercise[] {
@@ -280,6 +291,16 @@ export function useSupplementLogs(): SupplementLog[] {
     supplementLogsSnapshot,
     () => EMPTY_SUPPLEMENT_LOGS,
   );
+}
+
+/** Dated body measurements, newest first. */
+export function useBodyMeasurements(): BodyMeasurement[] {
+  return useSyncExternalStore(subscribe, bodyMeasurementsSnapshot, () => EMPTY_MEASUREMENTS);
+}
+
+/** The current body weight, for every screen that shows one. Null when unknown. */
+export function useCurrentBodyWeight(): CurrentWeight | null {
+  return currentBodyWeight(useBodyMeasurements(), usePersonalProfile()?.weightKg);
 }
 
 /* ------------------------------ Mutations ------------------------------ */
@@ -606,6 +627,23 @@ export function toggleSupplementTaken(supplementId: string, date: string): boole
       supplementsSnapshot().find((s) => s.id === supplementId)?.name ?? "";
     maybeCelebrateSupplementTaken({ wasTaken, isTaken, supplementName });
     return true;
+  });
+}
+
+/** Change a measurement, or add one (`id` null) to a day. False when it wasn't stored. */
+export function saveBodyMeasurement(id: string | null, date: string, values: BodyValues): boolean {
+  const saved = storage.saveBodyMeasurement(id, date, values);
+  bodyMeasurementsCache = null;
+  notify();
+  return saved;
+}
+
+export function removeBodyMeasurement(id: string): boolean {
+  return saveOrRetry(`body:${id}`, () => {
+    const saved = storage.deleteBodyMeasurement(id);
+    bodyMeasurementsCache = null;
+    notify();
+    return saved;
   });
 }
 

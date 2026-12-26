@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  useBodyMeasurements,
   useFoodLogs,
   useSupplements,
   useWaterLogs,
@@ -29,12 +30,15 @@ export function ProgressView() {
   const waterLogs = useWaterLogs();
   const supplements = useSupplements();
   const gymVisits = useGymVisits();
+  const measurements = useBodyMeasurements();
   // The cards below read the current date themselves.
   useToday();
   const [range, setRange] = useState<ProgressRange>("month");
 
   if (
-    [workouts, foodLogs, waterLogs, supplements, gymVisits].every((list) => list.length === 0)
+    [workouts, foodLogs, waterLogs, supplements, gymVisits, measurements].every(
+      (list) => list.length === 0,
+    )
   ) {
     return (
       <EmptyState

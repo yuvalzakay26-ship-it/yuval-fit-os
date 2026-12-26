@@ -55,6 +55,7 @@ test("every main screen opens with no sign-in and no external request", async ({
     "/nutrition/water",
     "/nutrition/supplements",
     "/progress",
+    "/measurements",
     "/gym",
     "/exercises",
     "/training-profile",

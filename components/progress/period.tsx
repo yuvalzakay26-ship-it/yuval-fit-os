@@ -16,7 +16,7 @@ export function dayMonth(iso: string): string {
 export const span = ({ start, end }: { start: string; end: string }) =>
   start === end ? dayMonth(start) : `${dayMonth(start)} – ${dayMonth(end)}`;
 
-/** The period of the workout and nutrition trends. */
+/** The period of the workout, nutrition and body trends. */
 export function RangeFilter({
   range,
   onRange,

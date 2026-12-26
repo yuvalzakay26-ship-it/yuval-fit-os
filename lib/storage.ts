@@ -4,6 +4,8 @@
 import {
   DEFAULT_SETTINGS,
   DEFAULT_WATER_PRESETS,
+  type BodyMeasurement,
+  type BodyValues,
   type CustomExercise,
   type CustomFood,
   type FavoriteFood,
@@ -24,6 +26,7 @@ import {
   type WorkoutTemplate,
 } from "./fitness-types";
 import { ACTIVE_WORKOUT_DRAFT_KEY, getUnsavedWorkoutDraft } from "./active-workout-draft";
+import { keepsAllMeasurements, sanitizeBodyMeasurements } from "./body-measurements";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
 import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { muscleGroupsForExercises } from "./seed-exercises";
@@ -54,6 +57,7 @@ const KEYS = {
   waterLogs: "yfos:water-logs:v1",
   supplements: "yfos:supplements:v1",
   supplementLogs: "yfos:supplement-logs:v1",
+  bodyMeasurements: "yfos:body-measurements:v1",
 } as const;
 
 /** Map of `sourceFoodId` → the user's saved default values for that food. */
@@ -84,6 +88,7 @@ defineStored(KEYS.favoriteFoods, isRecord);
 defineStored(KEYS.waterLogs, Array.isArray);
 defineStored(KEYS.supplements, Array.isArray);
 defineStored(KEYS.supplementLogs, Array.isArray);
+defineStored(KEYS.bodyMeasurements, Array.isArray, keepsAllMeasurements);
 
 function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
@@ -568,6 +573,37 @@ export function clearSupplements(): boolean {
 
 export function clearSupplementLogs(): boolean {
   return writeJSON(KEYS.supplementLogs, null);
+}
+
+/* ------------------------- Body measurements ------------------------ */
+
+/** Newest first. */
+export function getBodyMeasurements(): BodyMeasurement[] {
+  return sanitizeBodyMeasurements(readJSON<unknown>(KEYS.bodyMeasurements, null));
+}
+
+/**
+ * Change the measurement with this id, or add one when `id` is null. A day has a single
+ * measurement, so adding to a day that has one fills in and replaces only what is given.
+ */
+export function saveBodyMeasurement(id: string | null, date: string, values: BodyValues): boolean {
+  const all = getBodyMeasurements();
+  const before = all.find((m) => (id === null ? m.date === date : m.id === id));
+  const measurement: BodyMeasurement = {
+    ...(id === null ? before : undefined),
+    ...values,
+    id: before?.id ?? id ?? createId("body"),
+    date,
+    createdAt: before?.createdAt ?? new Date().toISOString(),
+  };
+  return writeJSON(KEYS.bodyMeasurements, [measurement, ...all.filter((m) => m !== before)]);
+}
+
+export function deleteBodyMeasurement(id: string): boolean {
+  return writeJSON(
+    KEYS.bodyMeasurements,
+    getBodyMeasurements().filter((m) => m.id !== id),
+  );
 }
 
 /* ------------------------------ Settings ---------------------------- */

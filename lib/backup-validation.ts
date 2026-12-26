@@ -10,6 +10,7 @@ type Check = (value: unknown) => boolean;
 
 const text: Check = (v) => typeof v === "string";
 const amount: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const measure: Check = (v) => amount(v) && Number(v) > 0;
 const flag: Check = (v) => typeof v === "boolean";
 const optional = (check: Check): Check => (v) => v === undefined || v === null || check(v);
 const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check);
@@ -101,6 +102,17 @@ const CHECKS: Record<string, Check> = {
     }),
   ),
   supplementLogs: listOf(shape({ supplementId: text, date: day })),
+  bodyMeasurements: listOf(
+    shape({
+      id: text,
+      date: day,
+      weightKg: optional(measure),
+      waistCm: optional(measure),
+      chestCm: optional(measure),
+      armsCm: optional(measure),
+      thighsCm: optional(measure),
+    }),
+  ),
   gymVisits: Array.isArray,
   activeGymVisit: shape({ id: text, startedAt: text }),
   activeWorkoutDraft: shape({ title: text, updatedAt: text, entries: exerciseEntries }),

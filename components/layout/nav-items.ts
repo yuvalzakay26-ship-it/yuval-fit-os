@@ -27,7 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "היום", icon: HomeIcon },
   { href: "/workouts", label: "אימונים", icon: DumbbellIcon },
   { href: "/nutrition", label: "תזונה", icon: AppleIcon },
-  { href: "/progress", label: "התקדמות", icon: ChartIcon },
+  { href: "/progress", label: "התקדמות", icon: ChartIcon, match: ["/measurements"] },
   {
     href: "/more",
     label: "עוד",

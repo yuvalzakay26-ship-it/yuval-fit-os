@@ -97,6 +97,7 @@ export function ProteinCalculator({
             })
           }
         />
+        <p className="mt-1.5 text-[12px] text-muted">לחישוב היעד בלבד. לא נשמר כמדידת גוף.</p>
       </div>
 
       <div>

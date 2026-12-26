@@ -78,6 +78,7 @@ test("every main screen opens offline as itself, directly and through links", as
     ["/workouts", "אימונים"],
     ["/nutrition", "תזונה"],
     ["/progress", "התקדמות"],
+    ["/measurements", "מדדי גוף"],
     ["/exercises", "תרגילים"],
     ["/settings", "הגדרות"],
     ["/backup", "גיבוי ושחזור"],

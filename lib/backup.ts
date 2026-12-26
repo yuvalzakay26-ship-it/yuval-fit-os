@@ -32,6 +32,7 @@ import { malformedModule } from "./backup-validation";
 import { isRecord, listUnreadable, readStored, writeMany, type UnreadableData } from "./local-store";
 import { ACTIVE_GYM_VISIT_KEY, GYM_VISITS_KEY } from "./gym-attendance";
 import { PERSONAL_PROFILE_KEY } from "./personal-profile";
+import { sanitizeBodyMeasurements } from "./body-measurements";
 import { sanitizeCustomExercises, sanitizeExerciseNotes } from "./exercise-library";
 import { sanitizeCustomFoods, sanitizeProducts } from "./foods";
 import { toISODate } from "./utils";
@@ -107,6 +108,7 @@ export const BACKUP_MODULES: BackupModule[] = [
     storageKey: STORAGE_KEYS.supplementLogs,
     label: "יומן תוספים",
   },
+  { field: "bodyMeasurements", storageKey: STORAGE_KEYS.bodyMeasurements, label: "מדדי גוף" },
   { field: "gymVisits", storageKey: GYM_VISITS_KEY, label: "ביקורים במכון" },
   {
     field: "activeGymVisit",
@@ -339,6 +341,7 @@ export interface BackupPreview {
   customFoods: number;
   barcodeProducts: number;
   exerciseNotes: number;
+  bodyMeasurements: number;
   /** True when no module carries any user data — a friendly "empty backup" hint. */
   isEmpty: boolean;
 }
@@ -379,8 +382,10 @@ export function previewBackup(backup: Backup): BackupPreview {
   const exerciseNotes = Object.keys(sanitizeExerciseNotes(d.exerciseNotes)).length;
   const customFoods = sanitizeCustomFoods(d.customFoods).length;
   const barcodeProducts = sanitizeProducts(d.barcodeProducts).length;
+  const bodyMeasurements = sanitizeBodyMeasurements(d.bodyMeasurements).length;
   const isEmpty =
-    customFoods +
+    bodyMeasurements +
+      customFoods +
       barcodeProducts +
           allCustom.length +
       exerciseNotes +
@@ -420,6 +425,7 @@ export function previewBackup(backup: Backup): BackupPreview {
     customFoods,
     barcodeProducts,
     exerciseNotes,
+    bodyMeasurements,
     isEmpty,
   };
 }

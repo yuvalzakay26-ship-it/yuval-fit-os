@@ -39,6 +39,9 @@
 > **Verified food values (2026-12-22).** 214 of 248 built-in foods have USDA reference
 > values, stored locally. See [`FOOD_DATABASE.md`](FOOD_DATABASE.md).
 >
+> **Body measurements (2026-12-26).** Dated weight and circumferences on `/measurements`, and
+> one definition of the current body weight. See [`BODY_MEASUREMENTS.md`](BODY_MEASUREMENTS.md).
+>
 > Previously reviewed: **Personal Profile V5 — Premium visual onboarding** (an
 > additive schema + presentation upgrade of the `/training-profile` wizard;
 > **no** change to storage semantics, backup/restore, onboarding gating, the
@@ -1283,6 +1286,7 @@ existing user data is bound to them. See §5 for reset behavior.
 | `yfos:water-logs:v1` | Daily hydration logs (one record per date) | Water |
 | `yfos:supplements:v1` | Supplement catalogue (active + archived) | Supplements |
 | `yfos:supplement-logs:v1` | Date-based "taken" marks (≤1 per supplement/day) | Supplements |
+| `yfos:body-measurements:v1` | Dated weight and circumferences (one per day) | Body measurements |
 
 ### Gate keys (owned outside `STORAGE_KEYS`)
 
@@ -1439,7 +1443,7 @@ Where to look, and in what order. **Start here, then the developer guide.**
   `WATER_GOAL_GLOBAL_CELEBRATION`), Supplements (`SUPPLEMENTS_TRACKER`,
   `SUPPLEMENTS_LIBRARY_UX`, `SUPPLEMENT_TAKEN_CELEBRATION`),
   `PROTEIN_GOAL_CELEBRATION`, Workouts (`WORKOUTS_CLARITY_PASS`,
-  `ACTIVE_WORKOUT_*`), `GYM_CHECK_IN`, `PROGRESS`, `MUSCLE_ANALYTICS`,
+  `ACTIVE_WORKOUT_*`), `GYM_CHECK_IN`, `PROGRESS`, `BODY_MEASUREMENTS`, `MUSCLE_ANALYTICS`,
   `EXERCISE_HISTORY`, `EXERCISE_MANAGEMENT`,
   `PERSONAL_PROFILE_V1`, `NAVIGATION_SYSTEM_HUB`, `SETTINGS_CONTROL_CENTER`,
   `PWA`, `UI_POLISH_PHASE_3_21_1`.

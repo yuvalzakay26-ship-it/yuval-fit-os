@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   supplementDaySummary,
   supplementDaysLoggedThisWeek,
@@ -7,8 +8,8 @@ import {
   weeklyWaterAverageMl,
 } from "@/lib/analytics";
 import {
+  useCurrentBodyWeight,
   useFoodLogs,
-  useSettings,
   useSupplementLogs,
   useSupplements,
   useWaterLogs,
@@ -32,7 +33,7 @@ import {
   FigureIcon,
   PillIcon,
 } from "@/components/ui/icons";
-import { span } from "./period";
+import { dayMonth, span } from "./period";
 
 /** Sunday to Saturday: filled = logged, dashed = still ahead. */
 function WeekDots({ days, count, color }: { days: ActivityDay[]; count: number; color: string }) {
@@ -102,7 +103,7 @@ export function HabitsCard({ range }: { range: ProgressRange }) {
   const supplementLogs = useSupplementLogs();
   const visits = useGymVisits();
   const profile = usePersonalProfile();
-  const settings = useSettings();
+  const weight = useCurrentBodyWeight();
 
   const [, water, food] = weeklyActivity([], foodLogs, waterLogs);
   const waterAverage = weeklyWaterAverageMl(waterLogs);
@@ -113,8 +114,6 @@ export function HabitsCard({ range }: { range: ProgressRange }) {
   const taken = supplementDaySummary(supplements, supplementLogs, todayISO());
   const gym = getGymVisitStats(visits);
   const lastVisit = gym.lastVisit && visitWorkoutSummary(gym.lastVisit);
-  // The profile's weight, or else the one entered in the protein calculator.
-  const weight = profile?.weightKg ?? settings.bodyWeightKg;
   const height = profile?.heightCm;
 
   return (
@@ -158,13 +157,26 @@ export function HabitsCard({ range }: { range: ProgressRange }) {
               ` · ${lastVisit.count === 1 ? lastVisit.primaryTitle : `${lastVisit.count} אימונים`}`}
           </Row>
         )}
-        {(weight || height) && (
-          <Row icon={<FigureIcon className={ICON} />} accent="learn" title="מדדי גוף">
-            {[weight && `משקל ${weight} ק"ג`, height && `גובה ${height} ס"מ`]
-              .filter(Boolean)
-              .join(" · ")}
-          </Row>
-        )}
+        <Row
+          icon={<FigureIcon className={ICON} />}
+          accent="learn"
+          title="מדדי גוף"
+          extra={
+            <Link
+              href="/measurements"
+              className="tap -my-3 flex h-11 shrink-0 items-center text-[13px] font-semibold text-accent"
+            >
+              כל המדידות
+            </Link>
+          }
+        >
+          {[
+            weight && `משקל ${weight.kg} ק"ג${weight.date ? ` (${dayMonth(weight.date)})` : ""}`,
+            height && `גובה ${height} ס"מ`,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "עדיין לא נרשמו"}
+        </Row>
       </ul>
     </Card>
   );

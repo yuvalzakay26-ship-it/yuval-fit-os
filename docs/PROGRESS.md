@@ -13,8 +13,7 @@ saved data, and nothing is stored or backed up.
 4. **Personal records**, each linking to [`EXERCISE_HISTORY.md`](EXERCISE_HISTORY.md).
 5. **Last workout**.
 6. **Habits and measurements** (`HabitsCard`): water, protein, supplements, gym visits,
-   and the weight and height from the profile (weight falls back to the protein
-   calculator). Only current values exist for these two, so there is no chart.
+   the current weight ([`BODY_MEASUREMENTS.md`](BODY_MEASUREMENTS.md)) and the profile's height.
 
 ## Ranges
 
