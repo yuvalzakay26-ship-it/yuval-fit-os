@@ -11,11 +11,13 @@ import {
   type WaterPreset,
   type WaterPresetIcon,
 } from "@/lib/fitness-types";
-import { cn, createId, parseOptionalNumber } from "@/lib/utils";
+import { parseDecimal } from "@/lib/food-portions";
+import { cn, createId } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { SaveError } from "@/components/ui/SaveError";
 import { Input, Label } from "@/components/ui/Field";
+import { DecimalInput } from "@/components/ui/NumberInput";
 import { PageHeader, SectionHeader } from "@/components/ui/PageHeader";
 import { ChevronIcon, TrashIcon } from "@/components/ui/icons";
 import { WATER_PRESET_ICON_OPTIONS, waterPresetIcon } from "./water-presets";
@@ -40,7 +42,7 @@ function toDraft(preset: WaterPreset): Draft {
 }
 
 function draftAmount(text: string): number | null {
-  const parsed = parseOptionalNumber(text);
+  const parsed = parseDecimal(text);
   if (parsed === undefined) return null;
   const rounded = Math.round(parsed);
   if (rounded < MIN_WATER_PRESET_ML || rounded > MAX_WATER_PRESET_ML) return null;
@@ -136,15 +138,12 @@ export function WaterPresetsEditor() {
 
               <div>
                 <Label htmlFor={`amount-${d.id}`}>{`כמות (מ"ל)`}</Label>
-                <Input
+                <DecimalInput
                   id={`amount-${d.id}`}
-                  type="number"
                   inputMode="numeric"
-                  min={MIN_WATER_PRESET_ML}
-                  max={MAX_WATER_PRESET_ML}
                   value={d.amountText}
                   aria-label={`כמות במ"ל עבור ${d.label || "קיצור"}`}
-                  onChange={(e) => update(d.id, { amountText: e.target.value })}
+                  onValueChange={(amountText) => update(d.id, { amountText })}
                   className={cn(
                     "text-center font-semibold",
                     !amountOk && "border-red-400 focus:border-red-400",

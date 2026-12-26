@@ -17,13 +17,14 @@ import {
   useSupplements,
   useWorkouts,
 } from "@/lib/fitness-store";
-import { cn, formatLiters, parseOptionalNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/ThemeProvider";
 import { ProteinCalculator } from "@/components/nutrition/ProteinCalculator";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Input, Label } from "@/components/ui/Field";
+import { Label } from "@/components/ui/Field";
+import { NumberInput } from "@/components/ui/NumberInput";
 import {
   CheckCircleIcon,
   ChevronIcon,
@@ -103,9 +104,6 @@ export function SettingsView() {
   const supplements = useSupplements();
   const supplementLogs = useSupplementLogs();
   const waterGoalMl = settings.waterGoalMl ?? DEFAULT_WATER_GOAL_ML;
-  const [waterLitersInput, setWaterLitersInput] = useState(
-    formatLiters(waterGoalMl),
-  );
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [confirmingClearFoods, setConfirmingClearFoods] = useState(false);
   const [confirmingClearFavs, setConfirmingClearFavs] = useState(false);
@@ -121,14 +119,6 @@ export function SettingsView() {
 
   const updateGoal = (patch: Partial<typeof settings>) => {
     updateSettings(patch);
-  };
-
-  const handleWaterGoalChange = (raw: string) => {
-    setWaterLitersInput(raw);
-    const liters = parseOptionalNumber(raw);
-    if (liters !== undefined && liters > 0) {
-      updateGoal({ waterGoalMl: Math.round(liters * 1000) });
-    }
   };
 
   const handleReset = () => {
@@ -259,45 +249,40 @@ export function SettingsView() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="protein-goal">יעד חלבון (ג)</Label>
-              <Input
+              <NumberInput
                 id="protein-goal"
-                type="number"
                 inputMode="numeric"
-                min={0}
                 className="text-center font-semibold"
-                value={settings.proteinGoal ?? ""}
-                onChange={(e) =>
-                  updateGoal({ proteinGoal: parseOptionalNumber(e.target.value) })
-                }
+                value={settings.proteinGoal}
+                blank="before"
+                onValueChange={(proteinGoal) => updateGoal({ proteinGoal })}
               />
             </div>
             <div>
               <Label htmlFor="calorie-goal">יעד קלוריות</Label>
-              <Input
+              <NumberInput
                 id="calorie-goal"
-                type="number"
                 inputMode="numeric"
-                min={0}
                 className="text-center font-semibold"
-                value={settings.calorieGoal ?? ""}
-                onChange={(e) =>
-                  updateGoal({ calorieGoal: parseOptionalNumber(e.target.value) })
-                }
+                value={settings.calorieGoal}
+                blank="before"
+                onValueChange={(calorieGoal) => updateGoal({ calorieGoal })}
               />
             </div>
           </div>
           <div>
             <Label htmlFor="water-goal">יעד מים יומי (ליטר)</Label>
             <div className="flex items-center gap-2">
-              <Input
+              <NumberInput
                 id="water-goal"
-                type="number"
                 inputMode="decimal"
-                min={0}
-                step={0.1}
                 className="text-center font-semibold"
-                value={waterLitersInput}
-                onChange={(e) => handleWaterGoalChange(e.target.value)}
+                value={waterGoalMl / 1000}
+                blank="before"
+                positive
+                onValueChange={(liters) => {
+                  if (liters) updateGoal({ waterGoalMl: Math.round(liters * 1000) });
+                }}
               />
               <span className="shrink-0 text-[13px] font-semibold text-muted">
                 ≈ {waterGoalMl} {`מ"ל`}

@@ -419,6 +419,16 @@ export function removeFoodLog(id: string): boolean {
   });
 }
 
+/** Undo a deletion: the same entry, in its place. Not a new one, so nothing is celebrated. */
+export function restoreFoodLog(log: FoodLog, nextId?: string): boolean {
+  return saveOrRetry(`food:${log.id}`, () => {
+    const saved = storage.restoreFoodLog(log, nextId);
+    foodLogsCache = null;
+    notify();
+    return saved;
+  });
+}
+
 export function saveTemplate(template: WorkoutTemplate): boolean {
   const saved = storage.saveWorkoutTemplate(template);
   templatesCache = null;

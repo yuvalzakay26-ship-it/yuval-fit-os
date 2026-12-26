@@ -9,10 +9,11 @@ import {
   isValidBodyWeight,
 } from "@/lib/protein";
 import { NUTRITION_DISCLAIMER, PROTEIN_ARTICLE_ID } from "@/lib/knowledge-content";
-import { cn, parseOptionalNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Card, CardLabel } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input, Label } from "@/components/ui/Field";
+import { Label } from "@/components/ui/Field";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { CheckIcon, ChevronIcon, TargetIcon } from "@/components/ui/icons";
 import Link from "next/link";
 
@@ -83,19 +84,13 @@ export function ProteinCalculator({
 
       <div>
         <Label htmlFor="body-weight">משקל גוף (ק״ג)</Label>
-        <Input
+        <NumberInput
           id="body-weight"
-          type="number"
           inputMode="decimal"
-          min={0}
           placeholder="לדוגמה: 70"
           className="text-center font-semibold"
-          value={weightKg ?? ""}
-          onChange={(e) =>
-            updateSettings({
-              bodyWeightKg: parseOptionalNumber(e.target.value),
-            })
-          }
+          value={weightKg}
+          onValueChange={(bodyWeightKg) => updateSettings({ bodyWeightKg })}
         />
         <p className="mt-1.5 text-[12px] text-muted">לחישוב היעד בלבד. לא נשמר כמדידת גוף.</p>
       </div>

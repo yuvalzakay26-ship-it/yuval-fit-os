@@ -20,7 +20,9 @@ import {
   type PhotoDraft,
   type PortionSize,
 } from "@/lib/nutrition-photo";
-import { cn, parseOptionalNumber } from "@/lib/utils";
+import { parseDecimal } from "@/lib/food-portions";
+import { cn } from "@/lib/utils";
+import { isDecimalText } from "@/components/ui/NumberInput";
 import { Button } from "@/components/ui/Button";
 import { SaveError } from "@/components/ui/SaveError";
 import {
@@ -139,10 +141,10 @@ export function PhotoDraftReview({
         {
           foodName: r.foodName,
           quantityText: r.quantityText,
-          calories: parseOptionalNumber(r.calories),
-          protein: parseOptionalNumber(r.protein) ?? 0,
-          carbs: parseOptionalNumber(r.carbs) ?? 0,
-          fat: parseOptionalNumber(r.fat) ?? 0,
+          calories: parseDecimal(r.calories),
+          protein: parseDecimal(r.protein) ?? 0,
+          carbs: parseDecimal(r.carbs) ?? 0,
+          fat: parseDecimal(r.fat) ?? 0,
           sourceFoodId: r.sourceFoodId,
           imagePath: r.imagePath,
           category: r.category,
@@ -292,13 +294,14 @@ export function PhotoDraftReview({
                 <label className="rounded-xl border border-border bg-surface-2 px-2.5 py-1.5">
                   <span className="block text-[10.5px] font-semibold text-muted">קלוריות</span>
                   <input
-                    type="number"
+                    dir="ltr"
                     inputMode="numeric"
-                    min={0}
                     placeholder="0"
                     value={row.calories}
-                    onChange={(e) => updateRow(row.key, { calories: e.target.value })}
-                    className="w-full bg-transparent text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:text-faint/60 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    onChange={(e) => {
+                      if (isDecimalText(e.target.value)) updateRow(row.key, { calories: e.target.value });
+                    }}
+                    className="w-full bg-transparent text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:text-faint/60 text-right"
                   />
                 </label>
                 {MACRO_FIELDS.map((m) => (
@@ -310,13 +313,14 @@ export function PhotoDraftReview({
                       {m.label}
                     </span>
                     <input
-                      type="number"
+                      dir="ltr"
                       inputMode="decimal"
-                      min={0}
                       placeholder="0"
                       value={row[m.key]}
-                      onChange={(e) => updateRow(row.key, { [m.key]: e.target.value })}
-                      className="w-full bg-transparent text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:text-faint/60 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                      onChange={(e) => {
+                        if (isDecimalText(e.target.value)) updateRow(row.key, { [m.key]: e.target.value });
+                      }}
+                      className="w-full bg-transparent text-[15px] font-bold tabular-nums text-foreground outline-none placeholder:text-faint/60 text-right"
                     />
                   </label>
                 ))}

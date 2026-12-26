@@ -154,6 +154,26 @@ test("the diary groups by meal; entries are duplicated, undone and deleted", asy
   expect((await read(page, LOGS)).map((l: FoodLog) => l.id)).toEqual(["a", "r1"]);
 });
 
+test("a deleted entry can be put back exactly as it was, once", async ({ page }) => {
+  const other = log("old", { date: "2020-01-01" });
+  const logs = [other, log("a"), { ...RECIPE_LOG, extra: "kept" }, log("c", { foodName: "מרק" })];
+  // Order matters only within a day.
+  const byDay = (all: FoodLog[]) => [...all].sort((a, b) => a.date.localeCompare(b.date));
+  await open(page, "/nutrition", { [LOGS]: logs });
+  const summary = page.getByTestId("macro-summary");
+  const before = await summary.innerText();
+  for (const name of ["עוף", RECIPE_LOG.foodName, "מרק"]) {
+    await button(page, `פעולות — ${name}`).click();
+    await page.getByRole("menuitem", { name: "מחיקה" }).click();
+    await expect(diaryEntries(page)).toHaveCount(2);
+    await expect(page.getByRole("status").filter({ hasText: `${name} נמחק` })).toBeVisible();
+    await button(page, "ביטול").click();
+    await expect(diaryEntries(page)).toHaveCount(3);
+    expect(byDay(await read(page, LOGS))).toEqual(byDay(logs));
+  }
+  expect(await summary.innerText()).toBe(before);
+});
+
 test("a real zero is shown as 0, and only missing values as missing", async ({ page }) => {
   const zero = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   const missing = log("m", { foodName: "לא ידוע", mealType: "dinner", ...zero, calories: undefined });

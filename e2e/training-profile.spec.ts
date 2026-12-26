@@ -358,7 +358,7 @@ test("optional personalization fields can be saved and shown in the summary", as
   // Optional personal stats step (age / height / weight only).
   await expect(page.getByText("פרטים אישיים — אופציונלי")).toBeVisible();
   await page.locator("#profile-age").fill("30");
-  await page.locator("#profile-height").fill("180");
+  await page.locator("#profile-height").fill("180,5");
   await page.locator("#profile-weight").fill("78");
 
   await advanceToSummary(page);
@@ -366,7 +366,7 @@ test("optional personalization fields can be saved and shown in the summary", as
 
   // The "פרטים נוספים" summary section appears with the filled values.
   await expect(page.getByText("פרטים נוספים")).toBeVisible();
-  await expect(page.getByText("180 ס״מ")).toBeVisible();
+  await expect(page.getByText("180.5 ס״מ")).toBeVisible();
   await expect(page.getByText("78 ק״ג")).toBeVisible();
   await expect(page.getByText("מאוזן")).toBeVisible();
   await expect(page.getByText("תכנית פשוטה וברורה")).toBeVisible();

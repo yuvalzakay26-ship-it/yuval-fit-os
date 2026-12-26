@@ -110,7 +110,7 @@ test("add-set works and finish/save records the workout and returns to the hub",
   await expect(page.getByRole("heading", { name: /תרגילי האימון/ })).toBeVisible();
 
   // The template seeds 3 sets (no prior performance) → 6 numeric inputs.
-  const numbers = page.getByRole("spinbutton");
+  const numbers = page.locator("input[inputmode]");
   await expect(numbers).toHaveCount(6);
   // Adding a set adds one more row (2 more inputs).
   await page.getByRole("button", { name: "הוספת סט" }).click();

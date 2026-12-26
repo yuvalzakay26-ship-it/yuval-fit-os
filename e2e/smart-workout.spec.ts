@@ -204,7 +204,7 @@ test("previous values show per set and copy without completing it", async ({ pag
   const copy = card(page, 0).getByRole("button", { name: /^העתק ביצוע קודם/ });
   await expect(copy).toHaveText(["40×12", "42.5×10"]);
   await copy.nth(1).click();
-  const inputs = card(page, 0).getByRole("spinbutton");
+  const inputs = card(page, 0).locator("input[inputmode]");
   await expect(inputs.nth(2)).toHaveValue("42.5");
   await expect(inputs.nth(3)).toHaveValue("10");
   await expect(inputs.nth(0)).toHaveValue("");
@@ -229,17 +229,17 @@ test("previous values show per set and copy without completing it", async ({ pag
   await expect(card(page, 2).getByRole("button", { name: /^העתק/ })).toHaveCount(0);
 
   await card(page, 2).getByRole("button", { name: "הוספת סט" }).click();
-  await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(6);
+  await expect(card(page, 2).locator("input[inputmode]")).toHaveCount(6);
   // Removing takes a second tap, in a menu that closes without doing anything.
   await card(page, 2).getByRole("button", { name: "אפשרויות לסט 1" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(6);
+  await expect(card(page, 2).locator("input[inputmode]")).toHaveCount(6);
   await card(page, 2).getByRole("button", { name: "אפשרויות לסט 1" }).click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: "qa/screens/smart-menu.png" });
   await page.getByRole("menuitem", { name: "הסרת סט 1" }).click();
-  await expect(card(page, 2).getByRole("spinbutton")).toHaveCount(4);
+  await expect(card(page, 2).locator("input[inputmode]")).toHaveCount(4);
   await card(page, 2).getByRole("button", { name: /^אפשרויות לתרגיל/ }).click();
   await page.getByRole("menuitem", { name: "הסרת תרגיל" }).click();
   await expect(page.locator("section[data-done]")).toHaveCount(2);
@@ -319,7 +319,7 @@ test("previous column: planned and legacy sets show a dash, records stay as save
 
 test("decimals can be typed, and a copy replaces them", async ({ page }) => {
   await open(page);
-  const weight = card(page, 0).getByRole("spinbutton").first();
+  const weight = card(page, 0).locator("input[inputmode]").first();
   await weight.click();
   await page.keyboard.type("0.5");
   await expect(weight).toHaveValue("0.5");
@@ -332,7 +332,7 @@ test("decimals can be typed, and a copy replaces them", async ({ page }) => {
 
 test("exercise preview: closing it leaves the workout as it was", async ({ page }) => {
   await open(page);
-  await card(page, 0).getByRole("spinbutton").nth(2).fill("55");
+  await card(page, 0).locator("input[inputmode]").nth(2).fill("55");
   await copyLast(page, 0);
   await check(page, 0, 0).click();
   await expect(rest(page)).toHaveText("1:30");
@@ -370,7 +370,7 @@ test("exercise preview: closing it leaves the workout as it was", async ({ page 
   await expect(rest(page)).toHaveText(/^1:(10|0\d)$/);
   await expectOpen(page, [false, false, true]);
   await toggle(page, 0).click();
-  await expect(card(page, 0).getByRole("spinbutton").nth(2)).toHaveValue("55");
+  await expect(card(page, 0).locator("input[inputmode]").nth(2)).toHaveValue("55");
   await expect(check(page, 0, 0)).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -407,7 +407,7 @@ test("the active exercise is open and moves on; manual choices stay", async ({ p
 
 test("reordering keeps every value with its exercise", async ({ page }) => {
   await open(page);
-  await card(page, 0).getByRole("spinbutton").first().fill("50");
+  await card(page, 0).locator("input[inputmode]").first().fill("50");
   await check(page, 0, 0).click();
   await button(page, "סדר תרגילים").click();
   await button(page, /^שינוי מיקום/).first().press("End");
@@ -437,7 +437,7 @@ for (const [name, extra] of Object.entries({
   test(`rest: one touch on done starts a running countdown (${name})`, async ({ page }) => {
     await open(page, extra);
     await expect(restBar(page)).toHaveCount(0);
-    await card(page, 0).getByRole("spinbutton").nth(1).tap();
+    await card(page, 0).locator("input[inputmode]").nth(1).tap();
     await page.keyboard.type("8");
     await expect(restBar(page)).toHaveCount(0);
     await check(page, 0, 0).tap();
@@ -462,7 +462,7 @@ test("rest: configure, start, pause, resume, adjust and skip", async ({ page }) 
   await expect(button(page, "התחל מנוחה")).toHaveCount(0);
   expect((await read(page, "yfos:settings")).restTimer.seconds).toBe(105);
 
-  await card(page, 0).getByRole("spinbutton").nth(3).fill("10");
+  await card(page, 0).locator("input[inputmode]").nth(3).fill("10");
   await check(page, 0, 1).click();
   await expect(rest(page)).toHaveText("1:45");
   // The settings panel gave way to the countdown.
@@ -575,7 +575,7 @@ test("auto-rest starts only when a filled set is marked, and is undone with it",
   await openWithAlerts(page);
   // Opening a draft, editing, copying, adding sets, navigating, reordering.
   await expect(rest(page)).toHaveCount(0);
-  await card(page, 0).getByRole("spinbutton").first().fill("50");
+  await card(page, 0).locator("input[inputmode]").first().fill("50");
   await page.keyboard.press("Enter");
   await copyLast(page, 0);
   await card(page, 0).getByRole("button", { name: "הוספת סט" }).click();
@@ -643,7 +643,7 @@ test("the end of a rest alerts exactly once", async ({ page }) => {
   await expect.poll(() => alerts(page)).toEqual([1, 1]);
 
   // Re-renders, visibility changes and preference edits don't repeat it.
-  await card(page, 0).getByRole("spinbutton").nth(2).fill("20");
+  await card(page, 0).locator("input[inputmode]").nth(2).fill("20");
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.clock.runFor("00:10");
   expect(await alerts(page)).toEqual([1, 1]);
@@ -652,7 +652,7 @@ test("the end of a rest alerts exactly once", async ({ page }) => {
   await check(page, 0, 1).click();
   await page.clock.runFor("00:32");
   await expect.poll(() => alerts(page)).toEqual([2, 2]);
-  await card(page, 1).getByRole("spinbutton").nth(1).fill("8");
+  await card(page, 1).locator("input[inputmode]").nth(1).fill("8");
   await check(page, 1, 0).click();
   await settle(page);
   await button(page, "דלג על מנוחה").click();
@@ -709,7 +709,7 @@ test("an edit made just before leaving isn't lost", async ({ page }) => {
   await open(page);
   // Within the autosave delay: only the exit flush can save this.
   await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
-  await card(page, 0).getByRole("spinbutton").first().fill("77");
+  await card(page, 0).locator("input[inputmode]").first().fill("77");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   expect((await read(page, DRAFT_KEY)).entries[0].sets[0].weightKg).toBe(77);
 });

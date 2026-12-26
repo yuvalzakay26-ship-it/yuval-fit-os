@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { SaveError } from "@/components/ui/SaveError";
 import { SectionHeader } from "@/components/ui/PageHeader";
 import { Input, Label, Textarea } from "@/components/ui/Field";
+import { isDecimalText } from "@/components/ui/NumberInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   BoltIcon,
@@ -715,15 +716,10 @@ export function TrainingProfileView() {
     }));
   };
 
-  // Keep measure inputs lenient + calm: numbers only, no scary validation, just
-  // quietly ignore other characters as the user types.
+  // Numbers only, no scary validation: an edit that isn't a number is refused. Stored
+  // with a dot, as the readers expect.
   const setMeasure = (key: "age" | "heightCm" | "weightKg", raw: string) => {
-    // Weight keeps one decimal point; dropping it would turn 72.5 into 725.
-    const cleaned =
-      key === "weightKg"
-        ? raw.replace(",", ".").replace(/[^\d.]/g, "").replace(/(\..*)\./, "$1")
-        : raw.replace(/[^\d]/g, "");
-    setField(key, cleaned.slice(0, MEASURE_MAX_LENGTH));
+    if (isDecimalText(raw)) setField(key, raw.trim().replace(",", "."));
   };
 
   const goNext = () => {

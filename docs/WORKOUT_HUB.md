@@ -31,7 +31,7 @@ to today), exercises and sets. Nothing is stored until "שמירת שינויי�
   as they were unless edited.
 - Completion of planned days is derived from history, so changing a workout's date can
   change which day it completes.
-- Unsaved edits have no draft, so leaving asks first (`lib/use-unsaved-guard.ts`): browser
+- Unsaved edits, also of a template, have no draft, so leaving asks first (`lib/use-unsaved-guard.ts`): browser
   Back, in-app links, and the browser's own prompt on reload or close. Not covered:
   jumping several history entries at once, and closing on browsers without
   `beforeunload` prompts (iOS).

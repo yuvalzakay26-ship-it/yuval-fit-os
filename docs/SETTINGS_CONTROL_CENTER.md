@@ -19,7 +19,8 @@ premium cards:
 3. **יעדים יומיים (Daily goals)** — protein goal, calorie goal, daily water goal
    (liters → ml), and the weight unit (ק"ג). Explains that goals feed the Today
    dashboard and nutrition tracking. User-defined tracking only — no diet plans
-   or medical recommendations.
+   or medical recommendations. Number fields accept a dot or a comma
+   (`components/ui/NumberInput.tsx`); a goal left empty keeps its previous value.
 4. **קיצורי מים (Water shortcuts)** — links to the existing water-presets editor
    (`/nutrition/water/presets`). Preset logic is unchanged.
 5. **נתונים ואחסון (Data & local storage)** — a trust card: "המידע שלך נשמר

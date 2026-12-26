@@ -318,6 +318,15 @@ export function deleteFoodLog(id: string): boolean {
   return writeJSON(KEYS.foodLogs, remaining);
 }
 
+/** Put a deleted entry back before the one that followed it that day, or last. */
+export function restoreFoodLog(log: FoodLog, nextId?: string): boolean {
+  const logs = readJSON<FoodLog[]>(KEYS.foodLogs, []);
+  if (logs.some((l) => l.id === log.id)) return true;
+  const next = logs.findIndex((l) => l.id === nextId);
+  logs.splice(next < 0 ? logs.length : next, 0, log);
+  return writeJSON(KEYS.foodLogs, logs);
+}
+
 /* ------------------------ Saved food values ------------------------- */
 // Personal, user-entered nutrition defaults for food-library items, keyed by
 // `sourceFoodId`. Never inferred from images or external databases — see

@@ -83,11 +83,3 @@ export function formatSetsSummary(
 export function formatLiters(ml: number): string {
   return String(Math.round(ml / 10) / 100);
 }
-
-/** Parse a possibly-empty numeric input, returning undefined when blank. */
-export function parseOptionalNumber(value: string): number | undefined {
-  const trimmed = value.trim();
-  if (trimmed === "") return undefined;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}

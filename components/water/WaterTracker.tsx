@@ -13,11 +13,12 @@ import {
 import { DEFAULT_WATER_GOAL_ML } from "@/lib/fitness-types";
 import { useToday } from "@/lib/use-today";
 import { getWaterStatus } from "@/lib/water-status";
-import { cn, formatLiters, parseOptionalNumber, todayISO } from "@/lib/utils";
+import { parseDecimal } from "@/lib/food-portions";
+import { cn, formatLiters, todayISO } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Input } from "@/components/ui/Field";
+import { DecimalInput } from "@/components/ui/NumberInput";
 import { EmptyState, PageHeader, SectionHeader } from "@/components/ui/PageHeader";
 import {
   ChevronIcon,
@@ -69,7 +70,7 @@ export function WaterTracker() {
   const handleAdd = (ml: number) => logWater(todayISO(), ml);
 
   const handleCustomAdd = () => {
-    const ml = parseOptionalNumber(customMl);
+    const ml = parseDecimal(customMl);
     if (ml && ml > 0) {
       if (logWater(todayISO(), Math.round(ml))) setCustomMl("");
     }
@@ -158,14 +159,13 @@ export function WaterTracker() {
 
         {/* Custom amount */}
         <div className="mt-2.5 flex items-stretch gap-2">
-          <Input
-            type="number"
+          <DecimalInput
+            dir="rtl"
             inputMode="numeric"
-            min={0}
             placeholder='כמות אחרת (מ"ל)'
             aria-label='כמות מותאמת במ"ל'
             value={customMl}
-            onChange={(e) => setCustomMl(e.target.value)}
+            onValueChange={setCustomMl}
             onKeyDown={(e) => {
               if (e.key === "Enter") handleCustomAdd();
             }}
@@ -174,7 +174,7 @@ export function WaterTracker() {
           <Button
             type="button"
             onClick={handleCustomAdd}
-            disabled={!(parseOptionalNumber(customMl) ?? 0)}
+            disabled={!parseDecimal(customMl)}
             className="water-gradient shrink-0 shadow-glow-water"
             aria-label="הוסף כמות מותאמת"
           >

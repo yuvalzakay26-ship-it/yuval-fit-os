@@ -5,7 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { useIsClient } from "@/lib/active-workout-draft";
 import { sumNutrition } from "@/lib/analytics";
 import { addFoodHref, diaryDate, diaryHref } from "@/lib/diary";
-import { addFoodLog, removeFoodLog, useFoodLogs, useSettings } from "@/lib/fitness-store";
+import {
+  addFoodLog,
+  removeFoodLog,
+  restoreFoodLog,
+  useFoodLogs,
+  useSettings,
+} from "@/lib/fitness-store";
 import type { FoodLog } from "@/lib/fitness-types";
 import { repeatFoodLog } from "@/lib/nutrition-reuse";
 import { saveOrRetry } from "@/lib/save-status";
@@ -48,6 +54,14 @@ export function NutritionView({
       showToast(`${entry.foodName} נוסף שוב`, () => removeFoodLog(copy.id));
       return true;
     });
+  };
+
+  const remove = (id: string) => {
+    const index = entries.findIndex((entry) => entry.id === id);
+    const entry = entries[index];
+    const nextId = entries[index + 1]?.id;
+    if (!entry || !removeFoodLog(id)) return;
+    showToast(`${entry.foodName} נמחק`, () => restoreFoodLog(entry, nextId));
   };
 
   return (
@@ -100,7 +114,7 @@ export function NutritionView({
           entries={entries}
           date={date}
           onDuplicate={duplicate}
-          onDelete={removeFoodLog}
+          onDelete={remove}
         />
       ) : (
         <p className="py-8 text-center text-[13.5px] text-muted">

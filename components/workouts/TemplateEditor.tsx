@@ -8,9 +8,11 @@ import {
   muscleGroupsForExercises,
 } from "@/lib/seed-exercises";
 import { saveTemplate, useExerciseLibrary } from "@/lib/fitness-store";
+import { useUnsavedGuard } from "@/lib/use-unsaved-guard";
 import { createId } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
 import { SaveError } from "@/components/ui/SaveError";
 import { Input, Label, Select } from "@/components/ui/Field";
@@ -25,12 +27,20 @@ export function TemplateEditor({
   template: WorkoutTemplate | null;
   onClose: () => void;
 }) {
+  // Fixed, so a second tap on save can't add the template twice.
+  const [id] = useState(() => template?.id ?? createId("tpl"));
   const [title, setTitle] = useState(template?.title ?? "");
   const [exerciseIds, setExerciseIds] = useState<string[]>(
     template?.exerciseIds ?? [],
   );
   const [pickerValue, setPickerValue] = useState("");
   const [failed, setFailed] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+
+  const dirty =
+    title !== (template?.title ?? "") ||
+    exerciseIds.join() !== (template?.exerciseIds ?? []).join();
+  const { blocked, stay, release } = useUnsavedGuard(dirty, onClose);
 
   const available = useExerciseLibrary().filter((e) => !exerciseIds.includes(e.id));
   const muscleGroups = muscleGroupsForExercises(exerciseIds);
@@ -47,14 +57,14 @@ export function TemplateEditor({
     const now = new Date().toISOString();
     const saved = saveTemplate({
       ...(template ?? { defaultSetCount: 3 }),
-      id: template?.id ?? createId("tpl"),
+      id,
       title: title.trim(),
       muscleGroups,
       exerciseIds,
       createdAt: template?.createdAt ?? now,
       updatedAt: template ? now : undefined,
     });
-    if (saved) onClose();
+    if (saved) release(onClose);
     else setFailed(true);
   };
 
@@ -142,10 +152,32 @@ export function TemplateEditor({
         <Button onClick={handleSave} disabled={!canSave} size="lg" className="flex-1">
           {template ? "שמירת שינויים" : "שמירת תבנית"}
         </Button>
-        <Button variant="secondary" size="lg" onClick={onClose}>
+        <Button
+          variant="secondary"
+          size="lg"
+          onClick={() => (dirty ? setDiscardOpen(true) : release(onClose))}
+        >
           ביטול
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={discardOpen || !!blocked}
+        title="לצאת בלי לשמור?"
+        description="השינויים שעשית בתבנית לא נשמרו, והם יאבדו אם תצא."
+        confirmLabel="צא בלי לשמור"
+        cancelLabel="המשך לערוך"
+        tone="danger"
+        onConfirm={() => {
+          if (!blocked) return release(onClose);
+          stay();
+          blocked.leave();
+        }}
+        onCancel={() => {
+          setDiscardOpen(false);
+          stay();
+        }}
+      />
     </Card>
   );
 }
